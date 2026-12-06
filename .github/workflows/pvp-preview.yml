@@ -1,0 +1,82 @@
+name: Starling PvP Pre-release
+
+on:
+  push:
+    branches: [feature/pvp-orb-menu]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pvp-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arm64-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install Android build tools and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+
+      - name: Install Rust for Android
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal --component rust-src --target aarch64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      - name: Prepare Android native libraries
+        run: python3 tools/android_native_sdk.py prepare
+
+      - name: Build ARM64 Starling Preview APK
+        env:
+          ABI: arm64-v8a
+          RUSTFLAGS: -C prefer-dynamic
+        run: |
+          python3 packaging/android/build_apk.py --abi arm64-v8a --profile quick --preview
+
+      - name: Verify APK output
+        run: |
+          test -n "$(find target/android -maxdepth 1 -type f -name 'starling-*.apk' -print -quit)"
+          ls -lh target/android/starling-*.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: starling-pvp-preview-arm64
+          path: target/android/starling-*.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Package source snapshot
+        run: git archive --format=zip --output=starling-pvp-source.zip "$GITHUB_SHA"
+
+      - name: Publish GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          TAG="pvp-preview-${SHORT_SHA}"
+          NOTES="Experimental Starling PvP client preview. This is a pre-release build for testing, not a final version. Source snapshot is attached."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" target/android/starling-*.apk starling-pvp-source.zip --clobber
+          else
+            gh release create "$TAG" target/android/starling-*.apk starling-pvp-source.zip \
+              --target "$GITHUB_SHA" \
+              --title "Starling PvP Pre-release ${SHORT_SHA}" \
+              --notes "$NOTES" \
+              --prerelease
+          fi
