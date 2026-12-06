@@ -8,7 +8,7 @@ use crate::{
 };
 use std::{
     cell::Cell,
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     time::{Duration, Instant},
 };
 use winit::{event::TouchPhase, keyboard::KeyCode};
@@ -34,6 +34,11 @@ pub struct TouchUi {
     pub floating_drag: Option<(u64, [f32; 2], bool)>,
     pub hub_tab: u8,
     pub hub_scroll: f32,
+    /// Lightweight input trace for the optional Debug tab (bounded to the latest 32 events).
+    debug_touch_events: u64,
+    debug_tab_changes: u64,
+    debug_menu_opens: u64,
+    debug_events: VecDeque<String>,
     pub hub_max_scroll: Cell<f32>,
     pub hub_scroll_drag: Option<(u64, f32, f32, bool)>,
     pub presets_modal_open: bool,
@@ -107,6 +112,10 @@ impl Default for TouchUi {
             floating_drag: None,
             hub_tab: 0,
             hub_scroll: 0.0,
+            debug_touch_events: 0,
+            debug_tab_changes: 0,
+            debug_menu_opens: 0,
+            debug_events: VecDeque::new(),
             hub_max_scroll: Cell::new(0.0),
             hub_scroll_drag: None,
             presets_modal_open: false,
@@ -206,6 +215,10 @@ pub enum InGameMenuAction {
     ForceKill,
     /// Open the game's log folder in the system file manager.
     OpenLogs,
+    /// Export Starling's diagnostic ZIP, including the bounded Debug UI event trace.
+    ExportDebugReport,
+    /// Clear the in-memory Debug UI event trace.
+    ClearDebugEvents,
     /// Back to Horizon Android's launcher (`ha_launcher`), a world saved first.
     OpenLauncher,
     /// The naming field of a preset dialog was tapped: show the system keyboard.
@@ -516,6 +529,22 @@ pub fn draw_pointer(batch: &mut HudBatch, atlas: &HudAtlas, cursor: (f32, f32), 
 }
 
 impl TouchUi {
+    fn record_debug_event(&mut self, event: String) {
+        self.debug_events.push_back(event.clone());
+        while self.debug_events.len() > 32 {
+            self.debug_events.pop_front();
+        }
+        log::info!(target: "starling::debug_ui", "Debug UI: {event}");
+    }
+
+    pub fn clear_debug_events(&mut self) {
+        self.debug_events.clear();
+        self.debug_touch_events = 0;
+        self.debug_tab_changes = 0;
+        self.debug_menu_opens = 0;
+        self.record_debug_event("Event history cleared".to_owned());
+    }
+
     /// Ensures the virtual mouse cursor spawns at the exact center `(width * 0.5, height * 0.5)`
     /// of the playable viewport and scales proportionally across viewport/orientation changes
     /// without offset drift or sudden jumps.
@@ -1794,8 +1823,16 @@ impl TouchUi {
         let inside = |r: [f32; 4]| {
             p[0] >= r[0] && p[0] <= r[0] + r[2] && p[1] >= r[1] && p[1] <= r[1] + r[3]
         };
-
         let gui_unit = ui.batch.scale / ui.density;
+        if (self.floating_menu || inside([
+            if self.goy_mode { settings.floating_menu_pos[0] * w } else { 3.0 * gui_unit },
+            if self.goy_mode { settings.floating_menu_pos[1] * h } else { (3.0 + self.utility_offset_y) * gui_unit },
+            if self.goy_mode { 44.0 } else { 33.0 * gui_unit },
+            if self.goy_mode { 44.0 } else { 20.0 * gui_unit },
+        ])) && matches!(phase, TouchPhase::Started | TouchPhase::Ended | TouchPhase::Cancelled) {
+            self.debug_touch_events = self.debug_touch_events.saturating_add(1);
+            self.record_debug_event(format!("Touch {:?} at {:.0}, {:.0}", phase, p[0], p[1]));
+        }
         let (btn_x, btn_y, btn_w, btn_h) = if self.goy_mode {
             let (bw, bh) = (44.0, 44.0);
             (
@@ -1843,12 +1880,15 @@ impl TouchUi {
                     } else if phase == TouchPhase::Ended {
                         self.floating_menu = !self.floating_menu;
                         if self.floating_menu {
+                            self.debug_menu_opens = self.debug_menu_opens.saturating_add(1);
+                            self.record_debug_event("Control Hub opened".to_owned());
                             self.open_anim.set(0.0);
                             self.tab_anim.set(0.0);
                             self.last_anim_tick.set(None);
                             self.hub_scroll = 0.0;
                             self.refresh_presets_cache(settings.control_style);
                         } else {
+                            self.record_debug_event("Control Hub closed".to_owned());
                             self.presets_modal_open = false;
                             self.preset_dialog = None;
                             self.custom_input_picker = crate::android_controls::PickerStep::None;
@@ -2351,10 +2391,12 @@ impl TouchUi {
 
             // Left Sidebar Category Tabs (Recommended, Controls, Aiming, Buttons, Advanced)
             let tab_start_y = dy + 54.0;
-            for ti in 0..5u8 {
+            for ti in 0..6u8 {
                 let ty = tab_start_y + ti as f32 * 39.0;
                 if inside([dx + 10.0, ty, side_w - 16.0, 35.0]) {
                     if self.hub_tab != ti {
+                        self.debug_tab_changes = self.debug_tab_changes.saturating_add(1);
+                        self.record_debug_event(format!("Tab changed: {} -> {}", self.hub_tab, ti));
                         self.hub_tab = ti;
                         self.hub_scroll = 0.0;
                         self.tab_anim.set(0.0);
@@ -2690,8 +2732,8 @@ impl TouchUi {
                     return Some(InGameMenuAction::ToggleInventoryControls);
                 }
             }
-            _ => {
-                // Tab 3: Advanced & Quick Actions
+            4 => {
+                // Tab 4: Advanced & Quick Actions
                 let row_h = 46.0;
                 let step = 54.0;
                 if inside([cx, body_y + 18.0, cw, row_h]) {
@@ -2744,6 +2786,16 @@ impl TouchUi {
                     return Some(InGameMenuAction::OpenLogs);
                 }
             }
+            5 => {
+                if inside([cx, body_y + 76.0, cw, 40.0]) {
+                    return Some(InGameMenuAction::ExportDebugReport);
+                }
+                if inside([cx, body_y + 124.0, cw, 34.0]) {
+                    self.clear_debug_events();
+                    return Some(InGameMenuAction::Close);
+                }
+            }
+            _ => {}
         }
 
         Some(InGameMenuAction::Close)
@@ -2957,13 +3009,14 @@ impl TouchUi {
         ui.border(done_r[0], done_r[1], done_r[2], done_r[3], 9.0, border_c);
         ui.centered_fit(Face::SemiBold, 11.0, done_r, text_c, "Done");
 
-        // Left Sidebar Navigation Tabs (Recommended, Controls, Aiming, Buttons, Advanced)
-        let tabs: [(Icon, &str); 5] = [
+        // The original five pages plus the opt-in Debug page.
+        let tabs: [(Icon, &str); 6] = [
             (Icon::HorizonLogo, "Recommended"),
             (Icon::Gamepad, "Controls"),
             (Icon::Crosshair, "Aiming"),
             (Icon::MicrosoftGrid, "Buttons"),
             (Icon::Flask, "Advanced"),
+            (Icon::Terminal, "Debug"),
         ];
         let tab_start_y = dy + 54.0;
         for (ti, (ic, lbl)) in tabs.into_iter().enumerate() {
@@ -2993,7 +3046,8 @@ impl TouchUi {
             1 => 430.0,
             2 => 470.0,
             3 => 350.0,
-            _ => 340.0,
+            4 => 340.0,
+            _ => 430.0,
         };
         let max_scroll = (content_height - body_h).max(0.0);
         self.hub_max_scroll.set(max_scroll);
@@ -3820,8 +3874,8 @@ impl TouchUi {
                     None,
                 );
             }
-            _ => {
-                // Tab 3: Advanced & Quick Actions
+            4 => {
+                // Tab 4: Advanced & Quick Actions
                 ui.text(
                     Face::SemiBold,
                     10.2,
@@ -3966,6 +4020,41 @@ impl TouchUi {
                     "Open Logs",
                 );
             }
+            5 => {
+                ui.text(Face::SemiBold, 10.2, cx, body_y, muted_c, "LIVE INPUT TRACE");
+                let card_y = body_y + 18.0;
+                let gap = 7.0;
+                let card_w = (cw - gap * 2.0) / 3.0;
+                for (i, (label, value)) in [
+                    ("TOUCH EVENTS", self.debug_touch_events),
+                    ("TAB CHANGES", self.debug_tab_changes),
+                    ("MENU OPENS", self.debug_menu_opens),
+                ].into_iter().enumerate() {
+                    let x = cx + i as f32 * (card_w + gap);
+                    ui.rounded(x, card_y, card_w, 48.0, 9.0, card_bg);
+                    ui.border(x, card_y, card_w, 48.0, 9.0, border_c);
+                    ui.text(Face::Regular, 7.8, x + 7.0, card_y + 7.0, muted_c, label);
+                    ui.text(Face::SemiBold, 16.0, x + 7.0, card_y + 23.0, accent_hi, &value.to_string());
+                }
+                let export_y = body_y + 76.0;
+                ui.rounded(cx, export_y, cw, 40.0, 9.0, card_sel);
+                ui.border(cx, export_y, cw, 40.0, 9.0, accent);
+                ui.icon(Icon::Share, cx + 12.0, export_y + 11.0, 17.0, accent_hi);
+                ui.text(Face::SemiBold, 10.5, cx + 36.0, export_y + 12.0, text_c, "Export diagnostic ZIP");
+                let clear_y = body_y + 124.0;
+                ui.rounded(cx, clear_y, cw, 34.0, 9.0, card_bg);
+                ui.border(cx, clear_y, cw, 34.0, 9.0, border_c);
+                ui.centered_fit(Face::SemiBold, 10.0, [cx, clear_y, cw, 34.0], muted_c, "Clear event history");
+                ui.text(Face::SemiBold, 9.2, cx, body_y + 174.0, muted_c, "RECENT EVENTS");
+                for (i, event) in self.debug_events.iter().rev().take(8).enumerate() {
+                    let y = body_y + 192.0 + i as f32 * 18.0;
+                    ui.text(Face::Regular, 8.2, cx + 2.0, y, if i == 0 { accent_hi } else { muted_c }, event);
+                }
+                if self.debug_events.is_empty() {
+                    ui.text(Face::Regular, 8.5, cx + 2.0, body_y + 194.0, muted_c, "No events yet. Tap the menu or change a tab.");
+                }
+            }
+            _ => {}
         }
 
         ui.set_clip(None);
