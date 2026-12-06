@@ -1696,6 +1696,13 @@ impl Game<'_> {
                         ));
                     }
                 }
+                InGameMenuAction::ExportDebugReport => {
+                    log::info!("Debug UI requested a diagnostic ZIP export");
+                    super::diagnostics::export_diagnostics();
+                }
+                InGameMenuAction::ClearDebugEvents => {
+                    self.mobile.ui.clear_debug_events();
+                }
                 InGameMenuAction::EditPresetField(description) => {
                     if let Some(dlg) = self.mobile.ui.preset_dialog.as_mut() {
                         dlg.editing_desc = description;
