@@ -1698,7 +1698,9 @@ impl Game<'_> {
                 }
                 InGameMenuAction::ExportDebugReport => {
                     log::info!("Debug UI requested a diagnostic ZIP export");
-                    super::diagnostics::export_diagnostics();
+                    // Use the Game method so the performance-lab snapshot is included
+                    // and the normal diagnostics completion/status path remains consistent.
+                    self.export_diagnostics();
                 }
                 InGameMenuAction::ClearDebugEvents => {
                     self.mobile.ui.clear_debug_events();
