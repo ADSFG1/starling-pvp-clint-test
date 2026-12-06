@@ -1797,7 +1797,7 @@ impl TouchUi {
 
         let gui_unit = ui.batch.scale / ui.density;
         let (btn_x, btn_y, btn_w, btn_h) = if self.goy_mode {
-            let (bw, bh) = (48.0, 42.0);
+            let (bw, bh) = (44.0, 44.0);
             (
                 (settings.floating_menu_pos[0] * w).clamp(6.0, (w - bw - 6.0).max(6.0)),
                 (settings.floating_menu_pos[1] * h).clamp(4.0, (h - bh - 4.0).max(4.0)),
@@ -2802,7 +2802,7 @@ impl TouchUi {
                     20.0 * gui_unit,
                 )
             } else {
-                let (bw, bh) = (48.0, 42.0);
+                let (bw, bh) = (44.0, 44.0);
                 (
                     (settings.floating_menu_pos[0] * w).clamp(6.0, (w - bw - 6.0).max(6.0)),
                     (settings.floating_menu_pos[1] * h).clamp(4.0, (h - bh - 4.0).max(4.0)),
@@ -2831,7 +2831,7 @@ impl TouchUi {
                     by + 3.0,
                     bw,
                     bh,
-                    14.0,
+                    22.0,
                     color::with_alpha(rgba(0, 0, 0, 135), bubble_alpha),
                 );
                 ui.rounded(
@@ -2839,7 +2839,7 @@ impl TouchUi {
                     by,
                     bw,
                     bh,
-                    14.0,
+                    22.0,
                     color::with_alpha(
                         if self.floating_menu { accent } else { card_bg },
                         bubble_alpha,
@@ -2850,7 +2850,7 @@ impl TouchUi {
                     by,
                     bw,
                     bh,
-                    14.0,
+                    22.0,
                     1.6,
                     color::with_alpha(accent, bubble_alpha),
                 );
