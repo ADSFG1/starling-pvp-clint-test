@@ -41,8 +41,7 @@ jobs:
       - name: Prepare Android native libraries
         run: python3 tools/android_native_sdk.py prepare
 
-      # Keep the preview signing identity across CI runs. Without this cache each clean
-      # runner creates a new debug.keystore, and Android refuses to update the installed Preview.
+      # Keep the preview signing identity across CI runs.
       - name: Restore stable preview signing key
         uses: actions/cache@v4
         with:
@@ -88,3 +87,17 @@ jobs:
               --notes "$NOTES" \
               --prerelease
           fi
+
+      # Keep the original first preview and the newly published preview only.
+      - name: Remove intermediate preview releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          KEEP_FIRST="pvp-preview-a0fabb6"
+          KEEP_CURRENT="pvp-preview-${GITHUB_SHA::7}"
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | while IFS= read -r old_tag; do
+            if [ -n "$old_tag" ] && [ "$old_tag" != "$KEEP_FIRST" ] && [ "$old_tag" != "$KEEP_CURRENT" ]; then
+              echo "Removing obsolete preview release: $old_tag"
+              gh release delete "$old_tag" --yes --cleanup-tag
+            fi
+          done
