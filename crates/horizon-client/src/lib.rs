@@ -27,6 +27,10 @@ pub mod game;
 #[path = "game/starling/mobile_controls/orb.rs"]
 mod starling_orb;
 
+// Keep the menu's input state machine host-testable without an Android runtime.
+#[path = "game/starling/mobile_controls/orb_menu.rs"]
+mod starling_orb_menu;
+
 pub mod diagnostics;
 pub mod orb_limits;
 pub mod performance;
