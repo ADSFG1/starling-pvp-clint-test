@@ -269,7 +269,7 @@ mod tests {
             ..Menu::default()
         };
         let viewport = [410.0, 900.0];
-        let h = viewport[1] as f32;
+        let h = viewport[1];
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let row_h = ((h * 0.85 - header_h - 42.0) / 6.0).clamp(34.0, 52.0);
         let row_start = 0.075 + header_h / h + 31.0 / h;
@@ -325,12 +325,12 @@ mod tests {
         let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
         let switch_point = [0.75, switch_top + 20.0 / h];
 
-        assert!(menu.touch(1, TouchPhase::Started, [0.15, 0.30], viewport));
+        assert!(menu.touch(1, TouchPhase::Started, [0.15, 0.21], viewport));
         assert!(menu.touch(2, TouchPhase::Started, switch_point, viewport));
         assert!(menu.touch(2, TouchPhase::Ended, switch_point, viewport));
         assert!(!menu.preview_enabled);
 
-        assert!(menu.touch(1, TouchPhase::Ended, [0.15, 0.30], viewport));
+        assert!(menu.touch(1, TouchPhase::Ended, [0.15, 0.21], viewport));
         assert_eq!(menu.section, 0);
     }
 
