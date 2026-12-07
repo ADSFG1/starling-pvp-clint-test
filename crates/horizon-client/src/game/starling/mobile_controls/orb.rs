@@ -1,0 +1,232 @@
+//! The in-game Starling PvP orb. It is drawn and hit-tested inside the existing Android HUD;
+//! it is not an Android system overlay and asks for no extra permission.
+use horizon_client::{
+    android_control_theme::{Face, Ui},
+    hud::{HudAtlas, HudBatch},
+};
+use std::path::PathBuf;
+use winit::event::TouchPhase;
+
+const DEFAULT_POSITION: [f32; 2] = [0.965, 0.50];
+const DRAG_SLOP_PX: f32 = 10.0;
+
+#[derive(Debug)]
+pub(super) struct Orb {
+    position: [f32; 2],
+    loaded: bool,
+    finger: Option<u64>,
+    start: [f32; 2],
+    origin: [f32; 2],
+    dragged: bool,
+    dirty: bool,
+}
+
+impl Default for Orb {
+    fn default() -> Self {
+        Self {
+            position: DEFAULT_POSITION,
+            loaded: false,
+            finger: None,
+            start: [0.0; 2],
+            origin: DEFAULT_POSITION,
+            dragged: false,
+            dirty: false,
+        }
+    }
+}
+
+impl Orb {
+    fn path() -> PathBuf {
+        horizon_client::logging::private_home().join("starling-orb.json")
+    }
+
+    /// Load the saved normalized screen position once. Invalid or old data falls back safely.
+    pub(super) fn load(&mut self) {
+        if self.loaded {
+            return;
+        }
+        self.loaded = true;
+        if let Ok(text) = std::fs::read_to_string(Self::path())
+            && let Ok(value) = serde_json::from_str::<serde_json::Value>(&text)
+            && let (Some(x), Some(y)) = (
+                value.get("x").and_then(serde_json::Value::as_f64),
+                value.get("y").and_then(serde_json::Value::as_f64),
+            )
+        {
+            self.position = clamp_position([x as f32, y as f32]);
+        }
+    }
+
+    pub(super) fn save_if_dirty(&mut self) {
+        if !self.dirty {
+            return;
+        }
+        let path = Self::path();
+        let Some(parent) = path.parent() else {
+            return;
+        };
+        let result = std::fs::create_dir_all(parent).and_then(|()| {
+            let data = serde_json::json!({
+                "version": 1,
+                "x": self.position[0],
+                "y": self.position[1]
+            });
+            std::fs::write(&path, data.to_string())
+        });
+        match result {
+            Ok(()) => self.dirty = false,
+            Err(error) => log::warn!("Starling orb position was not saved: {error}"),
+        }
+    }
+
+    /// Consume only the finger that began on the orb. All other touches go to the normal HUD.
+    pub(super) fn touch(
+        &mut self,
+        id: u64,
+        phase: TouchPhase,
+        point: [f32; 2],
+        viewport: [u32; 2],
+        can_start: bool,
+    ) -> bool {
+        if self.finger == Some(id) {
+            match phase {
+                TouchPhase::Moved => {
+                    if !self.dragged && moved_far_enough(self.start, point, viewport) {
+                        self.dragged = true;
+                    }
+                    if self.dragged {
+                        self.position = clamp_position([
+                            self.origin[0] + point[0] - self.start[0],
+                            self.origin[1] + point[1] - self.start[1],
+                        ]);
+                    }
+                }
+                TouchPhase::Ended | TouchPhase::Cancelled => {
+                    if self.dragged {
+                        self.position = snap_to_edge(self.position);
+                        self.dirty = true;
+                    }
+                    self.finger = None;
+                    self.dragged = false;
+                }
+                TouchPhase::Started => {}
+            }
+            return true;
+        }
+
+        if self.finger.is_some()
+            || !can_start
+            || phase != TouchPhase::Started
+            || !inside_orb(self.position, point, viewport)
+        {
+            return false;
+        }
+
+        self.finger = Some(id);
+        self.start = point;
+        self.origin = self.position;
+        self.dragged = false;
+        true
+    }
+
+    pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
+        let mut ui = Ui::mobile(atlas, batch, (0.0, 0.0));
+        let cx = self.position[0] * ui.w;
+        let cy = self.position[1] * ui.h;
+        let side = 50.0;
+        let half = side * 0.5;
+
+        // Dark coin rim, metallic face, and the project's simple S mark.
+        ui.rounded(cx - half, cy - half, side, side, half, 0xFF10141C);
+        ui.stroke_rounded(cx - half, cy - half, side, side, half, 2.0, 0xFFE8C46A);
+        ui.rounded(cx - 20.5, cy - 20.5, 41.0, 41.0, 20.5, 0xFFC99A3C);
+        ui.stroke_rounded(cx - 17.5, cy - 17.5, 35.0, 35.0, 17.5, 1.2, 0xFFFFE4A0);
+        ui.text_centered(Face::SemiBold, 22.0, cx, cy - 13.0, 0xFF241A0B, "S");
+        ui.finish();
+    }
+}
+
+fn clamp_position(position: [f32; 2]) -> [f32; 2] {
+    [
+        position[0].clamp(0.035, 0.965),
+        position[1].clamp(0.065, 0.935),
+    ]
+}
+
+fn snap_to_edge(position: [f32; 2]) -> [f32; 2] {
+    [
+        if position[0] < 0.5 { 0.035 } else { 0.965 },
+        position[1].clamp(0.08, 0.92),
+    ]
+}
+
+fn touch_radius(height: u32) -> f32 {
+    (height as f32 * 0.055).clamp(28.0, 48.0)
+}
+
+fn inside_orb(center: [f32; 2], point: [f32; 2], viewport: [u32; 2]) -> bool {
+    let [width, height] = viewport;
+    let dx = (point[0] - center[0]) * width.max(1) as f32;
+    let dy = (point[1] - center[1]) * height.max(1) as f32;
+    dx * dx + dy * dy <= touch_radius(height).powi(2)
+}
+
+fn moved_far_enough(start: [f32; 2], now: [f32; 2], viewport: [u32; 2]) -> bool {
+    let dx = (now[0] - start[0]) * viewport[0].max(1) as f32;
+    let dy = (now[1] - start[1]) * viewport[1].max(1) as f32;
+    dx * dx + dy * dy > DRAG_SLOP_PX * DRAG_SLOP_PX
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn position_is_clamped_to_the_visible_screen() {
+        assert_eq!(clamp_position([-1.0, 2.0]), [0.035, 0.935]);
+    }
+
+    #[test]
+    fn drag_snaps_to_the_nearest_side_and_keeps_vertical_position() {
+        assert_eq!(snap_to_edge([0.20, 0.72]), [0.035, 0.72]);
+        assert_eq!(snap_to_edge([0.80, 0.72]), [0.965, 0.72]);
+        assert_eq!(snap_to_edge([0.80, 2.0]), [0.965, 0.92]);
+    }
+
+    #[test]
+    fn hit_test_uses_a_circular_physical_pixel_area() {
+        let center = [0.965, 0.50];
+        assert!(inside_orb(center, center, [1080, 2400]));
+        assert!(!inside_orb(center, [0.80, 0.50], [1080, 2400]));
+    }
+
+    #[test]
+    fn a_short_tap_does_not_move_or_dirty_the_orb() {
+        let mut orb = Orb::default();
+        orb.loaded = true;
+        let original = orb.position;
+        assert!(orb.touch(7, TouchPhase::Started, original, [1080, 2400], true));
+        assert!(orb.touch(7, TouchPhase::Moved, [0.968, 0.502], [1080, 2400], true));
+        assert!(orb.touch(7, TouchPhase::Ended, [0.968, 0.502], [1080, 2400], true));
+        assert_eq!(orb.position, original);
+        assert!(!orb.dirty);
+    }
+
+    #[test]
+    fn a_drag_moves_and_snaps_the_orb() {
+        let mut orb = Orb::default();
+        orb.loaded = true;
+        assert!(orb.touch(9, TouchPhase::Started, [0.965, 0.50], [1080, 2400], true));
+        assert!(orb.touch(9, TouchPhase::Moved, [0.70, 0.72], [1080, 2400], true));
+        assert!(orb.touch(9, TouchPhase::Ended, [0.70, 0.72], [1080, 2400], true));
+        assert_eq!(orb.position, [0.965, 0.72]);
+        assert!(orb.dirty);
+    }
+
+    #[test]
+    fn touches_outside_the_orb_are_not_consumed() {
+        let mut orb = Orb::default();
+        assert!(!orb.touch(11, TouchPhase::Started, [0.50, 0.50], [1080, 2400], true));
+        assert!(!orb.touch(11, TouchPhase::Moved, [0.51, 0.51], [1080, 2400], true));
+    }
+}
