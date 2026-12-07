@@ -76,7 +76,14 @@ impl Menu {
             .clamp(10.0, 13.0)
             .min(((middle_w - 24.0) / 9.0).max(9.0));
         ui.text(Face::SemiBold, title_size, x + 18.0, y + 11.0, 0xFFFFD985, "STARLING PVP");
-        ui.text(Face::Regular, body_size, x + 18.0, y + 34.0, 0xFF9EACBF, "IN-GAME CONTROL PANEL  /  UI PREVIEW");
+        ui.text(
+            Face::Regular,
+            body_size,
+            x + 18.0,
+            y + 34.0,
+            0xFF9EACBF,
+            "IN-GAME CONTROL PANEL  /  UI PREVIEW",
+        );
 
         let close_x = x + panel_w - 42.0;
         let close_y = y + 10.0;
@@ -100,7 +107,15 @@ impl Menu {
             let row_y = body_y + 31.0 + index as f32 * row_h;
             if index == self.section {
                 ui.rounded(left_x + 6.0, row_y, left_w - 12.0, row_h - 5.0, 8.0, 0xFF3B3020);
-                ui.stroke_rounded(left_x + 6.0, row_y, left_w - 12.0, row_h - 5.0, 8.0, 1.0, 0xFFD9AC55);
+                ui.stroke_rounded(
+                    left_x + 6.0,
+                    row_y,
+                    left_w - 12.0,
+                    row_h - 5.0,
+                    8.0,
+                    1.0,
+                    0xFFD9AC55,
+                );
             }
             ui.text(
                 if index == self.section { Face::SemiBold } else { Face::Medium },
@@ -117,7 +132,15 @@ impl Menu {
             let row_y = body_y + 31.0 + index as f32 * row_h;
             if index == self.option {
                 ui.rounded(middle_x + 6.0, row_y, middle_w - 12.0, row_h - 5.0, 8.0, 0xFF26364A);
-                ui.stroke_rounded(middle_x + 6.0, row_y, middle_w - 12.0, row_h - 5.0, 8.0, 1.0, 0xFF7895B7);
+                ui.stroke_rounded(
+                    middle_x + 6.0,
+                    row_y,
+                    middle_w - 12.0,
+                    row_h - 5.0,
+                    8.0,
+                    1.0,
+                    0xFF7895B7,
+                );
             }
             ui.text(
                 if index == self.option { Face::SemiBold } else { Face::Medium },
@@ -133,22 +156,78 @@ impl Menu {
         let detail_x = right_x + inset;
         let detail_w = (right_w - inset * 2.0).max(30.0);
         let detail_y = body_y + 42.0;
-        ui.text(Face::SemiBold, (body_size + 2.0).min(16.0), detail_x, detail_y, 0xFFFFD985, selected);
+        ui.text(
+            Face::SemiBold,
+            (body_size + 2.0).min(16.0),
+            detail_x,
+            detail_y,
+            0xFFFFD985,
+            selected,
+        );
         ui.rounded(detail_x, detail_y + 28.0, 62.0, 20.0, 7.0, 0xFF3B3020);
-        ui.text_centered(Face::SemiBold, 9.0, detail_x + 31.0, detail_y + 33.0, 0xFFFFD985, "PREVIEW");
+        ui.text_centered(
+            Face::SemiBold,
+            9.0,
+            detail_x + 31.0,
+            detail_y + 33.0,
+            0xFFFFD985,
+            "PREVIEW",
+        );
 
         let switch_y = detail_y + 64.0;
         ui.rounded(detail_x, switch_y, detail_w, 44.0, 9.0, 0xFF202C3B);
-        ui.text(Face::Medium, body_size, detail_x + 9.0, switch_y + 5.0, 0xFFE3EAF3, "Preview switch");
+        ui.text(
+            Face::Medium,
+            body_size,
+            detail_x + 9.0,
+            switch_y + 5.0,
+            0xFFE3EAF3,
+            "Preview switch",
+        );
         let switch_label = if self.preview_enabled { "ON" } else { "OFF" };
         let switch_color = if self.preview_enabled { 0xFF94702F } else { 0xFF465365 };
         ui.rounded(detail_x + detail_w - 48.0, switch_y + 9.0, 39.0, 26.0, 8.0, switch_color);
-        ui.text_centered(Face::SemiBold, 10.0, detail_x + detail_w - 28.5, switch_y + 15.0, 0xFFFFFFFF, switch_label);
+        ui.text_centered(
+            Face::SemiBold,
+            10.0,
+            detail_x + detail_w - 28.5,
+            switch_y + 15.0,
+            0xFFFFFFFF,
+            switch_label,
+        );
 
-        ui.text(Face::Regular, body_size, detail_x, switch_y + 62.0, 0xFF9EACBF, "UI preview only.");
-        ui.text(Face::Regular, body_size, detail_x, switch_y + 82.0, 0xFF9EACBF, "Gameplay feature is");
-        ui.text(Face::Regular, body_size, detail_x, switch_y + 102.0, 0xFF9EACBF, "not connected yet.");
-        ui.text(Face::Regular, (body_size - 1.0).max(9.0), detail_x, y + panel_h - 27.0, 0xFF718096, "Feature wiring comes after UI review.");
+        ui.text(
+            Face::Regular,
+            body_size,
+            detail_x,
+            switch_y + 62.0,
+            0xFF9EACBF,
+            "UI preview only.",
+        );
+        ui.text(
+            Face::Regular,
+            body_size,
+            detail_x,
+            switch_y + 82.0,
+            0xFF9EACBF,
+            "Gameplay feature is",
+        );
+        ui.text(
+            Face::Regular,
+            body_size,
+            detail_x,
+            switch_y + 102.0,
+            0xFF9EACBF,
+            "not connected yet.",
+        );
+        ui.text(
+            Face::Regular,
+            (body_size - 1.0).max(9.0),
+            detail_x,
+            y + panel_h - 27.0,
+            0xFF718096,
+            "Feature wiring comes after UI review.",
+        );
 
         ui.finish();
     }
