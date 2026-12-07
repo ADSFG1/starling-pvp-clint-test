@@ -72,7 +72,9 @@ impl Menu {
         ui.fill(x + 1.5, y + header_h - 3.0, panel_w - 3.0, 4.0, 0xFF151D2A);
 
         let title_size = (h * 0.038).clamp(14.0, 19.0);
-        let body_size = (h * 0.027).clamp(10.0, 13.0);
+        let body_size = (h * 0.027)
+            .clamp(10.0, 13.0)
+            .min(((middle_w - 24.0) / 9.0).max(9.0));
         ui.text(Face::SemiBold, title_size, x + 18.0, y + 11.0, 0xFFFFD985, "STARLING PVP");
         ui.text(Face::Regular, body_size, x + 18.0, y + 34.0, 0xFF9EACBF, "IN-GAME CONTROL PANEL  /  UI PREVIEW");
 
@@ -177,10 +179,8 @@ impl Menu {
                 }
                 if point[0] < 0.035 || point[0] > 0.965 || point[1] < 0.075 || point[1] > 0.925 {
                     self.open = false;
-                    self.active_touch = Some((id, point, false));
-                } else {
-                    self.active_touch = Some((id, point, false));
                 }
+                self.active_touch = Some((id, point, false));
                 true
             }
             TouchPhase::Moved => {
