@@ -222,6 +222,8 @@ mod tests {
         assert!(orb.touch(7, TouchPhase::Ended, [0.968, 0.502], [1080, 2400], true));
         assert_eq!(orb.position, original);
         assert!(!orb.dirty);
+        assert!(orb.take_tap());
+        assert!(!orb.take_tap());
     }
 
     #[test]
@@ -233,6 +235,7 @@ mod tests {
         assert!(orb.touch(9, TouchPhase::Ended, [0.70, 0.72], [1080, 2400], true));
         assert_eq!(orb.position, [0.93, 0.72]);
         assert!(orb.dirty);
+        assert!(!orb.take_tap());
     }
 
     #[test]
