@@ -473,7 +473,16 @@ impl Game<'_> {
             && !self.mobile.ui.floating_menu
             && !mobile_platform::active();
         if self.mobile.orb_menu.open {
-            self.mobile.orb_menu.touch(t.id, t.phase, n, [w, h]);
+            let menu_size = {
+                let mut menu_batch = HudBatch::new([w, h], self.settings.gui_scale_inputs());
+                let menu_ui = horizon_client::android_control_theme::Ui::mobile(
+                    &self.gui.atlas,
+                    &mut menu_batch,
+                    (0.0, 0.0),
+                );
+                [menu_ui.w, menu_ui.h]
+            };
+            self.mobile.orb_menu.touch(t.id, t.phase, n, menu_size);
             return;
         }
         if self.mobile.orb.touch(t.id, t.phase, n, [w, h], can_start_orb) {
