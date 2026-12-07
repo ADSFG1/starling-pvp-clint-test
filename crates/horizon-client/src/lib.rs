@@ -23,6 +23,10 @@ pub mod ha_launcher;
 static ALLOCATOR: horizon_threads::GameAllocator = horizon_threads::GAME_ALLOCATOR;
 pub mod game;
 
+// Shared, testable logic for the Android in-game PvP orb.
+#[path = "game/starling/mobile_controls/orb.rs"]
+mod starling_orb;
+
 pub mod diagnostics;
 pub mod orb_limits;
 pub mod performance;
