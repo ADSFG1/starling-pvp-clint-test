@@ -7,7 +7,7 @@ use horizon_client::{
 use std::path::PathBuf;
 use winit::event::TouchPhase;
 
-const DEFAULT_POSITION: [f32; 2] = [0.965, 0.50];
+const DEFAULT_POSITION: [f32; 2] = [0.93, 0.50];
 const DRAG_SLOP_PX: f32 = 10.0;
 
 #[derive(Debug)]
@@ -148,20 +148,20 @@ impl Orb {
 
 fn clamp_position(position: [f32; 2]) -> [f32; 2] {
     [
-        position[0].clamp(0.035, 0.965),
-        position[1].clamp(0.065, 0.935),
+        position[0].clamp(0.07, 0.93),
+        position[1].clamp(0.08, 0.92),
     ]
 }
 
 fn snap_to_edge(position: [f32; 2]) -> [f32; 2] {
     [
-        if position[0] < 0.5 { 0.035 } else { 0.965 },
+        if position[0] < 0.5 { 0.07 } else { 0.93 },
         position[1].clamp(0.08, 0.92),
     ]
 }
 
 fn touch_radius(height: u32) -> f32 {
-    (height as f32 * 0.055).clamp(28.0, 48.0)
+    (height as f32 * 0.055).clamp(30.0, 64.0)
 }
 
 fn inside_orb(center: [f32; 2], point: [f32; 2], viewport: [u32; 2]) -> bool {
@@ -183,19 +183,19 @@ mod tests {
 
     #[test]
     fn position_is_clamped_to_the_visible_screen() {
-        assert_eq!(clamp_position([-1.0, 2.0]), [0.035, 0.935]);
+        assert_eq!(clamp_position([-1.0, 2.0]), [0.07, 0.92]);
     }
 
     #[test]
     fn drag_snaps_to_the_nearest_side_and_keeps_vertical_position() {
-        assert_eq!(snap_to_edge([0.20, 0.72]), [0.035, 0.72]);
-        assert_eq!(snap_to_edge([0.80, 0.72]), [0.965, 0.72]);
-        assert_eq!(snap_to_edge([0.80, 2.0]), [0.965, 0.92]);
+        assert_eq!(snap_to_edge([0.20, 0.72]), [0.07, 0.72]);
+        assert_eq!(snap_to_edge([0.80, 0.72]), [0.93, 0.72]);
+        assert_eq!(snap_to_edge([0.80, 2.0]), [0.93, 0.92]);
     }
 
     #[test]
     fn hit_test_uses_a_circular_physical_pixel_area() {
-        let center = [0.965, 0.50];
+        let center = [0.93, 0.50];
         assert!(inside_orb(center, center, [1080, 2400]));
         assert!(!inside_orb(center, [0.80, 0.50], [1080, 2400]));
     }
@@ -216,10 +216,10 @@ mod tests {
     fn a_drag_moves_and_snaps_the_orb() {
         let mut orb = Orb::default();
         orb.loaded = true;
-        assert!(orb.touch(9, TouchPhase::Started, [0.965, 0.50], [1080, 2400], true));
+        assert!(orb.touch(9, TouchPhase::Started, [0.93, 0.50], [1080, 2400], true));
         assert!(orb.touch(9, TouchPhase::Moved, [0.70, 0.72], [1080, 2400], true));
         assert!(orb.touch(9, TouchPhase::Ended, [0.70, 0.72], [1080, 2400], true));
-        assert_eq!(orb.position, [0.965, 0.72]);
+        assert_eq!(orb.position, [0.93, 0.72]);
         assert!(orb.dirty);
     }
 
