@@ -286,7 +286,7 @@ impl Menu {
         }
     }
 
-    fn activate(&mut self, point: [f32; 2], viewport: [u32; 2]) {
+    fn activate(&mut self, point: [f32; 2], viewport: [f32; 2]) {
         let x = point[0];
         let y = point[1];
         let w = viewport[0].max(1.0);
@@ -336,7 +336,7 @@ impl Menu {
 mod tests {
     use super::*;
 
-    fn tap(menu: &mut Menu, id: u64, point: [f32; 2], viewport: [u32; 2]) {
+    fn tap(menu: &mut Menu, id: u64, point: [f32; 2], viewport: [f32; 2]) {
         assert!(menu.touch(id, TouchPhase::Started, point, viewport));
         assert!(menu.touch(id, TouchPhase::Ended, point, viewport));
     }
@@ -368,7 +368,7 @@ mod tests {
             open: true,
             ..Menu::default()
         };
-        let viewport = [1080, 2400];
+        let viewport = [410.0, 900.0];
         let h = viewport[1] as f32;
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
@@ -384,7 +384,7 @@ mod tests {
             open: true,
             ..Menu::default()
         };
-        let viewport = [1080, 2400];
+        let viewport = [410.0, 900.0];
         assert!(menu.touch(8, TouchPhase::Started, [0.01, 0.50], viewport));
         assert!(!menu.open);
         assert!(menu.touch(8, TouchPhase::Moved, [0.02, 0.50], viewport));
