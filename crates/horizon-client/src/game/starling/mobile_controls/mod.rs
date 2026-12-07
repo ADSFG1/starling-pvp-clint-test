@@ -12,12 +12,14 @@ use horizon_client::{
 };
 use winit::event::{Touch, TouchPhase};
 mod mobile_platform;
+mod orb;
 
 #[derive(Default)]
 pub(super) struct MobileControls {
     pub controls: horizon_client::android_controls::TouchControls,
     pub keypad: horizon_client::keypad::Keypad,
     pub ui: horizon_client::android_control_ui::TouchUi,
+    orb: orb::Orb,
     custom_keys: std::collections::HashSet<KeyCode>,
     custom_pressed_at: std::collections::HashMap<String, u64>,
     late_custom_releases: Vec<String>,
@@ -207,6 +209,7 @@ impl Game<'_> {
         self.mobile.controls.settings = self.settings.touch.clone();
         self.settings.touch.virtual_mouse_hidden = true;
         self.mobile.controls.settings.virtual_mouse_hidden = true;
+        self.mobile.orb.load();
         self.mobile.ui.menu_direct_pointer = true;
         self.mobile.ui.goy_in_game_mouse = false;
         self.mobile
@@ -419,6 +422,15 @@ impl Game<'_> {
         }
         ui::draw_hud_editor(tc, b, &self.gui.atlas, &tc.settings.preset_id, None);
         self.mobile.ui.draw_keyboard(b, &self.gui.atlas);
+        if self.screen == Screen::Playing
+            && self.player.is_some()
+            && !self.pad_in_menu()
+            && tc.editor.is_none()
+            && !self.mobile.ui.floating_menu
+            && !mobile_platform::active()
+        {
+            self.mobile.orb.draw(b, &self.gui.atlas);
+        }
         if self.mobile.ui.virtual_mouse {
             let [x, y] = self.interface_origin();
             ui::draw_pointer(
@@ -437,16 +449,26 @@ impl Game<'_> {
     ) {
         self.mobile_init();
         let [w, h] = self.touch_size();
+        let n = [
+            t.location.x as f32 / w.max(1) as f32,
+            t.location.y as f32 / h.max(1) as f32,
+        ];
+        let can_start_orb = self.screen == Screen::Playing
+            && self.player.is_some()
+            && !self.pad_in_menu()
+            && self.mobile.controls.editor.is_none()
+            && !self.mobile.ui.floating_menu
+            && !mobile_platform::active();
+        if self.mobile.orb.touch(t.id, t.phase, n, [w, h], can_start_orb) {
+            self.mobile.orb.save_if_dirty();
+            return;
+        }
         if self.touch_menu_owns(t.id) {
             self.android_menu_touch(t, events, id);
             return;
         }
         let mut b = HudBatch::new([w, h], self.settings.gui_scale_inputs());
         let p = [t.location.x as f32 / b.scale, t.location.y as f32 / b.scale];
-        let n = [
-            t.location.x as f32 / w.max(1) as f32,
-            t.location.y as f32 / h.max(1) as f32,
-        ];
         if self.mobile.controls.editor.is_some() {
             horizon_client::android_control_ui::touch_hud_editor(
                 &mut self.mobile.controls,
