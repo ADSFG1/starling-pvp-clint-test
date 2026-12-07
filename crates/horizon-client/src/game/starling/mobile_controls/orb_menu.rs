@@ -247,3 +247,77 @@ impl Menu {
         }
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tap(menu: &mut Menu, id: u64, point: [f32; 2], viewport: [u32; 2]) {
+        assert!(menu.touch(id, TouchPhase::Started, point, viewport));
+        assert!(menu.touch(id, TouchPhase::Ended, point, viewport));
+    }
+
+    #[test]
+    fn section_and_option_taps_update_the_selection() {
+        let mut menu = Menu {
+            open: true,
+            ..Menu::default()
+        };
+        let viewport = [1080, 2400];
+        let h = viewport[1] as f32;
+        let header_h = (h * 0.14).clamp(48.0, 68.0);
+        let row_h = ((h * 0.85 - header_h - 42.0) / 6.0).clamp(34.0, 52.0);
+        let row_start = 0.075 + header_h / h + 31.0 / h;
+        let row_step = row_h / h;
+
+        tap(&mut menu, 1, [0.15, row_start + row_step * 1.5], viewport);
+        assert_eq!(menu.section, 1);
+        assert_eq!(menu.option, 0);
+
+        tap(&mut menu, 2, [0.40, row_start + row_step * 2.5], viewport);
+        assert_eq!(menu.option, 2);
+    }
+
+    #[test]
+    fn preview_switch_responds_only_to_its_visible_hit_area() {
+        let mut menu = Menu {
+            open: true,
+            ..Menu::default()
+        };
+        let viewport = [1080, 2400];
+        let h = viewport[1] as f32;
+        let header_h = (h * 0.14).clamp(48.0, 68.0);
+        let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
+        tap(&mut menu, 3, [0.75, switch_top + 20.0 / h], viewport);
+        assert!(menu.preview_enabled);
+        tap(&mut menu, 4, [0.75, switch_top + 20.0 / h], viewport);
+        assert!(!menu.preview_enabled);
+    }
+
+    #[test]
+    fn outside_tap_closes_menu_and_keeps_that_finger_captured() {
+        let mut menu = Menu {
+            open: true,
+            ..Menu::default()
+        };
+        let viewport = [1080, 2400];
+        assert!(menu.touch(8, TouchPhase::Started, [0.01, 0.50], viewport));
+        assert!(!menu.open);
+        assert!(menu.touch(8, TouchPhase::Moved, [0.02, 0.50], viewport));
+        assert!(menu.touch(8, TouchPhase::Ended, [0.02, 0.50], viewport));
+        assert!(!menu.touch(9, TouchPhase::Started, [0.02, 0.50], viewport));
+    }
+
+    #[test]
+    fn close_button_hit_area_scales_with_portrait_width() {
+        let mut menu = Menu {
+            open: true,
+            ..Menu::default()
+        };
+        let viewport = [400, 800];
+        let point = [0.965 - 27.0 / 400.0, 0.075 + 25.0 / 800.0];
+        tap(&mut menu, 10, point, viewport);
+        assert!(!menu.open);
+    }
+}
