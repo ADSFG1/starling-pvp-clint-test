@@ -75,7 +75,14 @@ impl Menu {
         let body_size = (h * 0.027)
             .clamp(10.0, 13.0)
             .min(((middle_w - 24.0) / 9.0).max(9.0));
-        ui.text(Face::SemiBold, title_size, x + 18.0, y + 11.0, 0xFFFFD985, "STARLING PVP");
+        ui.text(
+            Face::SemiBold,
+            title_size,
+            x + 18.0,
+            y + 11.0,
+            0xFFFFD985,
+            "STARLING PVP",
+        );
         ui.text(
             Face::Regular,
             body_size,
@@ -98,15 +105,43 @@ impl Menu {
         ui.fill(right_x, body_y, 1.0, body_h, 0xFF344154);
 
         let inset = 10.0;
-        ui.text(Face::SemiBold, body_size, left_x + inset, body_y + 10.0, 0xFF9EACBF, "SECTIONS");
-        ui.text(Face::SemiBold, body_size, middle_x + inset, body_y + 10.0, 0xFF9EACBF, "OPTIONS");
-        ui.text(Face::SemiBold, body_size, right_x + inset, body_y + 10.0, 0xFF9EACBF, "SETTINGS");
+        ui.text(
+            Face::SemiBold,
+            body_size,
+            left_x + inset,
+            body_y + 10.0,
+            0xFF9EACBF,
+            "SECTIONS",
+        );
+        ui.text(
+            Face::SemiBold,
+            body_size,
+            middle_x + inset,
+            body_y + 10.0,
+            0xFF9EACBF,
+            "OPTIONS",
+        );
+        ui.text(
+            Face::SemiBold,
+            body_size,
+            right_x + inset,
+            body_y + 10.0,
+            0xFF9EACBF,
+            "SETTINGS",
+        );
 
         let row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
         for (index, label) in SECTIONS.iter().enumerate() {
             let row_y = body_y + 31.0 + index as f32 * row_h;
             if index == self.section {
-                ui.rounded(left_x + 6.0, row_y, left_w - 12.0, row_h - 5.0, 8.0, 0xFF3B3020);
+                ui.rounded(
+                    left_x + 6.0,
+                    row_y,
+                    left_w - 12.0,
+                    row_h - 5.0,
+                    8.0,
+                    0xFF3B3020,
+                );
                 ui.stroke_rounded(
                     left_x + 6.0,
                     row_y,
@@ -118,11 +153,19 @@ impl Menu {
                 );
             }
             ui.text(
-                if index == self.section { Face::SemiBold } else { Face::Medium },
+                if index == self.section {
+                    Face::SemiBold
+                } else {
+                    Face::Medium
+                },
                 body_size,
                 left_x + inset,
                 row_y + (row_h - body_size * 1.45) * 0.5,
-                if index == self.section { 0xFFFFD985 } else { 0xFFD0D8E4 },
+                if index == self.section {
+                    0xFFFFD985
+                } else {
+                    0xFFD0D8E4
+                },
                 label,
             );
         }
@@ -131,7 +174,14 @@ impl Menu {
         for (index, label) in current_options.iter().enumerate() {
             let row_y = body_y + 31.0 + index as f32 * row_h;
             if index == self.option {
-                ui.rounded(middle_x + 6.0, row_y, middle_w - 12.0, row_h - 5.0, 8.0, 0xFF26364A);
+                ui.rounded(
+                    middle_x + 6.0,
+                    row_y,
+                    middle_w - 12.0,
+                    row_h - 5.0,
+                    8.0,
+                    0xFF26364A,
+                );
                 ui.stroke_rounded(
                     middle_x + 6.0,
                     row_y,
@@ -143,16 +193,27 @@ impl Menu {
                 );
             }
             ui.text(
-                if index == self.option { Face::SemiBold } else { Face::Medium },
+                if index == self.option {
+                    Face::SemiBold
+                } else {
+                    Face::Medium
+                },
                 body_size,
                 middle_x + inset,
                 row_y + (row_h - body_size * 1.45) * 0.5,
-                if index == self.option { 0xFFEAF1FA } else { 0xFFBAC6D5 },
+                if index == self.option {
+                    0xFFEAF1FA
+                } else {
+                    0xFFBAC6D5
+                },
                 label,
             );
         }
 
-        let selected = current_options.get(self.option).copied().unwrap_or("Option");
+        let selected = current_options
+            .get(self.option)
+            .copied()
+            .unwrap_or("Option");
         let detail_x = right_x + inset;
         let detail_w = (right_w - inset * 2.0).max(30.0);
         let detail_y = body_y + 42.0;
@@ -185,8 +246,19 @@ impl Menu {
             "Preview switch",
         );
         let switch_label = if self.preview_enabled { "ON" } else { "OFF" };
-        let switch_color = if self.preview_enabled { 0xFF94702F } else { 0xFF465365 };
-        ui.rounded(detail_x + detail_w - 48.0, switch_y + 9.0, 39.0, 26.0, 8.0, switch_color);
+        let switch_color = if self.preview_enabled {
+            0xFF94702F
+        } else {
+            0xFF465365
+        };
+        ui.rounded(
+            detail_x + detail_w - 48.0,
+            switch_y + 9.0,
+            39.0,
+            26.0,
+            8.0,
+            switch_color,
+        );
         ui.text(
             Face::SemiBold,
             10.0,
