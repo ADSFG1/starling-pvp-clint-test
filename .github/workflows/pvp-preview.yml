@@ -62,6 +62,7 @@ jobs:
           done
 
       - name: Build ARM64 Starling Preview APK
+        if: ${{ !contains(github.event.head_commit.message, '[cleanup-only]') }}
         env:
           ABI: arm64-v8a
           RUSTFLAGS: -C prefer-dynamic
@@ -69,11 +70,13 @@ jobs:
           python3 packaging/android/build_apk.py --abi arm64-v8a --profile quick --preview
 
       - name: Verify APK output
+        if: ${{ !contains(github.event.head_commit.message, '[cleanup-only]') }}
         run: |
           test -n "$(find target/android -maxdepth 1 -type f -name 'starling-*.apk' -print -quit)"
           ls -lh target/android/starling-*.apk
 
       - name: Upload APK artifact
+        if: ${{ !contains(github.event.head_commit.message, '[cleanup-only]') }}
         uses: actions/upload-artifact@v4
         with:
           name: starling-pvp-preview-arm64
@@ -82,9 +85,11 @@ jobs:
           retention-days: 90
 
       - name: Package source snapshot
+        if: ${{ !contains(github.event.head_commit.message, '[cleanup-only]') }}
         run: git archive --format=zip --output=starling-pvp-source.zip "$GITHUB_SHA"
 
       - name: Publish GitHub pre-release
+        if: ${{ !contains(github.event.head_commit.message, '[cleanup-only]') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
