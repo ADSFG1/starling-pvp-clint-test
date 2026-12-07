@@ -18,6 +18,7 @@ pub(super) struct Orb {
     start: [f32; 2],
     origin: [f32; 2],
     dragged: bool,
+    tap: bool,
     dirty: bool,
 }
 
@@ -30,6 +31,7 @@ impl Default for Orb {
             start: [0.0; 2],
             origin: DEFAULT_POSITION,
             dragged: false,
+            tap: false,
             dirty: false,
         }
     }
@@ -102,6 +104,9 @@ impl Orb {
                     }
                 }
                 TouchPhase::Ended | TouchPhase::Cancelled => {
+                    if phase == TouchPhase::Ended && !self.dragged {
+                        self.tap = true;
+                    }
                     if self.dragged {
                         self.position = snap_to_edge(self.position);
                         self.dirty = true;
@@ -127,6 +132,11 @@ impl Orb {
         self.origin = self.position;
         self.dragged = false;
         true
+    }
+
+    /// Return whether the most recent completed gesture was a tap rather than a drag.
+    pub(super) fn take_tap(&mut self) -> bool {
+        std::mem::take(&mut self.tap)
     }
 
     pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
