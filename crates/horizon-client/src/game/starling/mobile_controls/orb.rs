@@ -154,7 +154,7 @@ impl Orb {
         ui.stroke_rounded(cx - 20.0, cy - 20.0, 40.0, 40.0, 20.0, 1.0, 0xFFF7E7BE);
         ui.rounded(cx - 18.0, cy - 18.0, 36.0, 36.0, 18.0, 0xFFC99A3C);
         ui.stroke_rounded(cx - 15.5, cy - 15.5, 31.0, 31.0, 15.5, 1.2, 0xFFFFE4A0);
-        ui.text_centered(Face::SemiBold, 22.0, cx, cy - 13.0, 0xFF241A0B, "S");
+        ui.text(Face::SemiBold, 22.0, cx - 5.0, cy - 13.0, 0xFF241A0B, "S");
         ui.finish();
     }
 }
