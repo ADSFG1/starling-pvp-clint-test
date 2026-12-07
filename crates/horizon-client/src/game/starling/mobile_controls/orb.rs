@@ -218,7 +218,7 @@ mod tests {
         let original = orb.position;
         assert!(orb.touch(7, TouchPhase::Started, original, [1080, 2400], [410.0, 900.0], true));
         assert!(orb.touch(7, TouchPhase::Moved, [0.968, 0.502], [1080, 2400], [410.0, 900.0], true));
-        assert!(orb.touch(7, TouchPhase::Ended, [0.968, 0.502], [1080, 2400], true));
+        assert!(orb.touch(7, TouchPhase::Ended, [0.968, 0.502], [1080, 2400], [410.0, 900.0], true));
         assert_eq!(orb.position, original);
         assert!(!orb.dirty);
         assert!(orb.take_tap());
@@ -231,7 +231,7 @@ mod tests {
         orb.loaded = true;
         assert!(orb.touch(9, TouchPhase::Started, [0.93, 0.50], [1080, 2400], [410.0, 900.0], true));
         assert!(orb.touch(9, TouchPhase::Moved, [0.70, 0.72], [1080, 2400], [410.0, 900.0], true));
-        assert!(orb.touch(9, TouchPhase::Ended, [0.70, 0.72], [1080, 2400], true));
+        assert!(orb.touch(9, TouchPhase::Ended, [0.70, 0.72], [1080, 2400], [410.0, 900.0], true));
         assert_eq!(orb.position, [0.93, 0.72]);
         assert!(orb.dirty);
         assert!(!orb.take_tap());
