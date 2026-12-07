@@ -139,8 +139,10 @@ impl Orb {
         // Dark coin rim, metallic face, and the project's simple S mark.
         ui.rounded(cx - half, cy - half, side, side, half, 0xFF10141C);
         ui.stroke_rounded(cx - half, cy - half, side, side, half, 2.0, 0xFFE8C46A);
-        ui.rounded(cx - 20.5, cy - 20.5, 41.0, 41.0, 20.5, 0xFFC99A3C);
-        ui.stroke_rounded(cx - 17.5, cy - 17.5, 35.0, 35.0, 17.5, 1.2, 0xFFFFE4A0);
+        ui.rounded(cx - 22.5, cy - 22.5, 45.0, 45.0, 22.5, 0xFFBFC7D2);
+        ui.stroke_rounded(cx - 20.0, cy - 20.0, 40.0, 40.0, 20.0, 1.0, 0xFFF7E7BE);
+        ui.rounded(cx - 18.0, cy - 18.0, 36.0, 36.0, 18.0, 0xFFC99A3C);
+        ui.stroke_rounded(cx - 15.5, cy - 15.5, 31.0, 31.0, 15.5, 1.2, 0xFFFFE4A0);
         ui.text_centered(Face::SemiBold, 22.0, cx, cy - 13.0, 0xFF241A0B, "S");
         ui.finish();
     }
