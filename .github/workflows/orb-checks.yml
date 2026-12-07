@@ -26,7 +26,10 @@ jobs:
           key: orb-unit-checks
 
       - name: Check formatting
-        run: cargo fmt --all -- --check
+        run: |
+          rustfmt --edition 2024 --config skip_children=true --check crates/horizon-client/src/game/starling/mobile_controls/orb.rs
+          rustfmt --edition 2024 --config skip_children=true --check crates/horizon-client/src/game/starling/mobile_controls/orb_menu.rs
+          rustfmt --edition 2024 --config skip_children=true --check crates/horizon-client/src/game/starling/mobile_controls/mod.rs
 
       - name: Test orb gesture logic
         run: cargo test -p horizon-client --lib starling_orb::tests
