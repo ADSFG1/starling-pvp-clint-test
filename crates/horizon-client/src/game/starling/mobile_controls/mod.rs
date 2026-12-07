@@ -119,6 +119,10 @@ impl Game<'_> {
                 mobile_platform::hide();
                 return true;
             }
+            if self.mobile.orb_menu.open {
+                self.mobile.orb_menu.close();
+                return true;
+            }
             if self.dialog_open() {
                 if let Err(e) = self.dialog_key(KeyCode::Escape, None, None) {
                     log::warn!("Dialog Back: {e}");
