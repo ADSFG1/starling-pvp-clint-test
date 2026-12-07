@@ -470,7 +470,7 @@ mod tests {
             ..Menu::default()
         };
         let viewport = [410.0, 900.0];
-        let h = viewport[1];
+        let h: f32 = viewport[1];
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
         let switch_point = [0.75, switch_top + 20.0 / h];
