@@ -172,6 +172,9 @@ impl Menu {
         }
         match phase {
             TouchPhase::Started => {
+                if self.active_touch.is_some() {
+                    return true;
+                }
                 if point[0] < 0.035 || point[0] > 0.965 || point[1] < 0.075 || point[1] > 0.925 {
                     self.open = false;
                     self.active_touch = Some((id, point, false));
@@ -191,12 +194,13 @@ impl Menu {
                 true
             }
             TouchPhase::Ended | TouchPhase::Cancelled => {
-                if let Some((finger, start, moved)) = self.active_touch.take()
+                if let Some((finger, _, moved)) = self.active_touch
                     && finger == id
-                    && phase == TouchPhase::Ended
-                    && !moved
                 {
-                    self.activate(point, viewport);
+                    self.active_touch = None;
+                    if phase == TouchPhase::Ended && !moved {
+                        self.activate(point, viewport);
+                    }
                 }
                 true
             }
@@ -307,6 +311,27 @@ mod tests {
         assert!(menu.touch(8, TouchPhase::Moved, [0.02, 0.50], viewport));
         assert!(menu.touch(8, TouchPhase::Ended, [0.02, 0.50], viewport));
         assert!(!menu.touch(9, TouchPhase::Started, [0.02, 0.50], viewport));
+    }
+
+    #[test]
+    fn menu_keeps_the_first_finger_as_touch_owner() {
+        let mut menu = Menu {
+            open: true,
+            ..Menu::default()
+        };
+        let viewport = [410.0, 900.0];
+        let h = viewport[1];
+        let header_h = (h * 0.14).clamp(48.0, 68.0);
+        let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
+        let switch_point = [0.75, switch_top + 20.0 / h];
+
+        assert!(menu.touch(1, TouchPhase::Started, [0.15, 0.30], viewport));
+        assert!(menu.touch(2, TouchPhase::Started, switch_point, viewport));
+        assert!(menu.touch(2, TouchPhase::Ended, switch_point, viewport));
+        assert!(!menu.preview_enabled);
+
+        assert!(menu.touch(1, TouchPhase::Ended, [0.15, 0.30], viewport));
+        assert_eq!(menu.section, 0);
     }
 
     #[test]
