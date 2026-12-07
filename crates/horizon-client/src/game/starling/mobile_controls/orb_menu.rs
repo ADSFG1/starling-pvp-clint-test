@@ -193,34 +193,44 @@ impl Menu {
     fn activate(&mut self, point: [f32; 2], viewport: [u32; 2]) {
         let x = point[0];
         let y = point[1];
-        if x > 0.89 && y < 0.17 {
+        let w = viewport[0].max(1) as f32;
+        let h = viewport[1].max(1) as f32;
+        let close_left = 0.965 - 42.0 / w;
+        let close_right = 0.965 - 12.0 / w;
+        let close_top = 0.075 + 10.0 / h;
+        let close_bottom = 0.075 + 40.0 / h;
+        if x >= close_left && x <= close_right && y >= close_top && y <= close_bottom {
             self.open = false;
             return;
         }
-        if y < 0.22 || y > 0.90 {
+        if y < 0.075 || y > 0.925 {
             return;
         }
-
-        let h = viewport[1].max(1) as f32;
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let body_h = h * 0.85 - header_h;
         let row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
         let row_start = 0.075 + header_h / h + 31.0 / h;
         let row_step = row_h / h;
+        if x < 0.593 && y < row_start {
+            return;
+        }
         let row = ((y - row_start) / row_step).floor().max(0.0) as usize;
-        if x < 0.28 {
+        if x < 0.263 {
             if row < SECTIONS.len() {
                 self.section = row;
                 self.option = 0;
                 self.preview_enabled = false;
             }
-        } else if x < 0.62 {
+        } else if x < 0.593 {
             if row < options(self.section).len() {
                 self.option = row;
                 self.preview_enabled = false;
             }
-        } else if y > 0.36 && y < 0.68 {
-            self.preview_enabled = !self.preview_enabled;
+        } else {
+            let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
+            if y >= switch_top && y <= switch_top + 44.0 / h {
+                self.preview_enabled = !self.preview_enabled;
+            }
         }
     }
 }
