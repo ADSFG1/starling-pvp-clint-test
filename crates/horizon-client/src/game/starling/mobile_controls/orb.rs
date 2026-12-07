@@ -160,10 +160,7 @@ impl Orb {
 }
 
 fn clamp_position(position: [f32; 2]) -> [f32; 2] {
-    [
-        position[0].clamp(0.07, 0.93),
-        position[1].clamp(0.08, 0.92),
-    ]
+    [position[0].clamp(0.07, 0.93), position[1].clamp(0.08, 0.92)]
 }
 
 fn snap_to_edge(position: [f32; 2]) -> [f32; 2] {
@@ -207,8 +204,16 @@ mod tests {
     fn hit_test_matches_the_visible_logical_ui_circle() {
         let center = [0.93, 0.50];
         assert!(inside_orb(center, center, [410.0, 900.0]));
-        assert!(inside_orb(center, [0.93 + 24.0 / 410.0, 0.50], [410.0, 900.0]));
-        assert!(!inside_orb(center, [0.93 + 26.0 / 410.0, 0.50], [410.0, 900.0]));
+        assert!(inside_orb(
+            center,
+            [0.93 + 24.0 / 410.0, 0.50],
+            [410.0, 900.0]
+        ));
+        assert!(!inside_orb(
+            center,
+            [0.93 + 26.0 / 410.0, 0.50],
+            [410.0, 900.0]
+        ));
     }
 
     #[test]
