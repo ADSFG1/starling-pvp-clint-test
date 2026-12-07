@@ -31,3 +31,6 @@ jobs:
 
       - name: Test orb gesture logic
         run: cargo test -p horizon-client --lib starling_orb::tests
+
+      - name: Test orb menu touch logic
+        run: cargo test -p horizon-client --lib starling_orb_menu::tests
