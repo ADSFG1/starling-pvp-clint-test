@@ -1,0 +1,215 @@
+//! Three-column in-game menu opened by the Starling PvP orb.
+//! This is deliberately a UI prototype: controls are labelled as previews until their
+//! corresponding gameplay features are implemented and reviewed.
+use horizon_client::{
+    android_control_theme::{Face, Ui},
+    hud::{HudAtlas, HudBatch},
+};
+use winit::event::TouchPhase;
+
+const SECTIONS: [&str; 5] = ["Combat", "Visuals", "HUD", "Settings", "Debug"];
+const COMBAT: [&str; 3] = ["Auto Totem", "Combat Hitboxes", "CPS Mode"];
+const VISUALS: [&str; 4] = ["Night Vision", "Lower Fire", "Clear Water", "Clear Lava"];
+const HUD: [&str; 5] = ["FPS", "Ping", "Coordinates", "Keystrokes", "Reach"];
+const SETTINGS: [&str; 3] = ["Orb Size", "Opacity", "Position"];
+const DEBUG: [&str; 2] = ["Diagnostics", "Export Report"];
+
+fn options(section: usize) -> &'static [&'static str] {
+    match section {
+        0 => &COMBAT,
+        1 => &VISUALS,
+        2 => &HUD,
+        3 => &SETTINGS,
+        _ => &DEBUG,
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Menu {
+    pub open: bool,
+    section: usize,
+    option: usize,
+    preview_enabled: bool,
+    active_touch: Option<(u64, [f32; 2], bool)>,
+}
+
+impl Menu {
+    pub(super) fn toggle(&mut self) {
+        self.open = !self.open;
+        self.active_touch = None;
+    }
+
+    pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
+        if !self.open {
+            return;
+        }
+
+        let mut ui = Ui::mobile(atlas, batch, (0.0, 0.0));
+        let (w, h) = (ui.w, ui.h);
+        let x = w * 0.035;
+        let y = h * 0.075;
+        let panel_w = w * 0.93;
+        let panel_h = h * 0.85;
+        let header_h = (h * 0.14).clamp(48.0, 68.0);
+        let body_y = y + header_h;
+        let body_h = panel_h - header_h;
+        let left_w = panel_w * 0.245;
+        let middle_w = panel_w * 0.355;
+        let right_w = panel_w - left_w - middle_w;
+        let left_x = x;
+        let middle_x = x + left_w;
+        let right_x = middle_x + middle_w;
+
+        // Opaque dark surface keeps the game visible around, but not through, the menu.
+        ui.rounded(x, y, panel_w, panel_h, 18.0, 0xF20B1019);
+        ui.stroke_rounded(x, y, panel_w, panel_h, 18.0, 1.5, 0xFFE2B85D);
+        ui.rounded(x + 1.5, y + 1.5, panel_w - 3.0, header_h, 15.0, 0xFF151D2A);
+        ui.fill(x + 1.5, y + header_h - 3.0, panel_w - 3.0, 4.0, 0xFF151D2A);
+
+        let title_size = (h * 0.038).clamp(14.0, 19.0);
+        let body_size = (h * 0.027).clamp(10.0, 13.0);
+        ui.text(Face::SemiBold, title_size, x + 18.0, y + 11.0, 0xFFFFD985, "STARLING PVP");
+        ui.text(Face::Regular, body_size, x + 18.0, y + 34.0, 0xFF9EACBF, "IN-GAME CONTROL PANEL  /  UI PREVIEW");
+
+        let close_x = x + panel_w - 42.0;
+        let close_y = y + 10.0;
+        ui.rounded(close_x, close_y, 30.0, 30.0, 9.0, 0xFF293344);
+        ui.text_centered(Face::SemiBold, 16.0, close_x + 15.0, close_y + 5.0, 0xFFE8EDF5, "×");
+
+        // Three distinct columns: navigation, options, and the selected option's settings.
+        ui.fill(left_x + 1.0, body_y, left_w - 1.0, body_h - 1.0, 0xFF111925);
+        ui.fill(middle_x, body_y, middle_w, body_h - 1.0, 0xFF0D1520);
+        ui.fill(right_x, body_y, right_w - 1.0, body_h - 1.0, 0xFF121B28);
+        ui.fill(middle_x, body_y, 1.0, body_h, 0xFF344154);
+        ui.fill(right_x, body_y, 1.0, body_h, 0xFF344154);
+
+        let inset = 10.0;
+        ui.text(Face::SemiBold, body_size, left_x + inset, body_y + 10.0, 0xFF9EACBF, "SECTIONS");
+        ui.text(Face::SemiBold, body_size, middle_x + inset, body_y + 10.0, 0xFF9EACBF, "OPTIONS");
+        ui.text(Face::SemiBold, body_size, right_x + inset, body_y + 10.0, 0xFF9EACBF, "SETTINGS");
+
+        let row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
+        for (index, label) in SECTIONS.iter().enumerate() {
+            let row_y = body_y + 31.0 + index as f32 * row_h;
+            if index == self.section {
+                ui.rounded(left_x + 6.0, row_y, left_w - 12.0, row_h - 5.0, 8.0, 0xFF3B3020);
+                ui.stroke_rounded(left_x + 6.0, row_y, left_w - 12.0, row_h - 5.0, 8.0, 1.0, 0xFFD9AC55);
+            }
+            ui.text(
+                if index == self.section { Face::SemiBold } else { Face::Medium },
+                body_size,
+                left_x + inset,
+                row_y + (row_h - body_size * 1.45) * 0.5,
+                if index == self.section { 0xFFFFD985 } else { 0xFFD0D8E4 },
+                label,
+            );
+        }
+
+        let current_options = options(self.section);
+        for (index, label) in current_options.iter().enumerate() {
+            let row_y = body_y + 31.0 + index as f32 * row_h;
+            if index == self.option {
+                ui.rounded(middle_x + 6.0, row_y, middle_w - 12.0, row_h - 5.0, 8.0, 0xFF26364A);
+                ui.stroke_rounded(middle_x + 6.0, row_y, middle_w - 12.0, row_h - 5.0, 8.0, 1.0, 0xFF7895B7);
+            }
+            ui.text(
+                if index == self.option { Face::SemiBold } else { Face::Medium },
+                body_size,
+                middle_x + inset,
+                row_y + (row_h - body_size * 1.45) * 0.5,
+                if index == self.option { 0xFFEAF1FA } else { 0xFFBAC6D5 },
+                label,
+            );
+        }
+
+        let selected = current_options.get(self.option).copied().unwrap_or("Option");
+        let detail_x = right_x + inset;
+        let detail_w = (right_w - inset * 2.0).max(30.0);
+        let detail_y = body_y + 42.0;
+        ui.text(Face::SemiBold, (body_size + 2.0).min(16.0), detail_x, detail_y, 0xFFFFD985, selected);
+        ui.rounded(detail_x, detail_y + 28.0, 62.0, 20.0, 7.0, 0xFF3B3020);
+        ui.text_centered(Face::SemiBold, 9.0, detail_x + 31.0, detail_y + 33.0, 0xFFFFD985, "PREVIEW");
+
+        let switch_y = detail_y + 64.0;
+        ui.rounded(detail_x, switch_y, detail_w, 44.0, 9.0, 0xFF202C3B);
+        ui.text(Face::Medium, body_size, detail_x + 9.0, switch_y + 5.0, 0xFFE3EAF3, "Preview switch");
+        let switch_label = if self.preview_enabled { "ON" } else { "OFF" };
+        let switch_color = if self.preview_enabled { 0xFF94702F } else { 0xFF465365 };
+        ui.rounded(detail_x + detail_w - 48.0, switch_y + 9.0, 39.0, 26.0, 8.0, switch_color);
+        ui.text_centered(Face::SemiBold, 10.0, detail_x + detail_w - 28.5, switch_y + 15.0, 0xFFFFFFFF, switch_label);
+
+        ui.text(Face::Regular, body_size, detail_x, switch_y + 62.0, 0xFF9EACBF, "UI preview only.");
+        ui.text(Face::Regular, body_size, detail_x, switch_y + 82.0, 0xFF9EACBF, "Gameplay feature is");
+        ui.text(Face::Regular, body_size, detail_x, switch_y + 102.0, 0xFF9EACBF, "not connected yet.");
+        ui.text(Face::Regular, (body_size - 1.0).max(9.0), detail_x, y + panel_h - 27.0, 0xFF718096, "Feature wiring comes after UI review.");
+
+        ui.finish();
+    }
+
+    /// Consume touches while the menu is open so taps cannot leak through to game controls.
+    pub(super) fn touch(&mut self, id: u64, phase: TouchPhase, point: [f32; 2]) -> bool {
+        if !self.open {
+            return false;
+        }
+        match phase {
+            TouchPhase::Started => {
+                if point[0] < 0.035 || point[0] > 0.965 || point[1] < 0.075 || point[1] > 0.925 {
+                    self.open = false;
+                    self.active_touch = None;
+                } else {
+                    self.active_touch = Some((id, point, false));
+                }
+                true
+            }
+            TouchPhase::Moved => {
+                if let Some((finger, start, moved)) = self.active_touch
+                    && finger == id
+                {
+                    let dx = point[0] - start[0];
+                    let dy = point[1] - start[1];
+                    self.active_touch = Some((finger, start, moved || dx * dx + dy * dy > 0.0004));
+                }
+                true
+            }
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                if let Some((finger, start, moved)) = self.active_touch.take()
+                    && finger == id
+                    && phase == TouchPhase::Ended
+                    && !moved
+                {
+                    self.activate(point);
+                }
+                true
+            }
+        }
+    }
+
+    fn activate(&mut self, point: [f32; 2]) {
+        let x = point[0];
+        let y = point[1];
+        if x > 0.89 && y < 0.17 {
+            self.open = false;
+            return;
+        }
+        if y < 0.22 || y > 0.90 {
+            return;
+        }
+
+        if x < 0.28 {
+            let row = ((y - 0.22) / 0.115).floor() as usize;
+            if row < SECTIONS.len() {
+                self.section = row;
+                self.option = 0;
+                self.preview_enabled = false;
+            }
+        } else if x < 0.62 {
+            let row = ((y - 0.22) / 0.115).floor() as usize;
+            if row < options(self.section).len() {
+                self.option = row;
+                self.preview_enabled = false;
+            }
+        } else if y > 0.36 && y < 0.68 {
+            self.preview_enabled = !self.preview_enabled;
+        }
+    }
+}
