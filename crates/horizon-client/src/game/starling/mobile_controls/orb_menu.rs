@@ -155,13 +155,21 @@ impl Menu {
         viewport: [u32; 2],
     ) -> bool {
         if !self.open {
+            if let Some((finger, _, _)) = self.active_touch
+                && finger == id
+            {
+                if matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+                    self.active_touch = None;
+                }
+                return true;
+            }
             return false;
         }
         match phase {
             TouchPhase::Started => {
                 if point[0] < 0.035 || point[0] > 0.965 || point[1] < 0.075 || point[1] > 0.925 {
                     self.open = false;
-                    self.active_touch = None;
+                    self.active_touch = Some((id, point, false));
                 } else {
                     self.active_touch = Some((id, point, false));
                 }
