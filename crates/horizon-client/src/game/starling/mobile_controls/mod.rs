@@ -475,20 +475,24 @@ impl Game<'_> {
             && self.mobile.controls.editor.is_none()
             && !self.mobile.ui.floating_menu
             && !mobile_platform::active();
+        let logical_size = {
+            let mut touch_batch = HudBatch::new([w, h], self.settings.gui_scale_inputs());
+            let touch_ui = horizon_client::android_control_theme::Ui::mobile(
+                &self.gui.atlas,
+                &mut touch_batch,
+                (0.0, 0.0),
+            );
+            [touch_ui.w, touch_ui.h]
+        };
         if self.mobile.orb_menu.open {
-            let menu_size = {
-                let mut menu_batch = HudBatch::new([w, h], self.settings.gui_scale_inputs());
-                let menu_ui = horizon_client::android_control_theme::Ui::mobile(
-                    &self.gui.atlas,
-                    &mut menu_batch,
-                    (0.0, 0.0),
-                );
-                [menu_ui.w, menu_ui.h]
-            };
-            self.mobile.orb_menu.touch(t.id, t.phase, n, menu_size);
+            self.mobile.orb_menu.touch(t.id, t.phase, n, logical_size);
             return;
         }
-        if self.mobile.orb.touch(t.id, t.phase, n, [w, h], can_start_orb) {
+        if self
+            .mobile
+            .orb
+            .touch(t.id, t.phase, n, [w, h], logical_size, can_start_orb)
+        {
             self.mobile.orb.save_if_dirty();
             if self.mobile.orb.take_tap() {
                 self.mobile.orb_menu.toggle();
