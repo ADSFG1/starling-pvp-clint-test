@@ -1,0 +1,33 @@
+name: Starling PvP Orb checks
+
+on:
+  push:
+    branches: [work/orb-first-pass]
+  pull_request:
+    branches: [feature/pvp-orb-menu]
+
+permissions:
+  contents: read
+
+jobs:
+  orb-unit-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust and rustfmt
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: orb-unit-checks
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Test orb gesture logic
+        run: cargo test -p horizon-client --lib starling_orb::tests
