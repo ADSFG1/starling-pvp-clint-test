@@ -157,7 +157,7 @@ impl Menu {
         id: u64,
         phase: TouchPhase,
         point: [f32; 2],
-        viewport: [u32; 2],
+        viewport: [f32; 2],
     ) -> bool {
         if !self.open {
             if let Some((finger, _, _)) = self.active_touch
@@ -206,8 +206,8 @@ impl Menu {
     fn activate(&mut self, point: [f32; 2], viewport: [u32; 2]) {
         let x = point[0];
         let y = point[1];
-        let w = viewport[0].max(1) as f32;
-        let h = viewport[1].max(1) as f32;
+        let w = viewport[0].max(1.0);
+        let h = viewport[1].max(1.0);
         let close_left = 0.965 - 42.0 / w;
         let close_right = 0.965 - 12.0 / w;
         let close_top = 0.075 + 10.0 / h;
@@ -264,7 +264,7 @@ mod tests {
             open: true,
             ..Menu::default()
         };
-        let viewport = [1080, 2400];
+        let viewport = [410.0, 900.0];
         let h = viewport[1] as f32;
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let row_h = ((h * 0.85 - header_h - 42.0) / 6.0).clamp(34.0, 52.0);
@@ -315,8 +315,8 @@ mod tests {
             open: true,
             ..Menu::default()
         };
-        let viewport = [400, 800];
-        let point = [0.965 - 27.0 / 400.0, 0.075 + 25.0 / 800.0];
+        let viewport = [400.0, 800.0];
+        let point = [0.965 - 27.0 / viewport[0], 0.075 + 25.0 / viewport[1]];
         tap(&mut menu, 10, point, viewport);
         assert!(!menu.open);
     }
