@@ -147,7 +147,13 @@ impl Menu {
     }
 
     /// Consume touches while the menu is open so taps cannot leak through to game controls.
-    pub(super) fn touch(&mut self, id: u64, phase: TouchPhase, point: [f32; 2]) -> bool {
+    pub(super) fn touch(
+        &mut self,
+        id: u64,
+        phase: TouchPhase,
+        point: [f32; 2],
+        viewport: [u32; 2],
+    ) -> bool {
         if !self.open {
             return false;
         }
@@ -177,14 +183,14 @@ impl Menu {
                     && phase == TouchPhase::Ended
                     && !moved
                 {
-                    self.activate(point);
+                    self.activate(point, viewport);
                 }
                 true
             }
         }
     }
 
-    fn activate(&mut self, point: [f32; 2]) {
+    fn activate(&mut self, point: [f32; 2], viewport: [u32; 2]) {
         let x = point[0];
         let y = point[1];
         if x > 0.89 && y < 0.17 {
@@ -195,15 +201,20 @@ impl Menu {
             return;
         }
 
+        let h = viewport[1].max(1) as f32;
+        let header_h = (h * 0.14).clamp(48.0, 68.0);
+        let body_h = h * 0.85 - header_h;
+        let row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
+        let row_start = 0.075 + header_h / h + 31.0 / h;
+        let row_step = row_h / h;
+        let row = ((y - row_start) / row_step).floor().max(0.0) as usize;
         if x < 0.28 {
-            let row = ((y - 0.22) / 0.115).floor() as usize;
             if row < SECTIONS.len() {
                 self.section = row;
                 self.option = 0;
                 self.preview_enabled = false;
             }
         } else if x < 0.62 {
-            let row = ((y - 0.22) / 0.115).floor() as usize;
             if row < options(self.section).len() {
                 self.option = row;
                 self.preview_enabled = false;
