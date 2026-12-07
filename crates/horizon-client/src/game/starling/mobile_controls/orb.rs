@@ -88,6 +88,7 @@ impl Orb {
         phase: TouchPhase,
         point: [f32; 2],
         viewport: [u32; 2],
+        logical_size: [f32; 2],
         can_start: bool,
     ) -> bool {
         if self.finger == Some(id) {
@@ -122,7 +123,7 @@ impl Orb {
         if self.finger.is_some()
             || !can_start
             || phase != TouchPhase::Started
-            || !inside_orb(self.position, point, viewport)
+            || !inside_orb(self.position, point, logical_size)
         {
             return false;
         }
@@ -172,15 +173,12 @@ fn snap_to_edge(position: [f32; 2]) -> [f32; 2] {
     ]
 }
 
-fn touch_radius(height: u32) -> f32 {
-    (height as f32 * 0.055).clamp(30.0, 64.0)
-}
-
-fn inside_orb(center: [f32; 2], point: [f32; 2], viewport: [u32; 2]) -> bool {
-    let [width, height] = viewport;
-    let dx = (point[0] - center[0]) * width.max(1) as f32;
-    let dy = (point[1] - center[1]) * height.max(1) as f32;
-    dx * dx + dy * dy <= touch_radius(height).powi(2)
+fn inside_orb(center: [f32; 2], point: [f32; 2], logical_size: [f32; 2]) -> bool {
+    // The coin is drawn at 50 logical UI units across. Hit-test in that same coordinate
+    // space so GUI scale and device density cannot make the touch target drift from it.
+    let dx = (point[0] - center[0]) * logical_size[0].max(1.0);
+    let dy = (point[1] - center[1]) * logical_size[1].max(1.0);
+    dx * dx + dy * dy <= 25.0_f32.powi(2)
 }
 
 fn moved_far_enough(start: [f32; 2], now: [f32; 2], viewport: [u32; 2]) -> bool {
@@ -208,8 +206,9 @@ mod tests {
     #[test]
     fn hit_test_uses_a_circular_physical_pixel_area() {
         let center = [0.93, 0.50];
-        assert!(inside_orb(center, center, [1080, 2400]));
-        assert!(!inside_orb(center, [0.80, 0.50], [1080, 2400]));
+        assert!(inside_orb(center, center, [410.0, 900.0]));
+        assert!(inside_orb(center, [0.93 + 24.0 / 410.0, 0.50], [410.0, 900.0]));
+        assert!(!inside_orb(center, [0.93 + 26.0 / 410.0, 0.50], [410.0, 900.0]));
     }
 
     #[test]
@@ -217,8 +216,8 @@ mod tests {
         let mut orb = Orb::default();
         orb.loaded = true;
         let original = orb.position;
-        assert!(orb.touch(7, TouchPhase::Started, original, [1080, 2400], true));
-        assert!(orb.touch(7, TouchPhase::Moved, [0.968, 0.502], [1080, 2400], true));
+        assert!(orb.touch(7, TouchPhase::Started, original, [1080, 2400], [410.0, 900.0], true));
+        assert!(orb.touch(7, TouchPhase::Moved, [0.968, 0.502], [1080, 2400], [410.0, 900.0], true));
         assert!(orb.touch(7, TouchPhase::Ended, [0.968, 0.502], [1080, 2400], true));
         assert_eq!(orb.position, original);
         assert!(!orb.dirty);
@@ -230,8 +229,8 @@ mod tests {
     fn a_drag_moves_and_snaps_the_orb() {
         let mut orb = Orb::default();
         orb.loaded = true;
-        assert!(orb.touch(9, TouchPhase::Started, [0.93, 0.50], [1080, 2400], true));
-        assert!(orb.touch(9, TouchPhase::Moved, [0.70, 0.72], [1080, 2400], true));
+        assert!(orb.touch(9, TouchPhase::Started, [0.93, 0.50], [1080, 2400], [410.0, 900.0], true));
+        assert!(orb.touch(9, TouchPhase::Moved, [0.70, 0.72], [1080, 2400], [410.0, 900.0], true));
         assert!(orb.touch(9, TouchPhase::Ended, [0.70, 0.72], [1080, 2400], true));
         assert_eq!(orb.position, [0.93, 0.72]);
         assert!(orb.dirty);
@@ -241,7 +240,7 @@ mod tests {
     #[test]
     fn touches_outside_the_orb_are_not_consumed() {
         let mut orb = Orb::default();
-        assert!(!orb.touch(11, TouchPhase::Started, [0.50, 0.50], [1080, 2400], true));
-        assert!(!orb.touch(11, TouchPhase::Moved, [0.51, 0.51], [1080, 2400], true));
+        assert!(!orb.touch(11, TouchPhase::Started, [0.50, 0.50], [1080, 2400], [410.0, 900.0], true));
+        assert!(!orb.touch(11, TouchPhase::Moved, [0.51, 0.51], [1080, 2400], [410.0, 900.0], true));
     }
 }
