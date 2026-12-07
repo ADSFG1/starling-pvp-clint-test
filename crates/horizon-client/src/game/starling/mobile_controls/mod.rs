@@ -466,7 +466,7 @@ impl Game<'_> {
             && !self.mobile.ui.floating_menu
             && !mobile_platform::active();
         if self.mobile.orb_menu.open {
-            self.mobile.orb_menu.touch(t.id, t.phase, n);
+            self.mobile.orb_menu.touch(t.id, t.phase, n, [w, h]);
             return;
         }
         if self.mobile.orb.touch(t.id, t.phase, n, [w, h], can_start_orb) {
