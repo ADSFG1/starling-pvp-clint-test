@@ -88,7 +88,7 @@ impl Menu {
         let close_x = x + panel_w - 42.0;
         let close_y = y + 10.0;
         ui.rounded(close_x, close_y, 30.0, 30.0, 9.0, 0xFF293344);
-        ui.text_centered(Face::SemiBold, 16.0, close_x + 15.0, close_y + 5.0, 0xFFE8EDF5, "×");
+        ui.text(Face::SemiBold, 16.0, close_x + 10.0, close_y + 5.0, 0xFFE8EDF5, "×");
 
         // Three distinct columns: navigation, options, and the selected option's settings.
         ui.fill(left_x + 1.0, body_y, left_w - 1.0, body_h - 1.0, 0xFF111925);
@@ -165,10 +165,10 @@ impl Menu {
             selected,
         );
         ui.rounded(detail_x, detail_y + 28.0, 62.0, 20.0, 7.0, 0xFF3B3020);
-        ui.text_centered(
+        ui.text(
             Face::SemiBold,
             9.0,
-            detail_x + 31.0,
+            detail_x + 12.0,
             detail_y + 33.0,
             0xFFFFD985,
             "PREVIEW",
@@ -187,10 +187,10 @@ impl Menu {
         let switch_label = if self.preview_enabled { "ON" } else { "OFF" };
         let switch_color = if self.preview_enabled { 0xFF94702F } else { 0xFF465365 };
         ui.rounded(detail_x + detail_w - 48.0, switch_y + 9.0, 39.0, 26.0, 8.0, switch_color);
-        ui.text_centered(
+        ui.text(
             Face::SemiBold,
             10.0,
-            detail_x + detail_w - 28.5,
+            detail_x + detail_w - 37.0,
             switch_y + 15.0,
             0xFFFFFFFF,
             switch_label,
@@ -347,7 +347,7 @@ mod tests {
             ..Menu::default()
         };
         let viewport = [410.0, 900.0];
-        let h = viewport[1];
+        let h: f32 = viewport[1];
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let row_h = ((h * 0.85 - header_h - 42.0) / 6.0).clamp(34.0, 52.0);
         let row_start = 0.075 + header_h / h + 31.0 / h;
