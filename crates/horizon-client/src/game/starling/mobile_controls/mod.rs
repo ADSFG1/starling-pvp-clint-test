@@ -12,7 +12,6 @@ use horizon_client::{
 };
 use winit::event::{Touch, TouchPhase};
 mod mobile_platform;
-mod orb_menu;
 
 #[derive(Default)]
 pub(super) struct MobileControls {
@@ -20,7 +19,7 @@ pub(super) struct MobileControls {
     pub keypad: horizon_client::keypad::Keypad,
     pub ui: horizon_client::android_control_ui::TouchUi,
     orb: crate::starling_orb::Orb,
-    orb_menu: orb_menu::Menu,
+    orb_menu: crate::starling_orb_menu::Menu,
     custom_keys: std::collections::HashSet<KeyCode>,
     custom_pressed_at: std::collections::HashMap<String, u64>,
     late_custom_releases: Vec<String>,
