@@ -39,6 +39,11 @@ impl Menu {
         self.active_touch = None;
     }
 
+    pub(super) fn close(&mut self) {
+        self.open = false;
+        self.active_touch = None;
+    }
+
     pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         if !self.open {
             return;
