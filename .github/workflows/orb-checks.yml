@@ -1,6 +1,7 @@
 name: Starling PvP Orb checks
 
 on:
+  workflow_dispatch:
   push:
     branches: [work/orb-first-pass]
   pull_request:
