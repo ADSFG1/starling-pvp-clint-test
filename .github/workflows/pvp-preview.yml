@@ -48,6 +48,15 @@ jobs:
           path: target/android/debug.keystore
           key: starling-pvp-preview-signing-v1
 
+      # Never let a cache miss silently generate a different key and publish an APK
+      # that Android cannot install as an update over the existing Preview.
+      - name: Verify preview signing key was restored
+        run: |
+          test -s target/android/debug.keystore || {
+            echo "::error::The stable Preview signing key is missing; refusing to create a new signing identity."
+            exit 1
+          }
+
       - name: Build ARM64 Starling Preview APK
         if: ${{ !contains(github.event.head_commit.message, '[cleanup-only]') }}
         env:
