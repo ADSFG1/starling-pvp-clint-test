@@ -26,6 +26,46 @@ pub fn set_shared_folder(folder: PathBuf) {
     let _ = SHARED_FOLDER.set(folder);
 }
 
+/// The official Minecraft downloads, shared by Starling Preview package variants.
+/// Account credentials and other private app data deliberately remain app-private.
+pub fn minecraft_files_root(private: &Path) -> PathBuf {
+    let legacy = private.join("minecraft");
+    let Some(shared) = SHARED_FOLDER.get() else {
+        return legacy;
+    };
+    let root = shared.join(".starling-data").join("minecraft");
+    if root.is_dir() {
+        return root;
+    }
+    let Some(parent) = root.parent() else {
+        return legacy;
+    };
+    if let Err(error) = std::fs::create_dir_all(parent) {
+        log::warn!("Starling: cannot create shared Minecraft storage {}: {error}", parent.display());
+        return legacy;
+    }
+    // Migrate an existing install once, by copying to a staging directory and publishing
+    // it with one rename. The app-private original is kept as a recovery copy.
+    if legacy.is_dir() {
+        let staging = parent.join(".minecraft-migrating");
+        if staging.exists() {
+            let _ = std::fs::remove_dir_all(&staging);
+        }
+        let copied = copy_tree(&legacy, &staging)
+            .and_then(|()| std::fs::rename(&staging, &root));
+        if let Err(error) = copied {
+            let _ = std::fs::remove_dir_all(&staging);
+            log::warn!("Starling: could not migrate Minecraft downloads to shared storage: {error}; keeping the app-private folder");
+            return legacy;
+        }
+        log::info!("Starling: migrated Minecraft downloads to {}", root.display());
+    } else if let Err(error) = std::fs::create_dir_all(&root) {
+        log::warn!("Starling: cannot create shared Minecraft storage {}: {error}", root.display());
+        return legacy;
+    }
+    root
+}
+
 /// The native mods this start opened from their own libraries (Compile v2's folder, android_lib.rs),
 /// by id: the Mods page's top says them.
 static NATIVE_LIBS_OPENED: OnceLock<Vec<&'static str>> = OnceLock::new();
