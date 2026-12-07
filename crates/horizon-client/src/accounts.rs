@@ -33,7 +33,15 @@ pub fn dir() -> PathBuf {
 /// Where the official files go, in the official launcher's layout (`versions/`, `libraries/`,
 /// `assets/`): the private folder, never shared storage.
 pub fn files_root() -> PathBuf {
-    crate::logging::private_home().join("minecraft")
+    let private = crate::logging::private_home();
+    #[cfg(target_os = "android")]
+    {
+        crate::android::minecraft_files_root(&private)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        private.join("minecraft")
+    }
 }
 
 /// The server jar the last complete download fetched, for the preparer (preparer.rs).
