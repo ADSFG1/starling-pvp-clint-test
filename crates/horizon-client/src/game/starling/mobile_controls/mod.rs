@@ -12,6 +12,7 @@ use horizon_client::{
 };
 use winit::event::{Touch, TouchPhase};
 mod mobile_platform;
+mod orb_menu;
 
 #[derive(Default)]
 pub(super) struct MobileControls {
@@ -19,6 +20,7 @@ pub(super) struct MobileControls {
     pub keypad: horizon_client::keypad::Keypad,
     pub ui: horizon_client::android_control_ui::TouchUi,
     orb: crate::starling_orb::Orb,
+    orb_menu: orb_menu::Menu,
     custom_keys: std::collections::HashSet<KeyCode>,
     custom_pressed_at: std::collections::HashMap<String, u64>,
     late_custom_releases: Vec<String>,
@@ -373,12 +375,14 @@ impl Game<'_> {
             && !self.settings.keypad.enabled
             && self.mobile.controls.editor.is_none()
             && !self.mobile.ui.floating_menu
+            && !self.mobile.orb_menu.open
         {
             return;
         }
         if self.ui.hide_gui
             && self.mobile.controls.editor.is_none()
             && !self.mobile.ui.floating_menu
+            && !self.mobile.orb_menu.open
         {
             return;
         }
@@ -428,7 +432,10 @@ impl Game<'_> {
             && !self.mobile.ui.floating_menu
             && !mobile_platform::active()
         {
-            self.mobile.orb.draw(b, &self.gui.atlas);
+            if !self.mobile.orb_menu.open {
+                self.mobile.orb.draw(b, &self.gui.atlas);
+            }
+            self.mobile.orb_menu.draw(b, &self.gui.atlas);
         }
         if self.mobile.ui.virtual_mouse {
             let [x, y] = self.interface_origin();
@@ -458,8 +465,15 @@ impl Game<'_> {
             && self.mobile.controls.editor.is_none()
             && !self.mobile.ui.floating_menu
             && !mobile_platform::active();
+        if self.mobile.orb_menu.open {
+            self.mobile.orb_menu.touch(t.id, t.phase, n);
+            return;
+        }
         if self.mobile.orb.touch(t.id, t.phase, n, [w, h], can_start_orb) {
             self.mobile.orb.save_if_dirty();
+            if self.mobile.orb.take_tap() {
+                self.mobile.orb_menu.toggle();
+            }
             return;
         }
         if self.touch_menu_owns(t.id) {
