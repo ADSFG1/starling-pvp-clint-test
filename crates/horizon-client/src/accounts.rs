@@ -9,7 +9,7 @@ use starling_account::files::{Pins, Sources, Wanted};
 pub use starling_account::skins::ELY_SKINS;
 pub use starling_account::{Account, Provider, SignInStage};
 use starling_account::{Endpoints, MemoryStore, SecretStore, SignIn, SignInState};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
@@ -30,20 +30,63 @@ pub fn dir() -> PathBuf {
     crate::logging::private_home().join("accounts")
 }
 
-/// Where the official files go, in the official launcher's layout (`versions/`, `libraries/`,
-/// `assets/`): the private folder, never shared storage.
+/// Android registers the shared folder before the game starts. Account data remains private.
+#[cfg(target_os = "android")]
+static SHARED_FILES_ROOT: OnceLock<PathBuf> = OnceLock::new();
+
+/// Called by the Android activity after the player grants access to the shared Starling folder.
+#[cfg(target_os = "android")]
+pub fn set_shared_files_root(root: PathBuf) {
+    let _ = SHARED_FILES_ROOT.set(root);
+}
+
+#[cfg(target_os = "android")]
+fn copy_account_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    let meta = std::fs::symlink_metadata(from)?;
+    if meta.is_dir() {
+        std::fs::create_dir_all(to)?;
+        for entry in std::fs::read_dir(from)? {
+            let entry = entry?;
+            copy_account_tree(&entry.path(), &to.join(entry.file_name()))?;
+        }
+    } else if meta.is_file() {
+        std::fs::copy(from, to)?;
+        if std::fs::metadata(to)?.len() != meta.len() {
+            return Err(std::io::Error::other("Minecraft download copy was incomplete"));
+        }
+    }
+    Ok(())
+}
+
+/// Where official files go in the launcher's layout (`versions/`, `libraries/`, `assets/`).
 pub fn files_root() -> PathBuf {
     let private = crate::logging::private_home();
     #[cfg(target_os = "android")]
     {
-        crate::android::minecraft_files_root(&private)
+        let legacy = private.join("minecraft");
+        if let Some(root) = SHARED_FILES_ROOT.get() {
+            if root.is_dir() { return root.clone(); }
+            if let Some(parent) = root.parent() {
+                if std::fs::create_dir_all(parent).is_ok() {
+                    if legacy.is_dir() {
+                        let staging = parent.join(".minecraft-migrating");
+                        let _ = std::fs::remove_dir_all(&staging);
+                        if copy_account_tree(&legacy, &staging).is_ok() && std::fs::rename(&staging, root).is_ok() {
+                            log::info!("Starling: migrated Minecraft downloads to shared storage");
+                            return root.clone();
+                        }
+                        let _ = std::fs::remove_dir_all(&staging);
+                    } else if std::fs::create_dir_all(root).is_ok() {
+                        return root.clone();
+                    }
+                }
+            }
+        }
+        legacy
     }
     #[cfg(not(target_os = "android"))]
-    {
-        private.join("minecraft")
-    }
+    { private.join("minecraft") }
 }
-
 /// The server jar the last complete download fetched, for the preparer (preparer.rs).
 pub fn server_jar() -> Option<PathBuf> {
     let done: serde_json::Value =
