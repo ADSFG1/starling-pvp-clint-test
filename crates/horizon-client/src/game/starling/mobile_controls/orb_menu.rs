@@ -574,5 +574,4 @@ mod tests {
         // Once released, a new finger is no longer captured by the closed menu.
         assert!(!menu.touch(22, TouchPhase::Started, [0.20, 0.30], viewport));
     }
-
 }
