@@ -487,11 +487,7 @@ impl Game<'_> {
         // Let the menu state machine claim its active finger even after an outside
         // touch has closed the panel. Otherwise the remaining Move/End events would
         // fall through to the orb or the game's camera controls.
-        if self
-            .mobile
-            .orb_menu
-            .touch(t.id, t.phase, n, logical_size)
-        {
+        if self.mobile.orb_menu.touch(t.id, t.phase, n, logical_size) {
             return;
         }
         if self
