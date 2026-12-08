@@ -41,3 +41,6 @@ jobs:
 
       - name: Test orb menu touch logic
         run: cargo test -p horizon-client --lib starling_orb_menu::tests
+
+      - name: Test orb-to-menu integration flow
+        run: cargo test -p horizon-client --lib starling_orb_menu::tests::orb_tap_opens_menu_and_menu_touch_selects_section
