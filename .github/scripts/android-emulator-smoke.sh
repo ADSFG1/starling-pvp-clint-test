@@ -4,10 +4,6 @@ set -Eeuo pipefail
 mkdir -p target/maestro-results
 results=target/maestro-results
 
-adb_bounded() {
-  timeout --foreground 20s adb "$@"
-}
-
 collect_diagnostics() {
   echo "Collecting Android emulator diagnostics..."
   timeout --foreground 20s adb devices -l >"$results/adb-devices.txt" 2>&1 || true
@@ -25,10 +21,10 @@ wait_for_package_manager() {
   local stable_checks=0
   local attempt=0
   local current_pid=""
-  while [ "$attempt" -lt 120 ]; do
+  while [ "$attempt" -lt 90 ]; do
     attempt=$((attempt + 1))
-    current_pid="$(timeout --foreground 15s adb shell pidof system_server 2>/dev/null | tr -d '\r' || true)"
-    if [ -n "$current_pid" ] && timeout --foreground 15s adb shell cmd package list packages >/dev/null 2>&1; then
+    current_pid="$(timeout --foreground 5s adb shell pidof system_server 2>/dev/null | tr -d '\r' || true)"
+    if [ -n "$current_pid" ] && timeout --foreground 5s adb shell cmd package list packages >/dev/null 2>&1; then
       if [ "$current_pid" = "$previous_pid" ]; then
         stable_checks=$((stable_checks + 1))
       else
@@ -45,7 +41,7 @@ wait_for_package_manager() {
     fi
     sleep 2
   done
-  echo "PackageManager did not become stable within 4 minutes."
+  echo "PackageManager did not become stable within the bounded wait window."
   collect_diagnostics
   return 1
 }
