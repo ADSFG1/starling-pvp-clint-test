@@ -37,6 +37,7 @@ impl Default for Orb {
     }
 }
 
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 impl Orb {
     fn path() -> PathBuf {
         horizon_client::logging::private_home().join("starling-orb.json")
@@ -218,8 +219,10 @@ mod tests {
 
     #[test]
     fn a_short_tap_does_not_move_or_dirty_the_orb() {
-        let mut orb = Orb::default();
-        orb.loaded = true;
+        let mut orb = Orb {
+            loaded: true,
+            ..Orb::default()
+        };
         let original = orb.position;
         assert!(orb.touch(
             7,
