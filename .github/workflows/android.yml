@@ -200,9 +200,13 @@ jobs:
           api-level: 36
           target: google_apis
           arch: x86_64
-          profile: pixel_7
+          profile: pixel_2
+          emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
+          # This runner has no KVM acceleration; explicitly permit the emulator's TCG software CPU mode.
+          env:
+            ANDROID_I_WANT_MY_TCG: yes
           script: |
             adb install target/android/*.apk
             maestro test .maestro/android-smoke.yml --test-output-dir target/maestro-results
