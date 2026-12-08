@@ -552,6 +552,4 @@ mod tests {
         ];
         tap(&mut menu, 79, close_point, logical_size);
         assert!(!menu.open, "the menu close button must close the panel");
-    }
-
-}
+    }}
