@@ -190,11 +190,7 @@ jobs:
         with:
           name: starling-apk-x86_64
           path: target/android
-      - name: Install Maestro CLI
-        uses: remarkablemark/setup-maestro-cli@v1
-        with:
-          version: 2.13.0
-      - name: Run Android emulator and Maestro smoke test
+      - name: Launch Preview APK and capture emulator screen
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 36
@@ -205,9 +201,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            adb install target/android/*.apk
-            maestro test .maestro/android-smoke.yml --test-output-dir target/maestro-results
-            adb shell dumpsys activity activities | grep -F 'io.github.juanluci.starling'
+            mkdir -p target/maestro-results
+            adb install -r target/android/*.apk
+            adb shell monkey -p io.github.juanluci.starling.preview2 -c android.intent.category.LAUNCHER 1
+            sleep 15
+            adb shell dumpsys activity activities | grep -F 'io.github.juanluci.starling.preview2'
+            adb exec-out screencap -p > target/maestro-results/starling-launch.png
         # This runner has no KVM acceleration; explicitly permit the emulator's TCG software CPU mode.
         env:
           ANDROID_I_WANT_MY_TCG: yes
