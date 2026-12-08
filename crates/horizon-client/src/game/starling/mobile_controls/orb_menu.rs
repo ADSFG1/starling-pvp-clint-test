@@ -95,7 +95,14 @@ impl Menu {
         let close_x = x + panel_w - 42.0;
         let close_y = y + 10.0;
         ui.rounded(close_x, close_y, 30.0, 30.0, 9.0, 0xFF293344);
-        ui.text(Face::SemiBold, 16.0, close_x + 10.0, close_y + 5.0, 0xFFE8EDF5, "×");
+        ui.text(
+            Face::SemiBold,
+            16.0,
+            close_x + 10.0,
+            close_y + 5.0,
+            0xFFE8EDF5,
+            "×",
+        );
 
         // Three distinct columns: navigation, options, and the selected option's settings.
         ui.fill(left_x + 1.0, body_y, left_w - 1.0, body_h - 1.0, 0xFF111925);
