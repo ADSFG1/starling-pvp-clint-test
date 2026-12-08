@@ -216,6 +216,8 @@ def start_build_server():
 
 
 def _release(process):
+    if os.name != "nt":
+        return
     job = getattr(process, "job", None)
     if job:
         process.job = None
