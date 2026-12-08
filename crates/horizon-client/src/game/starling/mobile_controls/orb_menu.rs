@@ -41,8 +41,10 @@ impl Menu {
     }
 
     pub(super) fn close(&mut self) {
+        // Keep the current finger captured until its Ended/Cancelled event arrives.
+        // Back/Escape or a screen transition can close the panel mid-gesture; dropping
+        // ownership here would send the remaining movement to the game camera/controls.
         self.open = false;
-        self.active_touch = None;
     }
 
     pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
@@ -553,4 +555,24 @@ mod tests {
         tap(&mut menu, 79, close_point, logical_size);
         assert!(!menu.open, "the menu close button must close the panel");
     }
+    #[test]
+    fn closing_menu_mid_gesture_keeps_the_active_finger_captured() {
+        let mut menu = Menu {
+            open: true,
+            ..Menu::default()
+        };
+        let viewport = [410.0, 900.0];
+
+        assert!(menu.touch(21, TouchPhase::Started, [0.20, 0.30], viewport));
+        menu.close();
+        assert!(!menu.open);
+
+        // The same finger must not leak its remaining gesture into gameplay.
+        assert!(menu.touch(21, TouchPhase::Moved, [0.24, 0.34], viewport));
+        assert!(menu.touch(21, TouchPhase::Ended, [0.24, 0.34], viewport));
+
+        // Once released, a new finger is no longer captured by the closed menu.
+        assert!(!menu.touch(22, TouchPhase::Started, [0.20, 0.30], viewport));
+    }
+
 }
