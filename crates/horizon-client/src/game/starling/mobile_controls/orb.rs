@@ -256,8 +256,10 @@ mod tests {
 
     #[test]
     fn a_drag_moves_and_snaps_the_orb() {
-        let mut orb = Orb::default();
-        orb.loaded = true;
+        let mut orb = Orb {
+            loaded: true,
+            ..Orb::default()
+        };
         assert!(orb.touch(
             9,
             TouchPhase::Started,
