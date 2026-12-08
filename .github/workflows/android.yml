@@ -249,7 +249,8 @@ jobs:
               adb logcat -b crash -d > target/maestro-results/logcat-crash.txt || true
               adb logcat -b events -d > target/maestro-results/logcat-events.txt || true
               wait_for_package_manager
-              adb install -r target/android/*.apk | tee -a "$install_log"
+              adb install -r target/android/*.apk >>"$install_log" 2>&1
+              cat "$install_log"
             fi
 
             adb shell monkey -p io.github.juanluci.starling.preview2 -c android.intent.category.LAUNCHER 1
