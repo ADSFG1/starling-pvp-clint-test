@@ -503,4 +503,55 @@ mod tests {
         tap(&mut menu, 10, point, viewport);
         assert!(!menu.open);
     }
+
+    #[test]
+    fn orb_tap_opens_menu_and_menu_touch_selects_section() {
+        use crate::starling_orb::Orb;
+
+        let mut orb = Orb::default();
+        let mut menu = Menu::default();
+        let viewport_pixels = [1080, 2400];
+        let logical_size = [410.0, 900.0];
+        let orb_center = [0.93, 0.50];
+
+        // Follow the same tap -> take_tap -> toggle sequence used by mobile_touch.
+        assert!(orb.touch(
+            77,
+            TouchPhase::Started,
+            orb_center,
+            viewport_pixels,
+            logical_size,
+            true,
+        ));
+        assert!(orb.touch(
+            77,
+            TouchPhase::Ended,
+            orb_center,
+            viewport_pixels,
+            logical_size,
+            true,
+        ));
+        if orb.take_tap() {
+            menu.toggle();
+        }
+        assert!(menu.open, "tapping the in-game orb must open its menu");
+
+        // Then send a real menu touch through the menu hit-testing state machine.
+        let h = logical_size[1];
+        let header_h = (h * 0.14).clamp(48.0, 68.0);
+        let row_h = ((h * 0.85 - header_h - 42.0) / 6.0).clamp(34.0, 52.0);
+        let row_start = 0.075 + header_h / h + 31.0 / h;
+        let visuals_row = row_start + row_h / h * 1.5;
+        tap(&mut menu, 78, [0.15, visuals_row], logical_size);
+        assert_eq!(menu.section, 1, "a menu tap must select Visuals");
+
+        // The close button must also remain reachable after opening from the orb.
+        let close_point = [
+            0.965 - 27.0 / logical_size[0],
+            0.075 + 25.0 / logical_size[1],
+        ];
+        tap(&mut menu, 79, close_point, logical_size);
+        assert!(!menu.open, "the menu close button must close the panel");
+    }
+
 }
