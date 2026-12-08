@@ -36,7 +36,7 @@ wait_for_package_manager() {
 
 wait_for_package_manager
 install_log=target/maestro-results/adb-install.log
-if ! adb install -r target/android/*.apk >"$install_log" 2>&1; then
+if ! adb install --no-streaming -r target/android/*.apk >"$install_log" 2>&1; then
   cat "$install_log"
   if ! grep -Eq "Failure calling service package: Broken pipe|Can't find service: package|Cannot access system provider" "$install_log"; then
     echo "APK installation failed for a reason other than a transient Android framework restart."
@@ -49,7 +49,7 @@ if ! adb install -r target/android/*.apk >"$install_log" 2>&1; then
   adb logcat -b crash -d > target/maestro-results/logcat-crash.txt || true
   adb logcat -b events -d > target/maestro-results/logcat-events.txt || true
   wait_for_package_manager
-  adb install -r target/android/*.apk >>"$install_log" 2>&1
+  adb install --no-streaming -r target/android/*.apk >>"$install_log" 2>&1
   cat "$install_log"
 fi
 
