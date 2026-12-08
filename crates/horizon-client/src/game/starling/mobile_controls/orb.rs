@@ -232,7 +232,7 @@ mod tests {
         assert!(orb.touch(
             7,
             TouchPhase::Moved,
-            [0.968, 0.502],
+            [0.934, 0.502],
             [1080, 2400],
             [410.0, 900.0],
             true,
@@ -240,7 +240,7 @@ mod tests {
         assert!(orb.touch(
             7,
             TouchPhase::Ended,
-            [0.968, 0.502],
+            [0.934, 0.502],
             [1080, 2400],
             [410.0, 900.0],
             true,
