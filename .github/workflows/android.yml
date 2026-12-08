@@ -176,6 +176,46 @@ jobs:
           path: packaging/android/wasm-probe/target/horizon-mod/*.hmod
           if-no-files-found: error
 
+
+  # Run the x86_64 Preview APK in a real Android emulator after all ABI builds pass.
+  # Maestro drives the launcher UI; game-HUD-specific flows will be added when those controls are wired.
+  emulator-smoke:
+    needs: apk
+    if: ${{ !inputs.release_key && !inputs.native_mods && !(github.repository == 'starling-client/starling' && startsWith(github.ref, 'refs/tags/v')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: starling-apk-x86_64
+          path: target/android
+      - name: Install Maestro CLI
+        uses: remarkablemark/setup-maestro-cli@v1
+        with:
+          version: 2.13.0
+      - name: Run Android emulator and Maestro smoke test
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            adb install target/android/*.apk
+            maestro test .maestro/android-smoke.yml --test-output-dir target/maestro-results
+            adb shell dumpsys activity activities | grep -F 'io.github.juanluci.starling'
+      - name: Upload emulator test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: starling-android-smoke-results
+          path: target/maestro-results
+          if-no-files-found: ignore
+          retention-days: 14
+
   release:
     # Publish once, only after every architecture has built and signed successfully.
     needs: apk
