@@ -445,11 +445,9 @@ impl Game<'_> {
             if !self.mobile.orb_menu.open {
                 self.mobile.orb.draw(b, &self.gui.atlas);
             }
-            self.mobile.orb_menu.draw(
-                b,
-                &self.gui.atlas,
-                self.mobile.orb.opacity(),
-            );
+            self.mobile
+                .orb_menu
+                .draw(b, &self.gui.atlas, self.mobile.orb.opacity());
         }
         if self.mobile.ui.virtual_mouse {
             let [x, y] = self.interface_origin();
