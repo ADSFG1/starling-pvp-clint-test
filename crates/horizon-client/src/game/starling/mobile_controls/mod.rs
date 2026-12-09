@@ -445,7 +445,11 @@ impl Game<'_> {
             if !self.mobile.orb_menu.open {
                 self.mobile.orb.draw(b, &self.gui.atlas);
             }
-            self.mobile.orb_menu.draw(b, &self.gui.atlas);
+            self.mobile.orb_menu.draw(
+                b,
+                &self.gui.atlas,
+                self.mobile.orb.opacity(),
+            );
         }
         if self.mobile.ui.virtual_mouse {
             let [x, y] = self.interface_origin();
@@ -488,6 +492,10 @@ impl Game<'_> {
         // touch has closed the panel. Otherwise the remaining Move/End events would
         // fall through to the orb or the game's camera controls.
         if self.mobile.orb_menu.touch(t.id, t.phase, n, logical_size) {
+            if let Some(opacity) = self.mobile.orb_menu.take_opacity_change() {
+                self.mobile.orb.set_opacity(opacity);
+                self.mobile.orb.save_if_dirty();
+            }
             return;
         }
         if self
