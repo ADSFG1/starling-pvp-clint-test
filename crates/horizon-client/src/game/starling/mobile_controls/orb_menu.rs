@@ -346,7 +346,11 @@ impl Menu {
             detail_x,
             switch_y + 82.0,
             0xFF9EACBF,
-            if is_night_vision { "Client-side visual feature." } else { "Gameplay feature is" },
+            if is_night_vision {
+                "Client-side visual feature."
+            } else {
+                "Gameplay feature is"
+            },
         );
         ui.text(
             Face::Regular,
@@ -354,7 +358,11 @@ impl Menu {
             detail_x,
             switch_y + 102.0,
             0xFF9EACBF,
-            if is_night_vision { "Only changes world lighting." } else { "not connected yet." },
+            if is_night_vision {
+                "Only changes world lighting."
+            } else {
+                "not connected yet."
+            },
         );
         ui.text(
             Face::Regular,
