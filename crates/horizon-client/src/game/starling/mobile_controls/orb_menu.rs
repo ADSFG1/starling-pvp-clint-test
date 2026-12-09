@@ -325,7 +325,11 @@ impl Menu {
             detail_x,
             switch_y + 62.0,
             0xFF9EACBF,
-            if is_opacity { "Tap the slider to adjust." } else { "UI preview only." },
+            if is_opacity {
+                "Tap the slider to adjust."
+            } else {
+                "UI preview only."
+            },
         );
         ui.text(
             Face::Regular,
@@ -451,8 +455,8 @@ impl Menu {
                 if self.section == 3 && self.option == 1 {
                     let track_left = 0.593 + 18.0 / w;
                     let track_right = 0.965 - 18.0 / w;
-                    let ratio = ((x - track_left) / (track_right - track_left).max(0.001))
-                        .clamp(0.0, 1.0);
+                    let ratio =
+                        ((x - track_left) / (track_right - track_left).max(0.001)).clamp(0.0, 1.0);
                     self.opacity_change = Some(0.25 + ratio * 0.75);
                 } else {
                     self.preview_enabled = !self.preview_enabled;
@@ -647,5 +651,4 @@ mod tests {
         tap(&mut menu, 34, [0.60, switch_top + 20.0 / h], viewport);
         assert_eq!(menu.take_opacity_change(), Some(0.25));
     }
-
 }
