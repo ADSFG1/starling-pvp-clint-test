@@ -307,11 +307,7 @@ impl Menu {
                 self.preview_enabled
             };
             let switch_label = if enabled { "ON" } else { "OFF" };
-            let switch_color = if enabled {
-                0xFF94702F
-            } else {
-                0xFF465365
-            };
+            let switch_color = if enabled { 0xFF94702F } else { 0xFF465365 };
             ui.rounded(
                 detail_x + detail_w - 48.0,
                 switch_y + 9.0,
