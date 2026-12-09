@@ -270,7 +270,11 @@ impl Menu {
             detail_y + 33.0,
             0xFFFFD985,
             if is_live_feature {
-                if is_flight && !self.flight_allowed { "LOCKED" } else { "LIVE" }
+                if is_flight && !self.flight_allowed {
+                    "LOCKED"
+                } else {
+                    "LIVE"
+                }
             } else {
                 "PREVIEW"
             },
