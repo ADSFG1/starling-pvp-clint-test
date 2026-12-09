@@ -370,7 +370,7 @@ impl Menu {
             detail_x,
             y + panel_h - 27.0,
             0xFF718096,
-            "Feature wiring comes after UI review.",
+            "Night Vision is live; other options are previews.",
         );
 
         ui.finish();
@@ -475,6 +475,9 @@ impl Menu {
                     let ratio =
                         ((x - track_left) / (track_right - track_left).max(0.001)).clamp(0.0, 1.0);
                     self.opacity_change = Some(0.25 + ratio * 0.75);
+                } else if self.section == 1 && self.option == 0 {
+                    self.night_vision_enabled = !self.night_vision_enabled;
+                    self.preview_enabled = self.night_vision_enabled;
                 } else {
                     self.preview_enabled = !self.preview_enabled;
                 }
