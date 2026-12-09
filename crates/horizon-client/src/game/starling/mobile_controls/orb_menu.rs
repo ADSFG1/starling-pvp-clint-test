@@ -299,7 +299,7 @@ impl Menu {
                 detail_x + 9.0,
                 switch_y + 5.0,
                 0xFFE3EAF3,
-                "Preview switch",
+                if is_night_vision { "Night Vision" } else { "Preview switch" },
             );
             let enabled = if is_night_vision {
                 self.night_vision_enabled
@@ -350,7 +350,7 @@ impl Menu {
             detail_x,
             switch_y + 82.0,
             0xFF9EACBF,
-            "Gameplay feature is",
+            if is_night_vision { "Client-side visual feature." } else { "Gameplay feature is" },
         );
         ui.text(
             Face::Regular,
@@ -358,7 +358,7 @@ impl Menu {
             detail_x,
             switch_y + 102.0,
             0xFF9EACBF,
-            "not connected yet.",
+            if is_night_vision { "Only changes world lighting." } else { "not connected yet." },
         );
         ui.text(
             Face::Regular,
@@ -523,6 +523,27 @@ mod tests {
         assert!(menu.preview_enabled);
         tap(&mut menu, 4, [0.75, switch_top + 20.0 / h], viewport);
         assert!(!menu.preview_enabled);
+    }
+
+    #[test]
+    fn night_vision_switch_changes_live_feature_state() {
+        let mut menu = Menu {
+            open: true,
+            section: 1,
+            option: 0,
+            ..Menu::default()
+        };
+        let viewport = [410.0, 900.0];
+        let h: f32 = viewport[1];
+        let header_h = (h * 0.14).clamp(48.0, 68.0);
+        let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
+        let point = [0.75, switch_top + 20.0 / h];
+
+        assert!(!menu.night_vision_enabled());
+        tap(&mut menu, 5, point, viewport);
+        assert!(menu.night_vision_enabled());
+        tap(&mut menu, 6, point, viewport);
+        assert!(!menu.night_vision_enabled());
     }
 
     #[test]
