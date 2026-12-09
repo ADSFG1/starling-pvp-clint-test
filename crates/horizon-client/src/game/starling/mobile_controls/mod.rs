@@ -237,6 +237,9 @@ impl Game<'_> {
     }
     pub(in crate::game) fn mobile_frame(&mut self, events: &dyn super::event_loop::EventLoopCtl) {
         self.mobile_init();
+        if let Some((flying, may_fly)) = self.player.as_ref().map(|p| (p.flying, p.may_fly)) {
+            self.mobile.orb_menu.set_flight_state(flying, may_fly);
+        }
         if self.screen != Screen::Playing
             || self.pad_in_menu()
             || self.mobile.ui.floating_menu
@@ -496,6 +499,16 @@ impl Game<'_> {
         // touch has closed the panel. Otherwise the remaining Move/End events would
         // fall through to the orb or the game's camera controls.
         if self.mobile.orb_menu.touch(t.id, t.phase, n, logical_size) {
+            if let Some(flying) = self.mobile.orb_menu.take_flight_change() {
+                let allowed = self.player.as_ref().is_some_and(|p| p.may_fly);
+                if allowed {
+                    if let Some(player) = self.player.as_mut() {
+                        player.flying = flying;
+                    }
+                } else {
+                    self.mobile.orb_menu.set_flight_state(false, false);
+                }
+            }
             if let Some(opacity) = self.mobile.orb_menu.take_opacity_change() {
                 self.mobile.orb.set_opacity(opacity);
                 self.mobile.orb.save_if_dirty();
