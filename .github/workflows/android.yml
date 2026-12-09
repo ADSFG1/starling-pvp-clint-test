@@ -74,9 +74,28 @@ jobs:
           distribution: temurin
           java-version: '25'
       - name: Install the build-tools, platform and NDK build_apk.py pins
+        shell: bash
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+          # Accept pending SDK licenses separately, avoiding a long-lived stdin pipe to install.
+          yes | "$sdkmanager" --licenses >/dev/null || true
+
+          # Hosted runners occasionally truncate the large NDK archive (Premature EOF).
+          # Remove only that incomplete package and retry the pinned install a bounded number of times.
+          for attempt in 1 2 3; do
+            if "$sdkmanager" --install \
+              "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358"; then
+              exit 0
+            fi
+            echo "::warning::Android SDK install attempt $attempt/3 failed."
+            rm -rf "$ANDROID_HOME/ndk/28.2.13676358"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 10)); fi
+          done
+
+          echo "Android SDK/NDK installation failed after three attempts." >&2
+          exit 1
       - name: Install Rust for Android and cargo-ndk
         run: |
           # The Rust Horizon pins (tools/ci/rust-version), as its CI and the launcher's native mods build with.
