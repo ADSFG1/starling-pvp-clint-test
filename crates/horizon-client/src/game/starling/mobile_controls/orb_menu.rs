@@ -623,4 +623,29 @@ mod tests {
         // Once released, a new finger is no longer captured by the closed menu.
         assert!(!menu.touch(22, TouchPhase::Started, [0.20, 0.30], viewport));
     }
+    #[test]
+    fn settings_opacity_slider_emits_a_clamped_live_value() {
+        let mut menu = Menu {
+            open: true,
+            ..Menu::default()
+        };
+        let viewport = [410.0, 900.0];
+        let h: f32 = viewport[1];
+        let header_h = (h * 0.14).clamp(48.0, 68.0);
+        let row_h = ((h * 0.85 - header_h - 42.0) / 6.0).clamp(34.0, 52.0);
+        let row_start = 0.075 + header_h / h + 31.0 / h;
+        let row_step = row_h / h;
+
+        tap(&mut menu, 31, [0.15, row_start + row_step * 3.5], viewport);
+        assert_eq!(menu.section, 3, "Settings section must be selectable");
+        tap(&mut menu, 32, [0.40, row_start + row_step * 1.5], viewport);
+        assert_eq!(menu.option, 1, "Opacity option must be selectable");
+
+        let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
+        tap(&mut menu, 33, [0.95, switch_top + 20.0 / h], viewport);
+        assert_eq!(menu.take_opacity_change(), Some(1.0));
+        tap(&mut menu, 34, [0.60, switch_top + 20.0 / h], viewport);
+        assert_eq!(menu.take_opacity_change(), Some(0.25));
+    }
+
 }
