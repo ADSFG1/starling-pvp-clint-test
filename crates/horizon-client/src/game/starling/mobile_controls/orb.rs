@@ -117,7 +117,9 @@ impl Orb {
                         self.tap = true;
                     }
                     if self.dragged {
-                        self.position = snap_to_edge(self.position);
+                        // Keep the orb exactly where the user releases it. Do not snap
+                        // it to either screen edge after a drag.
+                        self.position = clamp_position(self.position);
                         self.dirty = true;
                     }
                     self.finger = None;
@@ -244,13 +246,6 @@ fn clamp_position(position: [f32; 2]) -> [f32; 2] {
     [position[0].clamp(0.07, 0.93), position[1].clamp(0.08, 0.92)]
 }
 
-fn snap_to_edge(position: [f32; 2]) -> [f32; 2] {
-    [
-        if position[0] < 0.5 { 0.07 } else { 0.93 },
-        position[1].clamp(0.08, 0.92),
-    ]
-}
-
 fn inside_orb(center: [f32; 2], point: [f32; 2], logical_size: [f32; 2]) -> bool {
     // The coin is drawn at 50 logical UI units across. Hit-test in that same coordinate
     // space so GUI scale and device density cannot make the touch target drift from it.
@@ -275,10 +270,10 @@ mod tests {
     }
 
     #[test]
-    fn drag_snaps_to_the_nearest_side_and_keeps_vertical_position() {
-        assert_eq!(snap_to_edge([0.20, 0.72]), [0.07, 0.72]);
-        assert_eq!(snap_to_edge([0.80, 0.72]), [0.93, 0.72]);
-        assert_eq!(snap_to_edge([0.80, 2.0]), [0.93, 0.92]);
+    fn dragged_position_stays_where_released_without_edge_snapping() {
+        assert_eq!(clamp_position([0.20, 0.72]), [0.20, 0.72]);
+        assert_eq!(clamp_position([0.80, 0.72]), [0.80, 0.72]);
+        assert_eq!(clamp_position([0.80, 2.0]), [0.80, 0.92]);
     }
 
     #[test]
@@ -335,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn a_drag_moves_and_snaps_the_orb() {
+    fn a_drag_moves_the_orb_and_keeps_the_release_position() {
         let mut orb = Orb {
             loaded: true,
             ..Orb::default()
@@ -364,7 +359,7 @@ mod tests {
             [410.0, 900.0],
             true,
         ));
-        assert_eq!(orb.position, [0.93, 0.72]);
+        assert_eq!(orb.position, [0.70, 0.72]);
         assert!(orb.dirty);
         assert!(!orb.take_tap());
     }
