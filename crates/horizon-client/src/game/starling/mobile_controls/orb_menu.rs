@@ -7,7 +7,8 @@ use horizon_client::{
 };
 use winit::event::TouchPhase;
 
-const SECTIONS: [&str; 5] = ["Combat", "Visuals", "HUD", "Settings", "Debug"];
+const SECTIONS: [&str; 6] = ["Combat", "Visuals", "HUD", "Settings", "Debug", "Movement"];
+const MOVEMENT: [&str; 1] = ["Flight"];
 const COMBAT: [&str; 3] = ["Auto Totem", "Combat Hitboxes", "CPS Mode"];
 const VISUALS: [&str; 4] = ["Night Vision", "Lower Fire", "Clear Water", "Clear Lava"];
 const HUD: [&str; 5] = ["FPS", "Ping", "Coordinates", "Keystrokes", "Reach"];
@@ -20,7 +21,8 @@ fn options(section: usize) -> &'static [&'static str] {
         1 => &VISUALS,
         2 => &HUD,
         3 => &SETTINGS,
-        _ => &DEBUG,
+        4 => &DEBUG,
+        _ => &MOVEMENT,
     }
 }
 
@@ -31,6 +33,9 @@ pub(super) struct Menu {
     option: usize,
     preview_enabled: bool,
     night_vision_enabled: bool,
+    flight_enabled: bool,
+    flight_allowed: bool,
+    flight_change: Option<bool>,
     opacity_change: Option<f32>,
     active_touch: Option<(u64, [f32; 2], bool)>,
 }
@@ -55,6 +60,15 @@ impl Menu {
 
     pub(super) fn night_vision_enabled(&self) -> bool {
         self.night_vision_enabled
+    }
+
+    pub(super) fn set_flight_state(&mut self, enabled: bool, allowed: bool) {
+        self.flight_enabled = enabled && allowed;
+        self.flight_allowed = allowed;
+    }
+
+    pub(super) fn take_flight_change(&mut self) -> Option<bool> {
+        self.flight_change.take()
     }
 
     pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas, opacity: f32) {
@@ -246,6 +260,8 @@ impl Menu {
             selected,
         );
         let is_night_vision = self.section == 1 && self.option == 0;
+        let is_flight = self.section == 5 && self.option == 0;
+        let is_live_feature = is_night_vision || is_flight;
         ui.rounded(detail_x, detail_y + 28.0, 62.0, 20.0, 7.0, 0xFF3B3020);
         ui.text(
             Face::SemiBold,
@@ -253,7 +269,11 @@ impl Menu {
             detail_x + 12.0,
             detail_y + 33.0,
             0xFFFFD985,
-            if is_night_vision { "LIVE" } else { "PREVIEW" },
+            if is_live_feature {
+                if is_flight && !self.flight_allowed { "LOCKED" } else { "LIVE" }
+            } else {
+                "PREVIEW"
+            },
         );
 
         let switch_y = detail_y + 64.0;
@@ -301,17 +321,27 @@ impl Menu {
                 0xFFE3EAF3,
                 if is_night_vision {
                     "Night Vision"
+                } else if is_flight {
+                    "Flight"
                 } else {
                     "Preview switch"
                 },
             );
             let enabled = if is_night_vision {
                 self.night_vision_enabled
+            } else if is_flight {
+                self.flight_enabled
             } else {
                 self.preview_enabled
             };
             let switch_label = if enabled { "ON" } else { "OFF" };
-            let switch_color = if enabled { 0xFF94702F } else { 0xFF465365 };
+            let switch_color = if is_flight && !self.flight_allowed {
+                0xFF343C49
+            } else if enabled {
+                0xFF94702F
+            } else {
+                0xFF465365
+            };
             ui.rounded(
                 detail_x + detail_w - 48.0,
                 switch_y + 9.0,
@@ -340,6 +370,10 @@ impl Menu {
                 "Tap the slider to adjust."
             } else if is_night_vision {
                 "Boosts world lightmap locally."
+            } else if is_flight && self.flight_allowed {
+                "Uses the world flight permission."
+            } else if is_flight {
+                "Flight is disabled in this world."
             } else {
                 "UI preview only."
             },
@@ -352,6 +386,8 @@ impl Menu {
             0xFF9EACBF,
             if is_night_vision {
                 "Client-side visual feature."
+            } else if is_flight {
+                "Server-authorized only."
             } else {
                 "Gameplay feature is"
             },
@@ -482,6 +518,9 @@ impl Menu {
                 } else if self.section == 1 && self.option == 0 {
                     self.night_vision_enabled = !self.night_vision_enabled;
                     self.preview_enabled = self.night_vision_enabled;
+                } else if self.section == 5 && self.option == 0 && self.flight_allowed {
+                    self.flight_enabled = !self.flight_enabled;
+                    self.flight_change = Some(self.flight_enabled);
                 } else {
                     self.preview_enabled = !self.preview_enabled;
                 }
@@ -534,6 +573,29 @@ mod tests {
         assert!(menu.preview_enabled);
         tap(&mut menu, 4, [0.75, switch_top + 20.0 / h], viewport);
         assert!(!menu.preview_enabled);
+    }
+
+    #[test]
+    fn flight_switch_requests_only_when_world_allows_flight() {
+        let mut menu = Menu {
+            open: true,
+            section: 5,
+            option: 0,
+            ..Menu::default()
+        };
+        let viewport = [410.0, 900.0];
+        let h: f32 = viewport[1];
+        let header_h = (h * 0.14).clamp(48.0, 68.0);
+        let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
+        let point = [0.75, switch_top + 20.0 / h];
+
+        tap(&mut menu, 10, point, viewport);
+        assert_eq!(menu.take_flight_change(), None);
+
+        menu.set_flight_state(false, true);
+        tap(&mut menu, 11, point, viewport);
+        assert_eq!(menu.take_flight_change(), Some(true));
+        assert!(menu.flight_enabled);
     }
 
     #[test]
