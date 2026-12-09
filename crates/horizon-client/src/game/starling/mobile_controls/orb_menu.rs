@@ -299,7 +299,11 @@ impl Menu {
                 detail_x + 9.0,
                 switch_y + 5.0,
                 0xFFE3EAF3,
-                if is_night_vision { "Night Vision" } else { "Preview switch" },
+                if is_night_vision {
+                    "Night Vision"
+                } else {
+                    "Preview switch"
+                },
             );
             let enabled = if is_night_vision {
                 self.night_vision_enabled
