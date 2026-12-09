@@ -9,10 +9,12 @@ use winit::event::TouchPhase;
 
 const DEFAULT_POSITION: [f32; 2] = [0.93, 0.50];
 const DRAG_SLOP_PX: f32 = 10.0;
+const DEFAULT_OPACITY: f32 = 1.0;
 
 #[derive(Debug)]
 pub(super) struct Orb {
     position: [f32; 2],
+    opacity: f32,
     loaded: bool,
     finger: Option<u64>,
     start: [f32; 2],
@@ -26,6 +28,7 @@ impl Default for Orb {
     fn default() -> Self {
         Self {
             position: DEFAULT_POSITION,
+            opacity: DEFAULT_OPACITY,
             loaded: false,
             finger: None,
             start: [0.0; 2],
@@ -57,6 +60,9 @@ impl Orb {
             )
         {
             self.position = clamp_position([x as f32, y as f32]);
+            if let Some(opacity) = value.get("opacity").and_then(serde_json::Value::as_f64) {
+                self.opacity = clamp_opacity(opacity as f32);
+            }
         }
     }
 
@@ -72,7 +78,8 @@ impl Orb {
             let data = serde_json::json!({
                 "version": 1,
                 "x": self.position[0],
-                "y": self.position[1]
+                "y": self.position[1],
+                "opacity": self.opacity
             });
             std::fs::write(&path, data.to_string())
         });
@@ -141,6 +148,18 @@ impl Orb {
         std::mem::take(&mut self.tap)
     }
 
+    pub(super) fn opacity(&self) -> f32 {
+        self.opacity
+    }
+
+    pub(super) fn set_opacity(&mut self, opacity: f32) {
+        let opacity = clamp_opacity(opacity);
+        if (self.opacity - opacity).abs() > f32::EPSILON {
+            self.opacity = opacity;
+            self.dirty = true;
+        }
+    }
+
     pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let mut ui = Ui::mobile(atlas, batch, (0.0, 0.0));
         let cx = self.position[0] * ui.w;
@@ -149,15 +168,24 @@ impl Orb {
         let half = side * 0.5;
 
         // Dark coin rim, metallic face, and the project's simple S mark.
-        ui.rounded(cx - half, cy - half, side, side, half, 0xFF10141C);
-        ui.stroke_rounded(cx - half, cy - half, side, side, half, 2.0, 0xFFE8C46A);
-        ui.rounded(cx - 22.5, cy - 22.5, 45.0, 45.0, 22.5, 0xFFBFC7D2);
-        ui.stroke_rounded(cx - 20.0, cy - 20.0, 40.0, 40.0, 20.0, 1.0, 0xFFF7E7BE);
-        ui.rounded(cx - 18.0, cy - 18.0, 36.0, 36.0, 18.0, 0xFFC99A3C);
-        ui.stroke_rounded(cx - 15.5, cy - 15.5, 31.0, 31.0, 15.5, 1.2, 0xFFFFE4A0);
-        ui.text(Face::SemiBold, 22.0, cx - 5.0, cy - 13.0, 0xFF241A0B, "S");
+        ui.rounded(cx - half, cy - half, side, side, half, with_opacity(0xFF10141C, self.opacity));
+        ui.stroke_rounded(cx - half, cy - half, side, side, half, 2.0, with_opacity(0xFFE8C46A, self.opacity));
+        ui.rounded(cx - 22.5, cy - 22.5, 45.0, 45.0, 22.5, with_opacity(0xFFBFC7D2, self.opacity));
+        ui.stroke_rounded(cx - 20.0, cy - 20.0, 40.0, 40.0, 20.0, 1.0, with_opacity(0xFFF7E7BE, self.opacity));
+        ui.rounded(cx - 18.0, cy - 18.0, 36.0, 36.0, 18.0, with_opacity(0xFFC99A3C, self.opacity));
+        ui.stroke_rounded(cx - 15.5, cy - 15.5, 31.0, 31.0, 15.5, 1.2, with_opacity(0xFFFFE4A0, self.opacity));
+        ui.text(Face::SemiBold, 22.0, cx - 5.0, cy - 13.0, with_opacity(0xFF241A0B, self.opacity), "S");
         ui.finish();
     }
+}
+
+fn clamp_opacity(opacity: f32) -> f32 {
+    opacity.clamp(0.25, 1.0)
+}
+
+fn with_opacity(color: u32, opacity: f32) -> u32 {
+    let alpha = ((color >> 24) as f32 * clamp_opacity(opacity)).round() as u32;
+    (color & 0x00FF_FFFF) | (alpha << 24)
 }
 
 fn clamp_position(position: [f32; 2]) -> [f32; 2] {
