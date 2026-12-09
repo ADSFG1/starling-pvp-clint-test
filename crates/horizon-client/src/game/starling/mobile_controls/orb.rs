@@ -337,4 +337,16 @@ mod tests {
             true,
         ));
     }
+    #[test]
+    fn opacity_is_clamped_and_applied_to_the_orb_alpha() {
+        assert_eq!(clamp_opacity(-1.0), 0.25);
+        assert_eq!(clamp_opacity(2.0), 1.0);
+        assert_eq!(with_opacity(0xFF123456, 0.5), 0x80123456);
+
+        let mut orb = Orb::default();
+        orb.set_opacity(0.6);
+        assert!((orb.opacity() - 0.6).abs() < 0.001);
+        assert!(orb.dirty);
+    }
+
 }
