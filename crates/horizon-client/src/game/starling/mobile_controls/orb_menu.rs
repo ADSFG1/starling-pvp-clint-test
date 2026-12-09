@@ -30,6 +30,7 @@ pub(super) struct Menu {
     section: usize,
     option: usize,
     preview_enabled: bool,
+    opacity_change: Option<f32>,
     active_touch: Option<(u64, [f32; 2], bool)>,
 }
 
@@ -47,7 +48,11 @@ impl Menu {
         self.open = false;
     }
 
-    pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
+    pub(super) fn take_opacity_change(&mut self) -> Option<f32> {
+        self.opacity_change.take()
+    }
+
+    pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas, opacity: f32) {
         if !self.open {
             return;
         }
@@ -246,37 +251,73 @@ impl Menu {
         );
 
         let switch_y = detail_y + 64.0;
+        let is_opacity = self.section == 3 && self.option == 1;
         ui.rounded(detail_x, switch_y, detail_w, 44.0, 9.0, 0xFF202C3B);
-        ui.text(
-            Face::Medium,
-            body_size,
-            detail_x + 9.0,
-            switch_y + 5.0,
-            0xFFE3EAF3,
-            "Preview switch",
-        );
-        let switch_label = if self.preview_enabled { "ON" } else { "OFF" };
-        let switch_color = if self.preview_enabled {
-            0xFF94702F
+        if is_opacity {
+            ui.text(
+                Face::Medium,
+                body_size,
+                detail_x + 9.0,
+                switch_y + 5.0,
+                0xFFE3EAF3,
+                "Orb opacity",
+            );
+            let track_x = detail_x + 8.0;
+            let track_w = (detail_w - 16.0).max(8.0);
+            let track_y = switch_y + 30.0;
+            let opacity = opacity.clamp(0.25, 1.0);
+            ui.rounded(track_x, track_y, track_w, 5.0, 2.5, 0xFF465365);
+            ui.rounded(
+                track_x,
+                track_y,
+                track_w * ((opacity - 0.25) / 0.75),
+                5.0,
+                2.5,
+                0xFFE2B85D,
+            );
+            let knob_x = track_x + track_w * ((opacity - 0.25) / 0.75);
+            ui.rounded(knob_x - 6.0, track_y - 3.5, 12.0, 12.0, 6.0, 0xFFFFD985);
+            let percent = format!("{:.0}%", opacity * 100.0);
+            ui.text(
+                Face::SemiBold,
+                9.0,
+                detail_x + detail_w - 34.0,
+                switch_y + 5.0,
+                0xFFFFD985,
+                &percent,
+            );
         } else {
-            0xFF465365
-        };
-        ui.rounded(
-            detail_x + detail_w - 48.0,
-            switch_y + 9.0,
-            39.0,
-            26.0,
-            8.0,
-            switch_color,
-        );
-        ui.text(
-            Face::SemiBold,
-            10.0,
-            detail_x + detail_w - 37.0,
-            switch_y + 15.0,
-            0xFFFFFFFF,
-            switch_label,
-        );
+            ui.text(
+                Face::Medium,
+                body_size,
+                detail_x + 9.0,
+                switch_y + 5.0,
+                0xFFE3EAF3,
+                "Preview switch",
+            );
+            let switch_label = if self.preview_enabled { "ON" } else { "OFF" };
+            let switch_color = if self.preview_enabled {
+                0xFF94702F
+            } else {
+                0xFF465365
+            };
+            ui.rounded(
+                detail_x + detail_w - 48.0,
+                switch_y + 9.0,
+                39.0,
+                26.0,
+                8.0,
+                switch_color,
+            );
+            ui.text(
+                Face::SemiBold,
+                10.0,
+                detail_x + detail_w - 37.0,
+                switch_y + 15.0,
+                0xFFFFFFFF,
+                switch_label,
+            );
+        }
 
         ui.text(
             Face::Regular,
@@ -284,7 +325,7 @@ impl Menu {
             detail_x,
             switch_y + 62.0,
             0xFF9EACBF,
-            "UI preview only.",
+            if is_opacity { "Tap the slider to adjust." } else { "UI preview only." },
         );
         ui.text(
             Face::Regular,
@@ -407,7 +448,15 @@ impl Menu {
         } else {
             let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
             if y >= switch_top && y <= switch_top + 44.0 / h {
-                self.preview_enabled = !self.preview_enabled;
+                if self.section == 3 && self.option == 1 {
+                    let track_left = 0.593 + 18.0 / w;
+                    let track_right = 0.965 - 18.0 / w;
+                    let ratio = ((x - track_left) / (track_right - track_left).max(0.001))
+                        .clamp(0.0, 1.0);
+                    self.opacity_change = Some(0.25 + ratio * 0.75);
+                } else {
+                    self.preview_enabled = !self.preview_enabled;
+                }
             }
         }
     }
