@@ -169,12 +169,43 @@ impl Orb {
 
         // Dark coin rim, metallic face, and the project's simple S mark.
         ui.rounded(cx - half, cy - half, side, side, half, with_opacity(0xFF10141C, self.opacity));
-        ui.stroke_rounded(cx - half, cy - half, side, side, half, 2.0, with_opacity(0xFFE8C46A, self.opacity));
+        ui.stroke_rounded(
+            cx - half,
+            cy - half,
+            side,
+            side,
+            half,
+            2.0,
+            with_opacity(0xFFE8C46A, self.opacity),
+        );
         ui.rounded(cx - 22.5, cy - 22.5, 45.0, 45.0, 22.5, with_opacity(0xFFBFC7D2, self.opacity));
-        ui.stroke_rounded(cx - 20.0, cy - 20.0, 40.0, 40.0, 20.0, 1.0, with_opacity(0xFFF7E7BE, self.opacity));
+        ui.stroke_rounded(
+            cx - 20.0,
+            cy - 20.0,
+            40.0,
+            40.0,
+            20.0,
+            1.0,
+            with_opacity(0xFFF7E7BE, self.opacity),
+        );
         ui.rounded(cx - 18.0, cy - 18.0, 36.0, 36.0, 18.0, with_opacity(0xFFC99A3C, self.opacity));
-        ui.stroke_rounded(cx - 15.5, cy - 15.5, 31.0, 31.0, 15.5, 1.2, with_opacity(0xFFFFE4A0, self.opacity));
-        ui.text(Face::SemiBold, 22.0, cx - 5.0, cy - 13.0, with_opacity(0xFF241A0B, self.opacity), "S");
+        ui.stroke_rounded(
+            cx - 15.5,
+            cy - 15.5,
+            31.0,
+            31.0,
+            15.5,
+            1.2,
+            with_opacity(0xFFFFE4A0, self.opacity),
+        );
+        ui.text(
+            Face::SemiBold,
+            22.0,
+            cx - 5.0,
+            cy - 13.0,
+            with_opacity(0xFF241A0B, self.opacity),
+            "S",
+        );
         ui.finish();
     }
 }
