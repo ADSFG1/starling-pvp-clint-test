@@ -30,6 +30,7 @@ pub(super) struct Menu {
     section: usize,
     option: usize,
     preview_enabled: bool,
+    night_vision_enabled: bool,
     opacity_change: Option<f32>,
     active_touch: Option<(u64, [f32; 2], bool)>,
 }
@@ -50,6 +51,10 @@ impl Menu {
 
     pub(super) fn take_opacity_change(&mut self) -> Option<f32> {
         self.opacity_change.take()
+    }
+
+    pub(super) fn night_vision_enabled(&self) -> bool {
+        self.night_vision_enabled
     }
 
     pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas, opacity: f32) {
@@ -240,6 +245,7 @@ impl Menu {
             0xFFFFD985,
             selected,
         );
+        let is_night_vision = self.section == 1 && self.option == 0;
         ui.rounded(detail_x, detail_y + 28.0, 62.0, 20.0, 7.0, 0xFF3B3020);
         ui.text(
             Face::SemiBold,
@@ -247,7 +253,7 @@ impl Menu {
             detail_x + 12.0,
             detail_y + 33.0,
             0xFFFFD985,
-            "PREVIEW",
+            if is_night_vision { "LIVE" } else { "PREVIEW" },
         );
 
         let switch_y = detail_y + 64.0;
@@ -295,8 +301,13 @@ impl Menu {
                 0xFFE3EAF3,
                 "Preview switch",
             );
-            let switch_label = if self.preview_enabled { "ON" } else { "OFF" };
-            let switch_color = if self.preview_enabled {
+            let enabled = if is_night_vision {
+                self.night_vision_enabled
+            } else {
+                self.preview_enabled
+            };
+            let switch_label = if enabled { "ON" } else { "OFF" };
+            let switch_color = if enabled {
                 0xFF94702F
             } else {
                 0xFF465365
@@ -327,6 +338,8 @@ impl Menu {
             0xFF9EACBF,
             if is_opacity {
                 "Tap the slider to adjust."
+            } else if is_night_vision {
+                "Boosts world lightmap locally."
             } else {
                 "UI preview only."
             },
