@@ -39,6 +39,12 @@ fn controls_drawn(now: bool, drawn: bool, in_world: bool) -> bool {
     now == drawn && (now || in_world)
 }
 
+impl MobileControls {
+    pub(in crate::game) fn night_vision_enabled(&self) -> bool {
+        self.orb_menu.night_vision_enabled()
+    }
+}
+
 impl Game<'_> {
     pub(in crate::game) fn mobile_keypad_key(
         &mut self,
@@ -197,10 +203,6 @@ impl Game<'_> {
             log::warn!("Controls settings: {e}");
         }
     }
-    pub(in crate::game) fn night_vision_enabled(&self) -> bool {
-        self.orb_menu.night_vision_enabled()
-    }
-
     pub(in crate::game) fn mobile_options_open(&mut self) {
         self.mobile_init();
         self.settings.touch = self.mobile.controls.settings.clone();
