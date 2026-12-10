@@ -728,7 +728,7 @@ mod tests {
             ..Menu::default()
         };
         let viewport = [410.0, 900.0];
-        let h = viewport[1];
+        let h: f32 = viewport[1];
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let control_start = 0.075 + header_h / h + 42.0 / h + 58.0 / h;
         tap(&mut menu, 3, [0.75, control_start + 10.0 / h], viewport);
