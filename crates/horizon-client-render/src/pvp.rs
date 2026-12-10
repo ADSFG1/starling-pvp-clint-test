@@ -1851,10 +1851,12 @@ mod tests {
 
     #[test]
     fn starling_hud_overrides_and_labels_round_trip() {
-        let mut original = Pvp::default();
-        original.night_vision = true;
-        original.hud_fps_label = "الجودة".into();
-        original.hud_cps_label = "Build".into();
+        let mut original = Pvp {
+            night_vision: true,
+            hud_fps_label: "الجودة".into(),
+            hud_cps_label: "Build".into(),
+            ..Pvp::default()
+        };
         original.hud.cps_source = CpsSource::Right;
         original.hud.fps_text_colour = Some(Colour::Cyan);
         original.hud.fps_background = Some(false);
