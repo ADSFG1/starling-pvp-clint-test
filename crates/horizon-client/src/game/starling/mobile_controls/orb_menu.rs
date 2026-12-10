@@ -40,6 +40,7 @@ fn detail_row_height(viewport_h: f32, section: usize, option: usize) -> f32 {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(super) enum Action {
     PvpOption(Opt),
     NightVision(bool),
@@ -727,7 +728,7 @@ mod tests {
             ..Menu::default()
         };
         let viewport = [410.0, 900.0];
-        let h = viewport[1] as f32;
+        let h = viewport[1];
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let control_start = 0.075 + header_h / h + 42.0 / h + 58.0 / h;
         tap(&mut menu, 3, [0.75, control_start + 10.0 / h], viewport);
