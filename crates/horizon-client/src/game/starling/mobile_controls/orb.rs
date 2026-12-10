@@ -410,6 +410,16 @@ mod tests {
         ));
     }
     #[test]
+    fn orb_size_is_clamped_and_marks_the_saved_state_dirty() {
+        let mut orb = Orb::default();
+        orb.set_size(100.0);
+        assert_eq!(orb.size(), 72.0);
+        assert!(orb.dirty);
+        orb.set_size(20.0);
+        assert_eq!(orb.size(), 34.0);
+    }
+
+    #[test]
     fn opacity_is_clamped_and_applied_to_the_orb_alpha() {
         assert_eq!(clamp_opacity(-1.0), 0.25);
         assert_eq!(clamp_opacity(2.0), 1.0);

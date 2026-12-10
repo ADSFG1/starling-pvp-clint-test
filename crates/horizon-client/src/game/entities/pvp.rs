@@ -7,7 +7,7 @@ use horizon_client::{
     hud::{HudBatch, rgba},
     mesher::Vertex,
     particles::ParticleType,
-    pvp::{ChatOptions, Colour, CrosshairCache, Frame},
+    pvp::{ChatOptions, Colour, CpsSource, CrosshairCache, Frame},
     pvp_hud::{self, Combo, Durability, Icon, Key, Line, Widget},
     text::Text,
 };
@@ -29,10 +29,10 @@ pub(in crate::game) struct PvpState {
     server: Widget<Option<String>>,
     combo: Combo,
     combo_count: Widget<u32>,
-    fps: Widget<u32>,
+    fps: Widget<(u32, String)>,
     /// Left and right presses, counted while the CPS or keystrokes widget is on.
     clicks: [pvp_hud::Clicks; 2],
-    cps: Widget<(u32, u32)>,
+    cps: Widget<(CpsSource, String, u32, u32)>,
     keys: Keystrokes,
     /// The local hour and minute, and when they were read.
     clock: Widget<(u8, u8)>,
@@ -475,9 +475,9 @@ impl Game<'_> {
             [0; 2]
         };
         if hud.fps {
-            state.fps.next = fps;
-            state.fps.refresh(|fps, lines| {
-                lines.push(Line::new(Icon::None, format!("{fps_label}: {fps}"), &width));
+            state.fps.next = (fps, fps_label.clone());
+            state.fps.refresh(|(fps, label), lines| {
+                lines.push(Line::new(Icon::None, format!("{label}: {fps}"), &width));
             });
         } else {
             state.fps.clear();
@@ -488,12 +488,12 @@ impl Game<'_> {
                 horizon_client::pvp::CpsSource::Right => (0, cps[1]),
                 horizon_client::pvp::CpsSource::Both => (cps[0], cps[1]),
             };
-            state.cps.next = shown;
-            state.cps.refresh(|(left, right), lines| {
-                let line = match hud.cps_source {
-                    horizon_client::pvp::CpsSource::Left => format!("{cps_label}: {left}"),
-                    horizon_client::pvp::CpsSource::Right => format!("{cps_label}: {right}"),
-                    horizon_client::pvp::CpsSource::Both => format!("{cps_label}  L:{left}  R:{right}"),
+            state.cps.next = (hud.cps_source, cps_label.clone(), shown.0, shown.1);
+            state.cps.refresh(|(source, label, left, right), lines| {
+                let line = match source {
+                    CpsSource::Left => format!("{label}: {left}"),
+                    CpsSource::Right => format!("{label}: {right}"),
+                    CpsSource::Both => format!("{label}  L:{left}  R:{right}"),
                 };
                 lines.push(Line::new(Icon::None, line, &width));
             });

@@ -36,6 +36,9 @@ pub(super) enum Action {
     CpsOpacity,
     FpsLabel,
     CpsLabel,
+    FpsSize,
+    CpsSize,
+    CloseMenu,
     OrbOpacity(f32),
     OrbSize(f32),
     ToggleHitboxes,
@@ -294,8 +297,8 @@ impl Menu {
         }
 
         match (self.section, self.option) {
-            (0, 0) => draw_row(0, "Entity hitboxes", "Toggle game hitboxes", None),
-            (1, 0) => draw_row(
+            (0, 0) => draw_row!(0, "Entity hitboxes", "Toggle game hitboxes", None),
+            (1, 0) => draw_row!(
                 0,
                 "Night Vision",
                 if self.night_vision_enabled {
@@ -306,19 +309,19 @@ impl Menu {
                 Some(self.night_vision_enabled),
             ),
             (1, 1) => {
-                draw_row(
+                draw_row!(
                     0,
                     "Clear Water",
                     if pvp.tweaks.clear_water { "ON" } else { "OFF" },
                     Some(pvp.tweaks.clear_water),
                 );
-                draw_row(
+                draw_row!(
                     1,
                     "Clear Lava",
                     if pvp.tweaks.clear_lava { "ON" } else { "OFF" },
                     Some(pvp.tweaks.clear_lava),
                 );
-                draw_row(
+                draw_row!(
                     2,
                     "Lower Fire",
                     &format!("{}%", pvp.tweaks.fire_lower),
@@ -326,13 +329,13 @@ impl Menu {
                 );
             }
             (2, 0) => {
-                draw_row(
+                draw_row!(
                     0,
                     "FPS counter",
                     if pvp.hud.fps { "ON" } else { "OFF" },
                     Some(pvp.hud.fps),
                 );
-                draw_row(
+                draw_row!(
                     1,
                     "Text colour",
                     &pvp.hud
@@ -340,53 +343,62 @@ impl Menu {
                         .map_or_else(|| "Global".into(), Colour::label),
                     None,
                 );
-                draw_row(
+                draw_row!(
                     2,
                     "Background",
                     &override_label(pvp.hud.fps_background),
                     pvp.hud.fps_background,
                 );
-                draw_row(
+                draw_row!(
                     3,
                     "Background opacity",
                     &format!("{}%", pvp.hud.fps_opacity.unwrap_or(pvp.hud.opacity)),
                     None,
                 );
-                draw_row(4, "Label", &pvp.hud_fps_label, None);
+                draw_row!(4, "Label", &pvp.hud_fps_label, None);
+                draw_row!(
+                    5,
+                    "Widget size",
+                    &format!(
+                        "{}%",
+                        pvp.layout.get(horizon_client::pvp_hud::WidgetId::Fps).scale
+                    ),
+                    None,
+                );
             }
-            (2, 1) => draw_row(
+            (2, 1) => draw_row!(
                 0,
                 "Ping",
                 if pvp.hud.ping { "ON" } else { "OFF" },
                 Some(pvp.hud.ping),
             ),
-            (2, 2) => draw_row(
+            (2, 2) => draw_row!(
                 0,
                 "Coordinates",
                 if pvp.hud.coords { "ON" } else { "OFF" },
                 Some(pvp.hud.coords),
             ),
-            (2, 3) => draw_row(
+            (2, 3) => draw_row!(
                 0,
                 "Keystrokes",
                 if pvp.hud.keys { "ON" } else { "OFF" },
                 Some(pvp.hud.keys),
             ),
-            (2, 4) => draw_row(
+            (2, 4) => draw_row!(
                 0,
                 "Reach",
                 if pvp.hud.reach { "ON" } else { "OFF" },
                 Some(pvp.hud.reach),
             ),
             (2, 5) => {
-                draw_row(
+                draw_row!(
                     0,
                     "CPS counter",
                     if pvp.hud.cps { "ON" } else { "OFF" },
                     Some(pvp.hud.cps),
                 );
-                draw_row(1, "Click source", pvp.hud.cps_source.label(), None);
-                draw_row(
+                draw_row!(1, "Click source", pvp.hud.cps_source.label(), None);
+                draw_row!(
                     2,
                     "Text colour",
                     &pvp.hud
@@ -394,19 +406,28 @@ impl Menu {
                         .map_or_else(|| "Global".into(), Colour::label),
                     None,
                 );
-                draw_row(
+                draw_row!(
                     3,
                     "Background",
                     &override_label(pvp.hud.cps_background),
                     pvp.hud.cps_background,
                 );
-                draw_row(
+                draw_row!(
                     4,
                     "Background opacity",
                     &format!("{}%", pvp.hud.cps_opacity.unwrap_or(pvp.hud.opacity)),
                     None,
                 );
-                draw_row(5, "Label", &pvp.hud_cps_label, None);
+                draw_row!(5, "Label", &pvp.hud_cps_label, None);
+                draw_row!(
+                    6,
+                    "Widget size",
+                    &format!(
+                        "{}%",
+                        pvp.layout.get(horizon_client::pvp_hud::WidgetId::Cps).scale
+                    ),
+                    None,
+                );
             }
             (3, 0) => draw_slider(
                 &mut ui, detail_x, row_y, detail_w, "Orb size", orb_size, 34.0, 72.0,
@@ -421,11 +442,11 @@ impl Menu {
                 0.25,
                 1.0,
             ),
-            (3, 2) => draw_row(0, "Position", "Drag the orb, then release", None),
+            (3, 2) => draw_row!(0, "Position", "Tap to move the orb", None),
             (4, 0) => {
-                draw_row(0, "Diagnostics", "Use Export Report to save a report", None);
+                draw_row!(0, "Diagnostics", "Tap to export a diagnostic report", None);
             }
-            (4, 1) => draw_row(0, "Export Report", "Tap here to create a report", None),
+            (4, 1) => draw_row!(0, "Export Report", "Tap here to create a report", None),
             _ => {}
         }
 
@@ -558,6 +579,7 @@ impl Menu {
             (2, 0, 2) => self.queue(Action::FpsBackground),
             (2, 0, 3) => self.queue(Action::FpsOpacity),
             (2, 0, 4) => self.queue(Action::FpsLabel),
+            (2, 0, 5) => self.queue(Action::FpsSize),
             (2, 1, 0) => self.queue(Action::PvpOption(Opt::HudPing)),
             (2, 2, 0) => self.queue(Action::PvpOption(Opt::HudCoords)),
             (2, 3, 0) => self.queue(Action::PvpOption(Opt::HudKeys)),
@@ -568,9 +590,11 @@ impl Menu {
             (2, 5, 3) => self.queue(Action::CpsBackground),
             (2, 5, 4) => self.queue(Action::CpsOpacity),
             (2, 5, 5) => self.queue(Action::CpsLabel),
+            (2, 5, 6) => self.queue(Action::CpsSize),
             (3, 0, 0) => self.queue(Action::OrbSize(34.0 + slider_ratio * 38.0)),
             (3, 1, 0) => self.queue(Action::OrbOpacity(0.25 + slider_ratio * 0.75)),
-            (4, 1, 0) => self.queue(Action::ExportDiagnostics),
+            (3, 2, 0) => self.queue(Action::CloseMenu),
+            (4, 0, 0) | (4, 1, 0) => self.queue(Action::ExportDiagnostics),
             _ => {}
         }
     }

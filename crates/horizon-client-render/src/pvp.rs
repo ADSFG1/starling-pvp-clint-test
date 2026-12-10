@@ -559,16 +559,33 @@ pub enum CpsSource {
 }
 impl CpsSource {
     pub fn name(self) -> &'static str {
-        match self { Self::Left => "left", Self::Right => "right", Self::Both => "both" }
+        match self {
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Both => "both",
+        }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Left => "Left click", Self::Right => "Right click", Self::Both => "Both clicks" }
+        match self {
+            Self::Left => "Left click",
+            Self::Right => "Right click",
+            Self::Both => "Both clicks",
+        }
     }
     pub fn parse(value: &str) -> Option<Self> {
-        match value { "left" => Some(Self::Left), "right" => Some(Self::Right), "both" => Some(Self::Both), _ => None }
+        match value {
+            "left" => Some(Self::Left),
+            "right" => Some(Self::Right),
+            "both" => Some(Self::Both),
+            _ => None,
+        }
     }
     pub fn next(self) -> Self {
-        match self { Self::Both => Self::Left, Self::Left => Self::Right, Self::Right => Self::Both }
+        match self {
+            Self::Both => Self::Left,
+            Self::Left => Self::Right,
+            Self::Right => Self::Both,
+        }
     }
 }
 
@@ -877,7 +894,11 @@ fn num(value: &str, (lo, hi): (u8, u8), d: u8) -> u8 {
 fn clean_hud_label(value: &str, fallback: &str) -> String {
     let label: String = value.chars().filter(|c| !c.is_control()).take(20).collect();
     let label = label.trim();
-    if label.is_empty() { fallback.to_owned() } else { label.to_owned() }
+    if label.is_empty() {
+        fallback.to_owned()
+    } else {
+        label.to_owned()
+    }
 }
 impl Pvp {
     /// One `key:value` line of `horizon-extras.txt`; false when the key isn't a PvP one.
@@ -943,14 +964,66 @@ impl Pvp {
             "hudCps" => u.cps = flag(value, u.cps),
             "hudCpsCorner" => u.cps_corner = Corner::parse(value, u.cps_corner),
             "hudCpsSource" => u.cps_source = CpsSource::parse(value).unwrap_or(u.cps_source),
-            "hudFpsTextColour" => u.fps_text_colour = match value { "inherit" => None, v => Colour::parse(v).filter(|c| *c != Colour::Inverted).or(u.fps_text_colour) },
-            "hudFpsBackground" => u.fps_background = match value { "inherit" => None, "true" => Some(true), "false" => Some(false), _ => u.fps_background },
-            "hudFpsOpacity" => u.fps_opacity = match value { "inherit" => None, v => Some(num(v, HUD_OPACITIES, u.fps_opacity.unwrap_or(u.opacity))) },
-            "hudFpsShadow" => u.fps_shadow = match value { "inherit" => None, "true" => Some(true), "false" => Some(false), _ => u.fps_shadow },
-            "hudCpsTextColour" => u.cps_text_colour = match value { "inherit" => None, v => Colour::parse(v).filter(|c| *c != Colour::Inverted).or(u.cps_text_colour) },
-            "hudCpsBackground" => u.cps_background = match value { "inherit" => None, "true" => Some(true), "false" => Some(false), _ => u.cps_background },
-            "hudCpsOpacity" => u.cps_opacity = match value { "inherit" => None, v => Some(num(v, HUD_OPACITIES, u.cps_opacity.unwrap_or(u.opacity))) },
-            "hudCpsShadow" => u.cps_shadow = match value { "inherit" => None, "true" => Some(true), "false" => Some(false), _ => u.cps_shadow },
+            "hudFpsTextColour" => {
+                u.fps_text_colour = match value {
+                    "inherit" => None,
+                    v => Colour::parse(v)
+                        .filter(|c| *c != Colour::Inverted)
+                        .or(u.fps_text_colour),
+                }
+            }
+            "hudFpsBackground" => {
+                u.fps_background = match value {
+                    "inherit" => None,
+                    "true" => Some(true),
+                    "false" => Some(false),
+                    _ => u.fps_background,
+                }
+            }
+            "hudFpsOpacity" => {
+                u.fps_opacity = match value {
+                    "inherit" => None,
+                    v => Some(num(v, HUD_OPACITIES, u.fps_opacity.unwrap_or(u.opacity))),
+                }
+            }
+            "hudFpsShadow" => {
+                u.fps_shadow = match value {
+                    "inherit" => None,
+                    "true" => Some(true),
+                    "false" => Some(false),
+                    _ => u.fps_shadow,
+                }
+            }
+            "hudCpsTextColour" => {
+                u.cps_text_colour = match value {
+                    "inherit" => None,
+                    v => Colour::parse(v)
+                        .filter(|c| *c != Colour::Inverted)
+                        .or(u.cps_text_colour),
+                }
+            }
+            "hudCpsBackground" => {
+                u.cps_background = match value {
+                    "inherit" => None,
+                    "true" => Some(true),
+                    "false" => Some(false),
+                    _ => u.cps_background,
+                }
+            }
+            "hudCpsOpacity" => {
+                u.cps_opacity = match value {
+                    "inherit" => None,
+                    v => Some(num(v, HUD_OPACITIES, u.cps_opacity.unwrap_or(u.opacity))),
+                }
+            }
+            "hudCpsShadow" => {
+                u.cps_shadow = match value {
+                    "inherit" => None,
+                    "true" => Some(true),
+                    "false" => Some(false),
+                    _ => u.cps_shadow,
+                }
+            }
             "hudKeys" => u.keys = flag(value, u.keys),
             "hudKeysCorner" => u.keys_corner = Corner::parse(value, u.keys_corner),
             "hudClock" => u.clock = flag(value, u.clock),
@@ -1085,13 +1158,25 @@ impl Pvp {
             u.shadow,
         );
         let fps_colour = u.fps_text_colour.map_or("inherit", Colour::name);
-        let fps_background = u.fps_background.map_or("inherit", |v| if v { "true" } else { "false" });
-        let fps_opacity = u.fps_opacity.map_or_else(|| "inherit".to_owned(), |v| v.to_string());
-        let fps_shadow = u.fps_shadow.map_or("inherit", |v| if v { "true" } else { "false" });
+        let fps_background = u
+            .fps_background
+            .map_or("inherit", |v| if v { "true" } else { "false" });
+        let fps_opacity = u
+            .fps_opacity
+            .map_or_else(|| "inherit".to_owned(), |v| v.to_string());
+        let fps_shadow = u
+            .fps_shadow
+            .map_or("inherit", |v| if v { "true" } else { "false" });
         let cps_colour = u.cps_text_colour.map_or("inherit", Colour::name);
-        let cps_background = u.cps_background.map_or("inherit", |v| if v { "true" } else { "false" });
-        let cps_opacity = u.cps_opacity.map_or_else(|| "inherit".to_owned(), |v| v.to_string());
-        let cps_shadow = u.cps_shadow.map_or("inherit", |v| if v { "true" } else { "false" });
+        let cps_background = u
+            .cps_background
+            .map_or("inherit", |v| if v { "true" } else { "false" });
+        let cps_opacity = u
+            .cps_opacity
+            .map_or_else(|| "inherit".to_owned(), |v| v.to_string());
+        let cps_shadow = u
+            .cps_shadow
+            .map_or("inherit", |v| if v { "true" } else { "false" });
         let _ = writeln!(out, "hudCpsSource:{}", u.cps_source.name());
         let _ = writeln!(out, "hudFpsTextColour:{}", fps_colour);
         let _ = writeln!(out, "hudFpsBackground:{}", fps_background);
@@ -1762,6 +1847,40 @@ mod tests {
         assert!(p.parse_line("crosshairColour", "plaid") && p.crosshair.colour == Colour::White);
         assert!(!p.parse_line("fullbright", "true"));
         assert!(p.parse_line("totemSize", "5") && p.tweaks.totem_size == TOTEM_SIZES.0);
+    }
+
+    #[test]
+    fn starling_hud_overrides_and_labels_round_trip() {
+        let mut original = Pvp::default();
+        original.night_vision = true;
+        original.hud_fps_label = "الجودة".into();
+        original.hud_cps_label = "Build".into();
+        original.hud.cps_source = CpsSource::Right;
+        original.hud.fps_text_colour = Some(Colour::Cyan);
+        original.hud.fps_background = Some(false);
+        original.hud.fps_opacity = Some(0);
+        original.hud.fps_shadow = Some(false);
+        original.hud.cps_text_colour = Some(Colour::Orange);
+        original.hud.cps_background = Some(true);
+        original.hud.cps_opacity = Some(87);
+        original.hud.cps_shadow = Some(true);
+        original
+            .layout
+            .get_mut(crate::pvp_hud::WidgetId::Fps)
+            .scale = 130;
+        original
+            .layout
+            .get_mut(crate::pvp_hud::WidgetId::Cps)
+            .scale = 160;
+
+        let mut encoded = String::new();
+        original.serialize(&mut encoded);
+        let mut decoded = Pvp::default();
+        for line in encoded.lines() {
+            let (key, value) = line.split_once(':').unwrap();
+            assert!(decoded.parse_line(key, value), "{key}");
+        }
+        assert_eq!(decoded, original);
     }
 
     #[test]

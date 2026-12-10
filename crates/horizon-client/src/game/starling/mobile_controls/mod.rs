@@ -84,6 +84,14 @@ fn cycle_hud_label(current: &str, labels: &[&str]) -> String {
     labels[(at + 1) % labels.len()].to_owned()
 }
 
+fn cycle_widget_scale(scale: u8) -> u8 {
+    if scale >= horizon_client::pvp_hud::SCALES.1 {
+        100
+    } else {
+        scale.saturating_add(10).min(horizon_client::pvp_hud::SCALES.1)
+    }
+}
+
 impl MobileControls {
     pub(in crate::game) fn night_vision_enabled(&self) -> bool {
         self.orb_menu.night_vision_enabled()
@@ -159,6 +167,27 @@ impl Game<'_> {
                     cycle_hud_label(&pvp.hud_cps_label, &["CPS", "Clicks", "نقرات"]);
                 save_pvp = true;
             }
+            Action::FpsSize => {
+                let place = self
+                    .settings
+                    .extras
+                    .pvp
+                    .layout
+                    .get_mut(horizon_client::pvp_hud::WidgetId::Fps);
+                place.scale = cycle_widget_scale(place.scale);
+                save_pvp = true;
+            }
+            Action::CpsSize => {
+                let place = self
+                    .settings
+                    .extras
+                    .pvp
+                    .layout
+                    .get_mut(horizon_client::pvp_hud::WidgetId::Cps);
+                place.scale = cycle_widget_scale(place.scale);
+                save_pvp = true;
+            }
+            Action::CloseMenu => self.mobile.orb_menu.close(),
             Action::OrbOpacity(value) => {
                 self.mobile.orb.set_opacity(value);
                 self.mobile.orb.save_if_dirty();
