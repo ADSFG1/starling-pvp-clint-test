@@ -10,11 +10,13 @@ use winit::event::TouchPhase;
 const DEFAULT_POSITION: [f32; 2] = [0.93, 0.50];
 const DRAG_SLOP_PX: f32 = 10.0;
 const DEFAULT_OPACITY: f32 = 1.0;
+const DEFAULT_SIZE: f32 = 50.0;
 
 #[derive(Debug)]
 pub(super) struct Orb {
     position: [f32; 2],
     opacity: f32,
+    size: f32,
     loaded: bool,
     finger: Option<u64>,
     start: [f32; 2],
@@ -29,6 +31,7 @@ impl Default for Orb {
         Self {
             position: DEFAULT_POSITION,
             opacity: DEFAULT_OPACITY,
+            size: DEFAULT_SIZE,
             loaded: false,
             finger: None,
             start: [0.0; 2],
@@ -63,6 +66,9 @@ impl Orb {
             if let Some(opacity) = value.get("opacity").and_then(serde_json::Value::as_f64) {
                 self.opacity = clamp_opacity(opacity as f32);
             }
+            if let Some(size) = value.get("size").and_then(serde_json::Value::as_f64) {
+                self.size = clamp_size(size as f32);
+            }
         }
     }
 
@@ -76,10 +82,11 @@ impl Orb {
         };
         let result = std::fs::create_dir_all(parent).and_then(|()| {
             let data = serde_json::json!({
-                "version": 1,
+                "version": 2,
                 "x": self.position[0],
                 "y": self.position[1],
-                "opacity": self.opacity
+                "opacity": self.opacity,
+                "size": self.size
             });
             std::fs::write(&path, data.to_string())
         });
@@ -133,7 +140,7 @@ impl Orb {
         if self.finger.is_some()
             || !can_start
             || phase != TouchPhase::Started
-            || !inside_orb(self.position, point, logical_size)
+            || !inside_orb(self.position, point, logical_size, self.size)
         {
             return false;
         }
@@ -162,12 +169,25 @@ impl Orb {
         }
     }
 
+    pub(super) fn size(&self) -> f32 {
+        self.size
+    }
+
+    pub(super) fn set_size(&mut self, size: f32) {
+        let size = clamp_size(size);
+        if (self.size - size).abs() > f32::EPSILON {
+            self.size = size;
+            self.dirty = true;
+        }
+    }
+
     pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let mut ui = Ui::mobile(atlas, batch, (0.0, 0.0));
         let cx = self.position[0] * ui.w;
         let cy = self.position[1] * ui.h;
-        let side = 50.0;
+        let side = self.size;
         let half = side * 0.5;
+        let scale = side / DEFAULT_SIZE;
 
         // Dark coin rim, metallic face, and the project's simple S mark.
         ui.rounded(
@@ -188,44 +208,44 @@ impl Orb {
             with_opacity(0xFFE8C46A, self.opacity),
         );
         ui.rounded(
-            cx - 22.5,
-            cy - 22.5,
-            45.0,
-            45.0,
-            22.5,
+            cx - 22.5 * scale,
+            cy - 22.5 * scale,
+            45.0 * scale,
+            45.0 * scale,
+            22.5 * scale,
             with_opacity(0xFFBFC7D2, self.opacity),
         );
         ui.stroke_rounded(
-            cx - 20.0,
-            cy - 20.0,
-            40.0,
-            40.0,
-            20.0,
+            cx - 20.0 * scale,
+            cy - 20.0 * scale,
+            40.0 * scale,
+            40.0 * scale,
+            20.0 * scale,
             1.0,
             with_opacity(0xFFF7E7BE, self.opacity),
         );
         ui.rounded(
-            cx - 18.0,
-            cy - 18.0,
-            36.0,
-            36.0,
-            18.0,
+            cx - 18.0 * scale,
+            cy - 18.0 * scale,
+            36.0 * scale,
+            36.0 * scale,
+            18.0 * scale,
             with_opacity(0xFFC99A3C, self.opacity),
         );
         ui.stroke_rounded(
-            cx - 15.5,
-            cy - 15.5,
-            31.0,
-            31.0,
-            15.5,
+            cx - 15.5 * scale,
+            cy - 15.5 * scale,
+            31.0 * scale,
+            31.0 * scale,
+            15.5 * scale,
             1.2,
             with_opacity(0xFFFFE4A0, self.opacity),
         );
         ui.text(
             Face::SemiBold,
-            22.0,
-            cx - 5.0,
-            cy - 13.0,
+            22.0 * scale,
+            cx - 5.0 * scale,
+            cy - 13.0 * scale,
             with_opacity(0xFF241A0B, self.opacity),
             "S",
         );
@@ -237,6 +257,10 @@ fn clamp_opacity(opacity: f32) -> f32 {
     opacity.clamp(0.25, 1.0)
 }
 
+fn clamp_size(size: f32) -> f32 {
+    size.clamp(34.0, 72.0)
+}
+
 fn with_opacity(color: u32, opacity: f32) -> u32 {
     let alpha = ((color >> 24) as f32 * clamp_opacity(opacity)).round() as u32;
     (color & 0x00FF_FFFF) | (alpha << 24)
@@ -246,12 +270,11 @@ fn clamp_position(position: [f32; 2]) -> [f32; 2] {
     [position[0].clamp(0.07, 0.93), position[1].clamp(0.08, 0.92)]
 }
 
-fn inside_orb(center: [f32; 2], point: [f32; 2], logical_size: [f32; 2]) -> bool {
-    // The coin is drawn at 50 logical UI units across. Hit-test in that same coordinate
-    // space so GUI scale and device density cannot make the touch target drift from it.
+fn inside_orb(center: [f32; 2], point: [f32; 2], logical_size: [f32; 2], size: f32) -> bool {
+    // Hit-test in the same logical UI units as the drawn, resizable coin.
     let dx = (point[0] - center[0]) * logical_size[0].max(1.0);
     let dy = (point[1] - center[1]) * logical_size[1].max(1.0);
-    dx * dx + dy * dy <= 25.0_f32.powi(2)
+    dx * dx + dy * dy <= (clamp_size(size) * 0.5).powi(2)
 }
 
 fn moved_far_enough(start: [f32; 2], now: [f32; 2], viewport: [u32; 2]) -> bool {
@@ -279,16 +302,18 @@ mod tests {
     #[test]
     fn hit_test_matches_the_visible_logical_ui_circle() {
         let center = [0.93, 0.50];
-        assert!(inside_orb(center, center, [410.0, 900.0]));
+        assert!(inside_orb(center, center, [410.0, 900.0], DEFAULT_SIZE));
         assert!(inside_orb(
             center,
             [0.93 + 24.0 / 410.0, 0.50],
-            [410.0, 900.0]
+            [410.0, 900.0],
+            DEFAULT_SIZE,
         ));
         assert!(!inside_orb(
             center,
             [0.93 + 26.0 / 410.0, 0.50],
-            [410.0, 900.0]
+            [410.0, 900.0],
+            DEFAULT_SIZE,
         ));
     }
 

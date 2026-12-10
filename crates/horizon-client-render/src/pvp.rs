@@ -549,6 +549,29 @@ impl Pvp {
     }
 }
 
+/// Which mouse buttons contribute to the CPS widget. Keystrokes keeps both buttons.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CpsSource {
+    Left,
+    Right,
+    #[default]
+    Both,
+}
+impl CpsSource {
+    pub fn name(self) -> &'static str {
+        match self { Self::Left => "left", Self::Right => "right", Self::Both => "both" }
+    }
+    pub fn label(self) -> &'static str {
+        match self { Self::Left => "Left click", Self::Right => "Right click", Self::Both => "Both clicks" }
+    }
+    pub fn parse(value: &str) -> Option<Self> {
+        match value { "left" => Some(Self::Left), "right" => Some(Self::Right), "both" => Some(Self::Both), _ => None }
+    }
+    pub fn next(self) -> Self {
+        match self { Self::Both => Self::Left, Self::Left => Self::Right, Self::Right => Self::Both }
+    }
+}
+
 /// The HUD widgets (`pvp_hud`), each in a corner of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hud {
@@ -581,6 +604,17 @@ pub struct Hud {
     /// Left and right clicks in the last second.
     pub cps: bool,
     pub cps_corner: Corner,
+    /// The CPS widget's input source; keystrokes still counts both mouse buttons.
+    pub cps_source: CpsSource,
+    /// Optional per-widget appearance overrides; None inherits the shared HUD style.
+    pub fps_text_colour: Option<Colour>,
+    pub fps_background: Option<bool>,
+    pub fps_opacity: Option<u8>,
+    pub fps_shadow: Option<bool>,
+    pub cps_text_colour: Option<Colour>,
+    pub cps_background: Option<bool>,
+    pub cps_opacity: Option<u8>,
+    pub cps_shadow: Option<bool>,
     /// The movement keys, mouse buttons and jump, lit while held, with clicks per second.
     pub keys: bool,
     pub keys_corner: Corner,
@@ -645,6 +679,15 @@ impl Default for Hud {
             fps_corner: Corner::TopLeft,
             cps: false,
             cps_corner: Corner::TopLeft,
+            cps_source: CpsSource::Both,
+            fps_text_colour: None,
+            fps_background: None,
+            fps_opacity: None,
+            fps_shadow: None,
+            cps_text_colour: None,
+            cps_background: None,
+            cps_opacity: None,
+            cps_shadow: None,
             keys: false,
             keys_corner: Corner::BottomLeft,
             clock: false,
@@ -794,6 +837,11 @@ pub struct Pvp {
     pub layout: crate::pvp_hud::Layout,
     /// The key that opens the HUD editor from the game (unbound at first).
     pub editor_key: String,
+    /// Player-editable labels for the FPS and CPS widgets.
+    pub hud_fps_label: String,
+    pub hud_cps_label: String,
+    /// Client-side lighting boost used by the Android orb menu.
+    pub night_vision: bool,
     pub combat: Combat,
 }
 /// The HUD editor key's name for the controls (`Extras::set_key`).
@@ -809,6 +857,9 @@ impl Default for Pvp {
             chat: ChatOptions::default(),
             layout: crate::pvp_hud::Layout::default(),
             editor_key: "key.keyboard.unknown".into(),
+            hud_fps_label: "FPS".into(),
+            hud_cps_label: "CPS".into(),
+            night_vision: false,
             combat: Combat::default(),
         }
     }
@@ -822,6 +873,11 @@ fn flag(value: &str, d: bool) -> bool {
 }
 fn num(value: &str, (lo, hi): (u8, u8), d: u8) -> u8 {
     value.parse::<u8>().map_or(d, |v| v.clamp(lo, hi))
+}
+fn clean_hud_label(value: &str, fallback: &str) -> String {
+    let label: String = value.chars().filter(|c| !c.is_control()).take(20).collect();
+    let label = label.trim();
+    if label.is_empty() { fallback.to_owned() } else { label.to_owned() }
 }
 impl Pvp {
     /// One `key:value` line of `horizon-extras.txt`; false when the key isn't a PvP one.
@@ -886,6 +942,15 @@ impl Pvp {
             "hudFpsCorner" => u.fps_corner = Corner::parse(value, u.fps_corner),
             "hudCps" => u.cps = flag(value, u.cps),
             "hudCpsCorner" => u.cps_corner = Corner::parse(value, u.cps_corner),
+            "hudCpsSource" => u.cps_source = CpsSource::parse(value).unwrap_or(u.cps_source),
+            "hudFpsTextColour" => u.fps_text_colour = match value { "inherit" => None, v => Colour::parse(v).filter(|c| *c != Colour::Inverted).or(u.fps_text_colour) },
+            "hudFpsBackground" => u.fps_background = match value { "inherit" => None, "true" => Some(true), "false" => Some(false), _ => u.fps_background },
+            "hudFpsOpacity" => u.fps_opacity = match value { "inherit" => None, v => Some(num(v, HUD_OPACITIES, u.fps_opacity.unwrap_or(u.opacity))) },
+            "hudFpsShadow" => u.fps_shadow = match value { "inherit" => None, "true" => Some(true), "false" => Some(false), _ => u.fps_shadow },
+            "hudCpsTextColour" => u.cps_text_colour = match value { "inherit" => None, v => Colour::parse(v).filter(|c| *c != Colour::Inverted).or(u.cps_text_colour) },
+            "hudCpsBackground" => u.cps_background = match value { "inherit" => None, "true" => Some(true), "false" => Some(false), _ => u.cps_background },
+            "hudCpsOpacity" => u.cps_opacity = match value { "inherit" => None, v => Some(num(v, HUD_OPACITIES, u.cps_opacity.unwrap_or(u.opacity))) },
+            "hudCpsShadow" => u.cps_shadow = match value { "inherit" => None, "true" => Some(true), "false" => Some(false), _ => u.cps_shadow },
             "hudKeys" => u.keys = flag(value, u.keys),
             "hudKeysCorner" => u.keys_corner = Corner::parse(value, u.keys_corner),
             "hudClock" => u.clock = flag(value, u.clock),
@@ -896,6 +961,9 @@ impl Pvp {
             "hudSpeedCorner" => u.speed_corner = Corner::parse(value, u.speed_corner),
             "numericEnchants" => t.numeric_enchants = flag(value, t.numeric_enchants),
             "lowFire" => t.fire_lower = num(value, FIRE_LOWER, t.fire_lower),
+            "nightVision" => self.night_vision = flag(value, self.night_vision),
+            "hudFpsLabel" => self.hud_fps_label = clean_hud_label(value, "FPS"),
+            "hudCpsLabel" => self.hud_cps_label = clean_hud_label(value, "CPS"),
             "shieldSize" => t.shield_size = num(value, SHIELD_SIZES, t.shield_size),
             "totemSize" => t.totem_size = num(value, TOTEM_SIZES, t.totem_size),
             "glintColour" => {
@@ -1016,6 +1084,26 @@ impl Pvp {
             u.text.name(),
             u.shadow,
         );
+        let fps_colour = u.fps_text_colour.map_or("inherit", Colour::name);
+        let fps_background = u.fps_background.map_or("inherit", |v| if v { "true" } else { "false" });
+        let fps_opacity = u.fps_opacity.map_or_else(|| "inherit".to_owned(), |v| v.to_string());
+        let fps_shadow = u.fps_shadow.map_or("inherit", |v| if v { "true" } else { "false" });
+        let cps_colour = u.cps_text_colour.map_or("inherit", Colour::name);
+        let cps_background = u.cps_background.map_or("inherit", |v| if v { "true" } else { "false" });
+        let cps_opacity = u.cps_opacity.map_or_else(|| "inherit".to_owned(), |v| v.to_string());
+        let cps_shadow = u.cps_shadow.map_or("inherit", |v| if v { "true" } else { "false" });
+        let _ = writeln!(out, "hudCpsSource:{}", u.cps_source.name());
+        let _ = writeln!(out, "hudFpsTextColour:{}", fps_colour);
+        let _ = writeln!(out, "hudFpsBackground:{}", fps_background);
+        let _ = writeln!(out, "hudFpsOpacity:{}", fps_opacity);
+        let _ = writeln!(out, "hudFpsShadow:{}", fps_shadow);
+        let _ = writeln!(out, "hudCpsTextColour:{}", cps_colour);
+        let _ = writeln!(out, "hudCpsBackground:{}", cps_background);
+        let _ = writeln!(out, "hudCpsOpacity:{}", cps_opacity);
+        let _ = writeln!(out, "hudCpsShadow:{}", cps_shadow);
+        let _ = writeln!(out, "hudFpsLabel:{}", self.hud_fps_label);
+        let _ = writeln!(out, "hudCpsLabel:{}", self.hud_cps_label);
+        let _ = writeln!(out, "nightVision:{}", self.night_vision);
         self.layout.serialize(out);
         let _ = writeln!(out, "hudEditorKey:{}", self.editor_key);
         let t = &self.tweaks;

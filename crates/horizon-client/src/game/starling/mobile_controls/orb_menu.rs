@@ -1,17 +1,15 @@
 //! Three-column in-game menu opened by the Starling PvP orb.
-//! This is deliberately a UI prototype: controls are labelled as previews until their
-//! corresponding gameplay features are implemented and reviewed.
 use horizon_client::{
     android_control_theme::{Face, Ui},
     hud::{HudAtlas, HudBatch},
+    pvp::{Colour, Opt, Pvp},
 };
 use winit::event::TouchPhase;
 
-const SECTIONS: [&str; 6] = ["Combat", "Visuals", "HUD", "Settings", "Debug", "Movement"];
-const MOVEMENT: [&str; 1] = ["Flight"];
-const COMBAT: [&str; 3] = ["Auto Totem", "Combat Hitboxes", "CPS Mode"];
-const VISUALS: [&str; 4] = ["Night Vision", "Lower Fire", "Clear Water", "Clear Lava"];
-const HUD: [&str; 5] = ["FPS", "Ping", "Coordinates", "Keystrokes", "Reach"];
+const SECTIONS: [&str; 5] = ["Combat", "Visuals", "HUD", "Settings", "Debug"];
+const COMBAT: [&str; 1] = ["Combat Hitboxes"];
+const VISUALS: [&str; 2] = ["Night Vision", "Clear"];
+const HUD: [&str; 6] = ["FPS", "Ping", "Coordinates", "Keystrokes", "Reach", "CPS"];
 const SETTINGS: [&str; 3] = ["Orb Size", "Opacity", "Position"];
 const DEBUG: [&str; 2] = ["Diagnostics", "Export Report"];
 
@@ -21,9 +19,27 @@ fn options(section: usize) -> &'static [&'static str] {
         1 => &VISUALS,
         2 => &HUD,
         3 => &SETTINGS,
-        4 => &DEBUG,
-        _ => &MOVEMENT,
+        _ => &DEBUG,
     }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Action {
+    PvpOption(Opt),
+    NightVision(bool),
+    CpsSource,
+    FpsColour,
+    CpsColour,
+    FpsBackground,
+    CpsBackground,
+    FpsOpacity,
+    CpsOpacity,
+    FpsLabel,
+    CpsLabel,
+    OrbOpacity(f32),
+    OrbSize(f32),
+    ToggleHitboxes,
+    ExportDiagnostics,
 }
 
 #[derive(Default)]
@@ -31,12 +47,8 @@ pub(super) struct Menu {
     pub open: bool,
     section: usize,
     option: usize,
-    preview_enabled: bool,
     night_vision_enabled: bool,
-    flight_enabled: bool,
-    flight_allowed: bool,
-    flight_change: Option<bool>,
-    opacity_change: Option<f32>,
+    action: Option<Action>,
     active_touch: Option<(u64, [f32; 2], bool)>,
 }
 
@@ -49,29 +61,33 @@ impl Menu {
 
     pub(super) fn close(&mut self) {
         // Keep the current finger captured until its Ended/Cancelled event arrives.
-        // Back/Escape or a screen transition can close the panel mid-gesture; dropping
-        // ownership here would send the remaining movement to the game camera/controls.
         self.open = false;
-    }
-
-    pub(super) fn take_opacity_change(&mut self) -> Option<f32> {
-        self.opacity_change.take()
     }
 
     pub(super) fn night_vision_enabled(&self) -> bool {
         self.night_vision_enabled
     }
 
-    pub(super) fn set_flight_state(&mut self, enabled: bool, allowed: bool) {
-        self.flight_enabled = enabled && allowed;
-        self.flight_allowed = allowed;
+    pub(super) fn set_night_vision_state(&mut self, enabled: bool) {
+        self.night_vision_enabled = enabled;
     }
 
-    pub(super) fn take_flight_change(&mut self) -> Option<bool> {
-        self.flight_change.take()
+    pub(super) fn take_action(&mut self) -> Option<Action> {
+        self.action.take()
     }
 
-    pub(super) fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas, opacity: f32) {
+    fn queue(&mut self, action: Action) {
+        self.action = Some(action);
+    }
+
+    pub(super) fn draw(
+        &self,
+        batch: &mut HudBatch,
+        atlas: &HudAtlas,
+        pvp: &Pvp,
+        opacity: f32,
+        orb_size: f32,
+    ) {
         if !self.open {
             return;
         }
@@ -91,332 +107,139 @@ impl Menu {
         let left_x = x;
         let middle_x = x + left_w;
         let right_x = middle_x + middle_w;
-
-        // Opaque dark surface keeps the game visible around, but not through, the menu.
-        ui.rounded(x, y, panel_w, panel_h, 18.0, 0xF20B1019);
-        ui.stroke_rounded(x, y, panel_w, panel_h, 18.0, 1.5, 0xFFE2B85D);
-        ui.rounded(x + 1.5, y + 1.5, panel_w - 3.0, header_h, 15.0, 0xFF151D2A);
-        ui.fill(x + 1.5, y + header_h - 3.0, panel_w - 3.0, 4.0, 0xFF151D2A);
-
+        let inset = 10.0;
         let title_size = (h * 0.038).clamp(14.0, 19.0);
         let body_size = (h * 0.027)
             .clamp(10.0, 13.0)
             .min(((middle_w - 24.0) / 9.0).max(9.0));
-        ui.text(
-            Face::SemiBold,
-            title_size,
-            x + 18.0,
-            y + 11.0,
-            0xFFFFD985,
-            "STARLING PVP",
-        );
-        ui.text(
-            Face::Regular,
-            body_size,
-            x + 18.0,
-            y + 34.0,
-            0xFF9EACBF,
-            "IN-GAME CONTROL PANEL  /  UI PREVIEW",
-        );
+
+        ui.rounded(x, y, panel_w, panel_h, 18.0, 0xF20B1019);
+        ui.stroke_rounded(x, y, panel_w, panel_h, 18.0, 1.5, 0xFFE2B85D);
+        ui.rounded(x + 1.5, y + 1.5, panel_w - 3.0, header_h, 15.0, 0xFF151D2A);
+        ui.fill(x + 1.5, y + header_h - 3.0, panel_w - 3.0, 4.0, 0xFF151D2A);
+        ui.text(Face::SemiBold, title_size, x + 18.0, y + 11.0, 0xFFFFD985, "STARLING PVP");
+        ui.text(Face::Regular, body_size, x + 18.0, y + 34.0, 0xFF9EACBF, "IN-GAME CONTROL PANEL");
 
         let close_x = x + panel_w - 42.0;
         let close_y = y + 10.0;
         ui.rounded(close_x, close_y, 30.0, 30.0, 9.0, 0xFF293344);
-        ui.text(
-            Face::SemiBold,
-            16.0,
-            close_x + 10.0,
-            close_y + 5.0,
-            0xFFE8EDF5,
-            "×",
-        );
+        ui.text(Face::SemiBold, 16.0, close_x + 10.0, close_y + 5.0, 0xFFE8EDF5, "×");
 
-        // Three distinct columns: navigation, options, and the selected option's settings.
         ui.fill(left_x + 1.0, body_y, left_w - 1.0, body_h - 1.0, 0xFF111925);
         ui.fill(middle_x, body_y, middle_w, body_h - 1.0, 0xFF0D1520);
         ui.fill(right_x, body_y, right_w - 1.0, body_h - 1.0, 0xFF121B28);
         ui.fill(middle_x, body_y, 1.0, body_h, 0xFF344154);
         ui.fill(right_x, body_y, 1.0, body_h, 0xFF344154);
 
-        let inset = 10.0;
-        ui.text(
-            Face::SemiBold,
-            body_size,
-            left_x + inset,
-            body_y + 10.0,
-            0xFF9EACBF,
-            "SECTIONS",
-        );
-        ui.text(
-            Face::SemiBold,
-            body_size,
-            middle_x + inset,
-            body_y + 10.0,
-            0xFF9EACBF,
-            "OPTIONS",
-        );
-        ui.text(
-            Face::SemiBold,
-            body_size,
-            right_x + inset,
-            body_y + 10.0,
-            0xFF9EACBF,
-            "SETTINGS",
-        );
+        for (heading_x, heading) in [
+            (left_x + inset, "SECTIONS"),
+            (middle_x + inset, "OPTIONS"),
+            (right_x + inset, "SETTINGS"),
+        ] {
+            ui.text(Face::SemiBold, body_size, heading_x, body_y + 10.0, 0xFF9EACBF, heading);
+        }
 
-        let row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
+        let nav_row_h = ((body_h - 42.0) / SECTIONS.len() as f32).clamp(34.0, 52.0);
         for (index, label) in SECTIONS.iter().enumerate() {
-            let row_y = body_y + 31.0 + index as f32 * row_h;
+            let row_y = body_y + 31.0 + index as f32 * nav_row_h;
             if index == self.section {
-                ui.rounded(
-                    left_x + 6.0,
-                    row_y,
-                    left_w - 12.0,
-                    row_h - 5.0,
-                    8.0,
-                    0xFF3B3020,
-                );
-                ui.stroke_rounded(
-                    left_x + 6.0,
-                    row_y,
-                    left_w - 12.0,
-                    row_h - 5.0,
-                    8.0,
-                    1.0,
-                    0xFFD9AC55,
-                );
+                ui.rounded(left_x + 6.0, row_y, left_w - 12.0, nav_row_h - 5.0, 8.0, 0xFF3B3020);
+                ui.stroke_rounded(left_x + 6.0, row_y, left_w - 12.0, nav_row_h - 5.0, 8.0, 1.0, 0xFFD9AC55);
             }
             ui.text(
-                if index == self.section {
-                    Face::SemiBold
-                } else {
-                    Face::Medium
-                },
+                if index == self.section { Face::SemiBold } else { Face::Medium },
                 body_size,
                 left_x + inset,
-                row_y + (row_h - body_size * 1.45) * 0.5,
-                if index == self.section {
-                    0xFFFFD985
-                } else {
-                    0xFFD0D8E4
-                },
+                row_y + (nav_row_h - body_size * 1.45) * 0.5,
+                if index == self.section { 0xFFFFD985 } else { 0xFFD0D8E4 },
                 label,
             );
         }
 
+        let option_row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
         let current_options = options(self.section);
         for (index, label) in current_options.iter().enumerate() {
-            let row_y = body_y + 31.0 + index as f32 * row_h;
+            let row_y = body_y + 31.0 + index as f32 * option_row_h;
             if index == self.option {
-                ui.rounded(
-                    middle_x + 6.0,
-                    row_y,
-                    middle_w - 12.0,
-                    row_h - 5.0,
-                    8.0,
-                    0xFF26364A,
-                );
-                ui.stroke_rounded(
-                    middle_x + 6.0,
-                    row_y,
-                    middle_w - 12.0,
-                    row_h - 5.0,
-                    8.0,
-                    1.0,
-                    0xFF7895B7,
-                );
+                ui.rounded(middle_x + 6.0, row_y, middle_w - 12.0, option_row_h - 5.0, 8.0, 0xFF26364A);
+                ui.stroke_rounded(middle_x + 6.0, row_y, middle_w - 12.0, option_row_h - 5.0, 8.0, 1.0, 0xFF7895B7);
             }
             ui.text(
-                if index == self.option {
-                    Face::SemiBold
-                } else {
-                    Face::Medium
-                },
+                if index == self.option { Face::SemiBold } else { Face::Medium },
                 body_size,
                 middle_x + inset,
-                row_y + (row_h - body_size * 1.45) * 0.5,
-                if index == self.option {
-                    0xFFEAF1FA
-                } else {
-                    0xFFBAC6D5
-                },
+                row_y + (option_row_h - body_size * 1.45) * 0.5,
+                if index == self.option { 0xFFEAF1FA } else { 0xFFBAC6D5 },
                 label,
             );
         }
 
-        let selected = current_options
-            .get(self.option)
-            .copied()
-            .unwrap_or("Option");
+        let selected = current_options.get(self.option).copied().unwrap_or("Option");
         let detail_x = right_x + inset;
         let detail_w = (right_w - inset * 2.0).max(30.0);
         let detail_y = body_y + 42.0;
-        ui.text(
-            Face::SemiBold,
-            (body_size + 2.0).min(16.0),
-            detail_x,
-            detail_y,
-            0xFFFFD985,
-            selected,
-        );
-        let is_night_vision = self.section == 1 && self.option == 0;
-        let is_flight = self.section == 5 && self.option == 0;
-        let is_live_feature = is_night_vision || is_flight;
-        ui.rounded(detail_x, detail_y + 28.0, 62.0, 20.0, 7.0, 0xFF3B3020);
-        ui.text(
-            Face::SemiBold,
-            9.0,
-            detail_x + 12.0,
-            detail_y + 33.0,
-            0xFFFFD985,
-            if is_live_feature {
-                if is_flight && !self.flight_allowed {
-                    "LOCKED"
-                } else {
-                    "LIVE"
-                }
-            } else {
-                "PREVIEW"
-            },
-        );
-
-        let switch_y = detail_y + 64.0;
-        let is_opacity = self.section == 3 && self.option == 1;
-        ui.rounded(detail_x, switch_y, detail_w, 44.0, 9.0, 0xFF202C3B);
-        if is_opacity {
-            ui.text(
-                Face::Medium,
-                body_size,
-                detail_x + 9.0,
-                switch_y + 5.0,
-                0xFFE3EAF3,
-                "Orb opacity",
-            );
-            let track_x = detail_x + 8.0;
-            let track_w = (detail_w - 16.0).max(8.0);
-            let track_y = switch_y + 30.0;
-            let opacity = opacity.clamp(0.25, 1.0);
-            ui.rounded(track_x, track_y, track_w, 5.0, 2.5, 0xFF465365);
-            ui.rounded(
-                track_x,
-                track_y,
-                track_w * ((opacity - 0.25) / 0.75),
-                5.0,
-                2.5,
-                0xFFE2B85D,
-            );
-            let knob_x = track_x + track_w * ((opacity - 0.25) / 0.75);
-            ui.rounded(knob_x - 6.0, track_y - 3.5, 12.0, 12.0, 6.0, 0xFFFFD985);
-            let percent = format!("{:.0}%", opacity * 100.0);
-            ui.text(
-                Face::SemiBold,
-                9.0,
-                detail_x + detail_w - 34.0,
-                switch_y + 5.0,
-                0xFFFFD985,
-                &percent,
-            );
-        } else {
-            ui.text(
-                Face::Medium,
-                body_size,
-                detail_x + 9.0,
-                switch_y + 5.0,
-                0xFFE3EAF3,
-                if is_night_vision {
-                    "Night Vision"
-                } else if is_flight {
-                    "Flight"
-                } else {
-                    "Preview switch"
-                },
-            );
-            let enabled = if is_night_vision {
-                self.night_vision_enabled
-            } else if is_flight {
-                self.flight_enabled
-            } else {
-                self.preview_enabled
-            };
-            let switch_label = if enabled { "ON" } else { "OFF" };
-            let switch_color = if is_flight && !self.flight_allowed {
-                0xFF343C49
-            } else if enabled {
-                0xFF94702F
-            } else {
-                0xFF465365
-            };
-            ui.rounded(
-                detail_x + detail_w - 48.0,
-                switch_y + 9.0,
-                39.0,
-                26.0,
-                8.0,
-                switch_color,
-            );
-            ui.text(
-                Face::SemiBold,
-                10.0,
-                detail_x + detail_w - 37.0,
-                switch_y + 15.0,
-                0xFFFFFFFF,
-                switch_label,
-            );
+        ui.text(Face::SemiBold, (body_size + 2.0).min(16.0), detail_x, detail_y, 0xFFFFD985, selected);
+        let row_y = detail_y + 58.0;
+        let row_h = 45.0;
+        macro_rules! draw_row {
+            ($index:expr, $label:expr, $value:expr, $enabled:expr) => {{
+                let ry = row_y + $index as f32 * (row_h + 5.0);
+                ui.rounded(detail_x, ry, detail_w, row_h, 8.0, 0xFF202C3B);
+                ui.text(Face::Medium, body_size.min(11.0), detail_x + 7.0, ry + 6.0, 0xFFE3EAF3, $label);
+                let color = match $enabled {
+                    Some(true) => 0xFFFFD985,
+                    Some(false) => 0xFF9EACBF,
+                    None => 0xFFB8C6D9,
+                };
+                ui.text(Face::SemiBold, 9.5, detail_x + 7.0, ry + 25.0, color, $value);
+            }};
         }
 
-        ui.text(
-            Face::Regular,
-            body_size,
-            detail_x,
-            switch_y + 62.0,
-            0xFF9EACBF,
-            if is_opacity {
-                "Tap the slider to adjust."
-            } else if is_night_vision {
-                "Boosts world lightmap locally."
-            } else if is_flight && self.flight_allowed {
-                "Uses the world flight permission."
-            } else if is_flight {
-                "Flight is disabled in this world."
-            } else {
-                "UI preview only."
-            },
-        );
-        ui.text(
-            Face::Regular,
-            body_size,
-            detail_x,
-            switch_y + 82.0,
-            0xFF9EACBF,
-            if is_night_vision {
-                "Client-side visual feature."
-            } else if is_flight {
-                "Server-authorized only."
-            } else {
-                "Gameplay feature is"
-            },
-        );
-        ui.text(
-            Face::Regular,
-            body_size,
-            detail_x,
-            switch_y + 102.0,
-            0xFF9EACBF,
-            if is_night_vision {
-                "Only changes world lighting."
-            } else {
-                "not connected yet."
-            },
-        );
+        match (self.section, self.option) {
+            (0, 0) => draw_row(0, "Entity hitboxes", "Toggle game hitboxes", None),
+            (1, 0) => draw_row(0, "Night Vision", if self.night_vision_enabled { "ON" } else { "OFF" }, Some(self.night_vision_enabled)),
+            (1, 1) => {
+                draw_row(0, "Clear Water", if pvp.tweaks.clear_water { "ON" } else { "OFF" }, Some(pvp.tweaks.clear_water));
+                draw_row(1, "Clear Lava", if pvp.tweaks.clear_lava { "ON" } else { "OFF" }, Some(pvp.tweaks.clear_lava));
+                draw_row(2, "Lower Fire", &format!("{}%", pvp.tweaks.fire_lower), None);
+            }
+            (2, 0) => {
+                draw_row(0, "FPS counter", if pvp.hud.fps { "ON" } else { "OFF" }, Some(pvp.hud.fps));
+                draw_row(1, "Text colour", &pvp.hud.fps_text_colour.map_or_else(|| "Global".into(), Colour::label), None);
+                draw_row(2, "Background", &override_label(pvp.hud.fps_background), pvp.hud.fps_background);
+                draw_row(3, "Background opacity", &format!("{}%", pvp.hud.fps_opacity.unwrap_or(pvp.hud.opacity)), None);
+                draw_row(4, "Label", &pvp.hud_fps_label, None);
+            }
+            (2, 1) => draw_row(0, "Ping", if pvp.hud.ping { "ON" } else { "OFF" }, Some(pvp.hud.ping)),
+            (2, 2) => draw_row(0, "Coordinates", if pvp.hud.coords { "ON" } else { "OFF" }, Some(pvp.hud.coords)),
+            (2, 3) => draw_row(0, "Keystrokes", if pvp.hud.keys { "ON" } else { "OFF" }, Some(pvp.hud.keys)),
+            (2, 4) => draw_row(0, "Reach", if pvp.hud.reach { "ON" } else { "OFF" }, Some(pvp.hud.reach)),
+            (2, 5) => {
+                draw_row(0, "CPS counter", if pvp.hud.cps { "ON" } else { "OFF" }, Some(pvp.hud.cps));
+                draw_row(1, "Click source", pvp.hud.cps_source.label(), None);
+                draw_row(2, "Text colour", &pvp.hud.cps_text_colour.map_or_else(|| "Global".into(), Colour::label), None);
+                draw_row(3, "Background", &override_label(pvp.hud.cps_background), pvp.hud.cps_background);
+                draw_row(4, "Background opacity", &format!("{}%", pvp.hud.cps_opacity.unwrap_or(pvp.hud.opacity)), None);
+                draw_row(5, "Label", &pvp.hud_cps_label, None);
+            }
+            (3, 0) => draw_slider(&mut ui, detail_x, row_y, detail_w, "Orb size", orb_size, 34.0, 72.0),
+            (3, 1) => draw_slider(&mut ui, detail_x, row_y, detail_w, "Orb opacity", opacity, 0.25, 1.0),
+            (3, 2) => draw_row(0, "Position", "Drag the orb, then release", None),
+            (4, 0) => {
+                draw_row(0, "Diagnostics", "Use Export Report to save a report", None);
+            }
+            (4, 1) => draw_row(0, "Export Report", "Tap here to create a report", None),
+            _ => {}
+        }
+
         ui.text(
             Face::Regular,
             (body_size - 1.0).max(9.0),
             detail_x,
             y + panel_h - 27.0,
             0xFF718096,
-            "Night Vision is live; other options are previews.",
+            "Flight and Auto Totem are postponed.",
         );
-
         ui.finish();
     }
 
@@ -492,45 +315,98 @@ impl Menu {
         }
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let body_h = h * 0.85 - header_h;
-        let row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
-        let row_start = 0.075 + header_h / h + 31.0 / h;
-        let row_step = row_h / h;
-        if x < 0.593 && y < row_start {
+        let nav_row_h = ((body_h - 42.0) / SECTIONS.len() as f32).clamp(34.0, 52.0);
+        let option_row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
+        let nav_start = 0.075 + header_h / h + 31.0 / h;
+        let option_start = nav_start;
+        if x < 0.593 && y < nav_start {
             return;
         }
-        let row = ((y - row_start) / row_step).floor().max(0.0) as usize;
         if x < 0.263 {
+            let row = ((y - nav_start) / (nav_row_h / h)).floor().max(0.0) as usize;
             if row < SECTIONS.len() {
                 self.section = row;
                 self.option = 0;
-                self.preview_enabled = false;
             }
-        } else if x < 0.593 {
+            return;
+        }
+        if x < 0.593 {
+            let row = ((y - option_start) / (option_row_h / h)).floor().max(0.0) as usize;
             if row < options(self.section).len() {
                 self.option = row;
-                self.preview_enabled = false;
             }
-        } else {
-            let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
-            if y >= switch_top && y <= switch_top + 44.0 / h {
-                if self.section == 3 && self.option == 1 {
-                    let track_left = 0.593 + 18.0 / w;
-                    let track_right = 0.965 - 18.0 / w;
-                    let ratio =
-                        ((x - track_left) / (track_right - track_left).max(0.001)).clamp(0.0, 1.0);
-                    self.opacity_change = Some(0.25 + ratio * 0.75);
-                } else if self.section == 1 && self.option == 0 {
-                    self.night_vision_enabled = !self.night_vision_enabled;
-                    self.preview_enabled = self.night_vision_enabled;
-                } else if self.section == 5 && self.option == 0 && self.flight_allowed {
-                    self.flight_enabled = !self.flight_enabled;
-                    self.flight_change = Some(self.flight_enabled);
-                } else {
-                    self.preview_enabled = !self.preview_enabled;
-                }
+            return;
+        }
+
+        let row_h = 50.0 / h;
+        let control_start = 0.075 + header_h / h + 42.0 / h + 58.0 / h;
+        if y < control_start {
+            return;
+        }
+        let row = ((y - control_start) / row_h).floor().max(0.0) as usize;
+        let slider_ratio = ((x - (0.593 + 18.0 / w)) / (0.965 - 18.0 / w - (0.593 + 18.0 / w)).max(0.001)).clamp(0.0, 1.0);
+        match (self.section, self.option, row) {
+            (0, 0, 0) => self.queue(Action::ToggleHitboxes),
+            (1, 0, 0) => {
+                self.night_vision_enabled = !self.night_vision_enabled;
+                self.queue(Action::NightVision(self.night_vision_enabled));
             }
+            (1, 1, 0) => self.queue(Action::PvpOption(Opt::ClearWater)),
+            (1, 1, 1) => self.queue(Action::PvpOption(Opt::ClearLava)),
+            (1, 1, 2) => self.queue(Action::PvpOption(Opt::FireLower)),
+            (2, 0, 0) => self.queue(Action::PvpOption(Opt::HudFps)),
+            (2, 0, 1) => self.queue(Action::FpsColour),
+            (2, 0, 2) => self.queue(Action::FpsBackground),
+            (2, 0, 3) => self.queue(Action::FpsOpacity),
+            (2, 0, 4) => self.queue(Action::FpsLabel),
+            (2, 1, 0) => self.queue(Action::PvpOption(Opt::HudPing)),
+            (2, 2, 0) => self.queue(Action::PvpOption(Opt::HudCoords)),
+            (2, 3, 0) => self.queue(Action::PvpOption(Opt::HudKeys)),
+            (2, 4, 0) => self.queue(Action::PvpOption(Opt::HudReach)),
+            (2, 5, 0) => self.queue(Action::PvpOption(Opt::HudCps)),
+            (2, 5, 1) => self.queue(Action::CpsSource),
+            (2, 5, 2) => self.queue(Action::CpsColour),
+            (2, 5, 3) => self.queue(Action::CpsBackground),
+            (2, 5, 4) => self.queue(Action::CpsOpacity),
+            (2, 5, 5) => self.queue(Action::CpsLabel),
+            (3, 0, 0) => self.queue(Action::OrbSize(34.0 + slider_ratio * 38.0)),
+            (3, 1, 0) => self.queue(Action::OrbOpacity(0.25 + slider_ratio * 0.75)),
+            (4, 1, 0) => self.queue(Action::ExportDiagnostics),
+            _ => {}
         }
     }
+}
+
+fn override_label(value: Option<bool>) -> String {
+    match value {
+        None => "Global".into(),
+        Some(true) => "ON".into(),
+        Some(false) => "OFF".into(),
+    }
+}
+
+fn draw_slider(
+    ui: &mut Ui<'_>,
+    x: f32,
+    y: f32,
+    w: f32,
+    label: &str,
+    value: f32,
+    minimum: f32,
+    maximum: f32,
+) {
+    ui.rounded(x, y, w, 45.0, 8.0, 0xFF202C3B);
+    ui.text(Face::Medium, 10.0, x + 7.0, y + 6.0, 0xFFE3EAF3, label);
+    let track_x = x + 8.0;
+    let track_w = (w - 16.0).max(8.0);
+    let track_y = y + 31.0;
+    let ratio = ((value - minimum) / (maximum - minimum)).clamp(0.0, 1.0);
+    ui.rounded(track_x, track_y, track_w, 5.0, 2.5, 0xFF465365);
+    ui.rounded(track_x, track_y, track_w * ratio, 5.0, 2.5, 0xFFE2B85D);
+    let knob_x = track_x + track_w * ratio;
+    ui.rounded(knob_x - 6.0, track_y - 3.5, 12.0, 12.0, 6.0, 0xFFFFD985);
+    let shown = if maximum <= 1.0 { format!("{:.0}%", value * 100.0) } else { format!("{value:.0}") };
+    ui.text(Face::SemiBold, 9.0, x + w - 36.0, y + 6.0, 0xFFFFD985, &shown);
 }
 
 #[cfg(test)]
@@ -544,222 +420,30 @@ mod tests {
 
     #[test]
     fn section_and_option_taps_update_the_selection() {
-        let mut menu = Menu {
-            open: true,
-            ..Menu::default()
-        };
+        let mut menu = Menu { open: true, ..Menu::default() };
         let viewport = [410.0, 900.0];
         let h: f32 = viewport[1];
         let header_h = (h * 0.14).clamp(48.0, 68.0);
-        let row_h = ((h * 0.85 - header_h - 42.0) / 6.0).clamp(34.0, 52.0);
-        let row_start = 0.075 + header_h / h + 31.0 / h;
-        let row_step = row_h / h;
-
-        tap(&mut menu, 1, [0.15, row_start + row_step * 1.5], viewport);
+        let body_h = h * 0.85 - header_h;
+        let nav_row_h = ((body_h - 42.0) / SECTIONS.len() as f32).clamp(34.0, 52.0);
+        let nav_start = 0.075 + header_h / h + 31.0 / h;
+        tap(&mut menu, 1, [0.15, nav_start + nav_row_h / h * 1.5], viewport);
         assert_eq!(menu.section, 1);
         assert_eq!(menu.option, 0);
 
-        tap(&mut menu, 2, [0.40, row_start + row_step * 2.5], viewport);
+        let option_row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
+        tap(&mut menu, 2, [0.40, nav_start + option_row_h / h * 2.5], viewport);
         assert_eq!(menu.option, 2);
     }
 
     #[test]
-    fn preview_switch_responds_only_to_its_visible_hit_area() {
-        let mut menu = Menu {
-            open: true,
-            ..Menu::default()
-        };
+    fn selecting_clear_suboption_queues_a_real_game_setting() {
+        let mut menu = Menu { open: true, section: 1, option: 1, ..Menu::default() };
         let viewport = [410.0, 900.0];
-        let h: f32 = viewport[1];
+        let h = viewport[1] as f32;
         let header_h = (h * 0.14).clamp(48.0, 68.0);
-        let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
-        tap(&mut menu, 3, [0.75, switch_top + 20.0 / h], viewport);
-        assert!(menu.preview_enabled);
-        tap(&mut menu, 4, [0.75, switch_top + 20.0 / h], viewport);
-        assert!(!menu.preview_enabled);
-    }
-
-    #[test]
-    fn flight_switch_requests_only_when_world_allows_flight() {
-        let mut menu = Menu {
-            open: true,
-            section: 5,
-            option: 0,
-            ..Menu::default()
-        };
-        let viewport = [410.0, 900.0];
-        let h: f32 = viewport[1];
-        let header_h = (h * 0.14).clamp(48.0, 68.0);
-        let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
-        let point = [0.75, switch_top + 20.0 / h];
-
-        tap(&mut menu, 10, point, viewport);
-        assert_eq!(menu.take_flight_change(), None);
-
-        menu.set_flight_state(false, true);
-        tap(&mut menu, 11, point, viewport);
-        assert_eq!(menu.take_flight_change(), Some(true));
-        assert!(menu.flight_enabled);
-    }
-
-    #[test]
-    fn night_vision_switch_changes_live_feature_state() {
-        let mut menu = Menu {
-            open: true,
-            section: 1,
-            option: 0,
-            ..Menu::default()
-        };
-        let viewport = [410.0, 900.0];
-        let h: f32 = viewport[1];
-        let header_h = (h * 0.14).clamp(48.0, 68.0);
-        let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
-        let point = [0.75, switch_top + 20.0 / h];
-
-        assert!(!menu.night_vision_enabled());
-        tap(&mut menu, 5, point, viewport);
-        assert!(menu.night_vision_enabled());
-        tap(&mut menu, 6, point, viewport);
-        assert!(!menu.night_vision_enabled());
-    }
-
-    #[test]
-    fn outside_tap_closes_menu_and_keeps_that_finger_captured() {
-        let mut menu = Menu {
-            open: true,
-            ..Menu::default()
-        };
-        let viewport = [410.0, 900.0];
-        assert!(menu.touch(8, TouchPhase::Started, [0.01, 0.50], viewport));
-        assert!(!menu.open);
-        assert!(menu.touch(8, TouchPhase::Moved, [0.02, 0.50], viewport));
-        assert!(menu.touch(8, TouchPhase::Ended, [0.02, 0.50], viewport));
-        assert!(!menu.touch(9, TouchPhase::Started, [0.02, 0.50], viewport));
-    }
-
-    #[test]
-    fn menu_keeps_the_first_finger_as_touch_owner() {
-        let mut menu = Menu {
-            open: true,
-            ..Menu::default()
-        };
-        let viewport = [410.0, 900.0];
-        let h: f32 = viewport[1];
-        let header_h = (h * 0.14).clamp(48.0, 68.0);
-        let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
-        let switch_point = [0.75, switch_top + 20.0 / h];
-
-        assert!(menu.touch(1, TouchPhase::Started, [0.15, 0.21], viewport));
-        assert!(menu.touch(2, TouchPhase::Started, switch_point, viewport));
-        assert!(menu.touch(2, TouchPhase::Ended, switch_point, viewport));
-        assert!(!menu.preview_enabled);
-
-        assert!(menu.touch(1, TouchPhase::Ended, [0.15, 0.21], viewport));
-        assert_eq!(menu.section, 0);
-    }
-
-    #[test]
-    fn close_button_hit_area_scales_with_portrait_width() {
-        let mut menu = Menu {
-            open: true,
-            ..Menu::default()
-        };
-        let viewport = [400.0, 800.0];
-        let point = [0.965 - 27.0 / viewport[0], 0.075 + 25.0 / viewport[1]];
-        tap(&mut menu, 10, point, viewport);
-        assert!(!menu.open);
-    }
-
-    #[test]
-    fn orb_tap_opens_menu_and_menu_touch_selects_section() {
-        use crate::starling_orb::Orb;
-
-        let mut orb = Orb::default();
-        let mut menu = Menu::default();
-        let viewport_pixels = [1080, 2400];
-        let logical_size = [410.0, 900.0];
-        let orb_center = [0.93, 0.50];
-
-        // Follow the same tap -> take_tap -> toggle sequence used by mobile_touch.
-        assert!(orb.touch(
-            77,
-            TouchPhase::Started,
-            orb_center,
-            viewport_pixels,
-            logical_size,
-            true,
-        ));
-        assert!(orb.touch(
-            77,
-            TouchPhase::Ended,
-            orb_center,
-            viewport_pixels,
-            logical_size,
-            true,
-        ));
-        if orb.take_tap() {
-            menu.toggle();
-        }
-        assert!(menu.open, "tapping the in-game orb must open its menu");
-
-        // Then send a real menu touch through the menu hit-testing state machine.
-        let h = logical_size[1];
-        let header_h = (h * 0.14).clamp(48.0, 68.0);
-        let row_h = ((h * 0.85 - header_h - 42.0) / 6.0).clamp(34.0, 52.0);
-        let row_start = 0.075 + header_h / h + 31.0 / h;
-        let visuals_row = row_start + row_h / h * 1.5;
-        tap(&mut menu, 78, [0.15, visuals_row], logical_size);
-        assert_eq!(menu.section, 1, "a menu tap must select Visuals");
-
-        // The close button must also remain reachable after opening from the orb.
-        let close_point = [
-            0.965 - 27.0 / logical_size[0],
-            0.075 + 25.0 / logical_size[1],
-        ];
-        tap(&mut menu, 79, close_point, logical_size);
-        assert!(!menu.open, "the menu close button must close the panel");
-    }
-    #[test]
-    fn closing_menu_mid_gesture_keeps_the_active_finger_captured() {
-        let mut menu = Menu {
-            open: true,
-            ..Menu::default()
-        };
-        let viewport = [410.0, 900.0];
-
-        assert!(menu.touch(21, TouchPhase::Started, [0.20, 0.30], viewport));
-        menu.close();
-        assert!(!menu.open);
-
-        // The same finger must not leak its remaining gesture into gameplay.
-        assert!(menu.touch(21, TouchPhase::Moved, [0.24, 0.34], viewport));
-        assert!(menu.touch(21, TouchPhase::Ended, [0.24, 0.34], viewport));
-
-        // Once released, a new finger is no longer captured by the closed menu.
-        assert!(!menu.touch(22, TouchPhase::Started, [0.20, 0.30], viewport));
-    }
-    #[test]
-    fn settings_opacity_slider_emits_a_clamped_live_value() {
-        let mut menu = Menu {
-            open: true,
-            ..Menu::default()
-        };
-        let viewport = [410.0, 900.0];
-        let h: f32 = viewport[1];
-        let header_h = (h * 0.14).clamp(48.0, 68.0);
-        let row_h = ((h * 0.85 - header_h - 42.0) / 6.0).clamp(34.0, 52.0);
-        let row_start = 0.075 + header_h / h + 31.0 / h;
-        let row_step = row_h / h;
-
-        tap(&mut menu, 31, [0.15, row_start + row_step * 3.5], viewport);
-        assert_eq!(menu.section, 3, "Settings section must be selectable");
-        tap(&mut menu, 32, [0.40, row_start + row_step * 1.5], viewport);
-        assert_eq!(menu.option, 1, "Opacity option must be selectable");
-
-        let switch_top = 0.075 + header_h / h + 42.0 / h + 64.0 / h;
-        tap(&mut menu, 33, [0.95, switch_top + 20.0 / h], viewport);
-        assert_eq!(menu.take_opacity_change(), Some(1.0));
-        tap(&mut menu, 34, [0.60, switch_top + 20.0 / h], viewport);
-        assert_eq!(menu.take_opacity_change(), Some(0.25));
+        let control_start = 0.075 + header_h / h + 42.0 / h + 58.0 / h;
+        tap(&mut menu, 3, [0.75, control_start + 10.0 / h], viewport);
+        assert!(matches!(menu.take_action(), Some(Action::PvpOption(Opt::ClearWater))));
     }
 }

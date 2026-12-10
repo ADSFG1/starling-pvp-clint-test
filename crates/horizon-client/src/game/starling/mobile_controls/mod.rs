@@ -39,6 +39,41 @@ fn controls_drawn(now: bool, drawn: bool, in_world: bool) -> bool {
     now == drawn && (now || in_world)
 }
 
+fn cycle_widget_colour(current: Option<horizon_client::pvp::Colour>, global: horizon_client::pvp::Colour) -> Option<horizon_client::pvp::Colour> {
+    let colours = &horizon_client::pvp::Colour::ALL[1..];
+    match current {
+        None => {
+            let at = colours.iter().position(|c| *c == global).unwrap_or(0);
+            Some(colours[(at + 1) % colours.len()])
+        }
+        Some(value) => {
+            let at = colours.iter().position(|c| *c == value).unwrap_or(0);
+            if at + 1 == colours.len() { None } else { Some(colours[at + 1]) }
+        }
+    }
+}
+
+fn cycle_widget_background(current: Option<bool>, global: bool) -> Option<bool> {
+    match current {
+        None => Some(!global),
+        Some(value) if value == !global => None,
+        Some(_) => Some(!global),
+    }
+}
+
+fn cycle_widget_opacity(current: Option<u8>, global: u8) -> Option<u8> {
+    match current {
+        None => Some(((global / 10) * 10 + 10).min(100)),
+        Some(value) if value >= 100 => None,
+        Some(value) => Some((value + 10).min(100)),
+    }
+}
+
+fn cycle_hud_label(current: &str, labels: &[&str]) -> String {
+    let at = labels.iter().position(|label| *label == current).unwrap_or(0);
+    labels[(at + 1) % labels.len()].to_owned()
+}
+
 impl MobileControls {
     pub(in crate::game) fn night_vision_enabled(&self) -> bool {
         self.orb_menu.night_vision_enabled()
@@ -46,6 +81,89 @@ impl MobileControls {
 }
 
 impl Game<'_> {
+    fn apply_orb_menu_action(&mut self) {
+        use crate::starling_orb_menu::Action;
+        let Some(action) = self.mobile.orb_menu.take_action() else {
+            return;
+        };
+        let mut save_pvp = false;
+        match action {
+            Action::PvpOption(option) => {
+                option.cycle(&mut self.settings.extras.pvp, false);
+                save_pvp = true;
+            }
+            Action::NightVision(enabled) => {
+                self.settings.extras.pvp.night_vision = enabled;
+                save_pvp = true;
+            }
+            Action::CpsSource => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                hud.cps_source = hud.cps_source.next();
+                save_pvp = true;
+            }
+            Action::FpsColour => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.text;
+                hud.fps_text_colour = cycle_widget_colour(hud.fps_text_colour, global);
+                save_pvp = true;
+            }
+            Action::CpsColour => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.text;
+                hud.cps_text_colour = cycle_widget_colour(hud.cps_text_colour, global);
+                save_pvp = true;
+            }
+            Action::FpsBackground => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.background;
+                hud.fps_background = cycle_widget_background(hud.fps_background, global);
+                save_pvp = true;
+            }
+            Action::CpsBackground => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.background;
+                hud.cps_background = cycle_widget_background(hud.cps_background, global);
+                save_pvp = true;
+            }
+            Action::FpsOpacity => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.opacity;
+                hud.fps_opacity = cycle_widget_opacity(hud.fps_opacity, global);
+                save_pvp = true;
+            }
+            Action::CpsOpacity => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.opacity;
+                hud.cps_opacity = cycle_widget_opacity(hud.cps_opacity, global);
+                save_pvp = true;
+            }
+            Action::FpsLabel => {
+                let pvp = &mut self.settings.extras.pvp;
+                pvp.hud_fps_label = cycle_hud_label(&pvp.hud_fps_label, &["FPS", "الجودة", "Performance"]);
+                save_pvp = true;
+            }
+            Action::CpsLabel => {
+                let pvp = &mut self.settings.extras.pvp;
+                pvp.hud_cps_label = cycle_hud_label(&pvp.hud_cps_label, &["CPS", "Clicks", "نقرات"]);
+                save_pvp = true;
+            }
+            Action::OrbOpacity(value) => {
+                self.mobile.orb.set_opacity(value);
+                self.mobile.orb.save_if_dirty();
+            }
+            Action::OrbSize(value) => {
+                self.mobile.orb.set_size(value);
+                self.mobile.orb.save_if_dirty();
+            }
+            Action::ToggleHitboxes => self.toggle_entity_hitboxes_from_orb(),
+            Action::ExportDiagnostics => self.export_diagnostics(),
+        }
+        if save_pvp {
+            self.settings.save(&Self::options_path());
+            self.mobile.orb_menu.set_night_vision_state(self.settings.extras.pvp.night_vision);
+        }
+    }
+
     pub(in crate::game) fn mobile_keypad_key(
         &mut self,
         events: &dyn super::event_loop::EventLoopCtl,
@@ -237,9 +355,9 @@ impl Game<'_> {
     }
     pub(in crate::game) fn mobile_frame(&mut self, events: &dyn super::event_loop::EventLoopCtl) {
         self.mobile_init();
-        if let Some((flying, may_fly)) = self.player.as_ref().map(|p| (p.flying, p.may_fly)) {
-            self.mobile.orb_menu.set_flight_state(flying, may_fly);
-        }
+        self.mobile
+            .orb_menu
+            .set_night_vision_state(self.settings.extras.pvp.night_vision);
         if self.screen != Screen::Playing
             || self.pad_in_menu()
             || self.mobile.ui.floating_menu
@@ -454,9 +572,13 @@ impl Game<'_> {
             if !self.mobile.orb_menu.open {
                 self.mobile.orb.draw(b, &self.gui.atlas);
             }
-            self.mobile
-                .orb_menu
-                .draw(b, &self.gui.atlas, self.mobile.orb.opacity());
+            self.mobile.orb_menu.draw(
+                b,
+                &self.gui.atlas,
+                &self.settings.extras.pvp,
+                self.mobile.orb.opacity(),
+                self.mobile.orb.size(),
+            );
         }
         if self.mobile.ui.virtual_mouse {
             let [x, y] = self.interface_origin();
@@ -499,20 +621,7 @@ impl Game<'_> {
         // touch has closed the panel. Otherwise the remaining Move/End events would
         // fall through to the orb or the game's camera controls.
         if self.mobile.orb_menu.touch(t.id, t.phase, n, logical_size) {
-            if let Some(flying) = self.mobile.orb_menu.take_flight_change() {
-                let allowed = self.player.as_ref().is_some_and(|p| p.may_fly);
-                if allowed {
-                    if let Some(player) = self.player.as_mut() {
-                        player.flying = flying;
-                    }
-                } else {
-                    self.mobile.orb_menu.set_flight_state(false, false);
-                }
-            }
-            if let Some(opacity) = self.mobile.orb_menu.take_opacity_change() {
-                self.mobile.orb.set_opacity(opacity);
-                self.mobile.orb.save_if_dirty();
-            }
+            self.apply_orb_menu_action();
             return;
         }
         if self
