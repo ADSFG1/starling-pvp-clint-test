@@ -88,7 +88,9 @@ fn cycle_widget_scale(scale: u8) -> u8 {
     if scale >= horizon_client::pvp_hud::SCALES.1 {
         100
     } else {
-        scale.saturating_add(10).min(horizon_client::pvp_hud::SCALES.1)
+        scale
+            .saturating_add(10)
+            .min(horizon_client::pvp_hud::SCALES.1)
     }
 }
 
