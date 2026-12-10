@@ -269,7 +269,7 @@ impl Menu {
         let row_y = detail_y + 58.0;
         let row_h = 45.0;
         macro_rules! draw_row {
-            ($index:expr, $label:expr, $value:expr, $enabled:expr) => {{
+            ($index:expr, $label:expr, $value:expr, $enabled:expr $(,)?) => {{
                 let ry = row_y + $index as f32 * (row_h + 5.0);
                 ui.rounded(detail_x, ry, detail_w, row_h, 8.0, 0xFF202C3B);
                 ui.text(

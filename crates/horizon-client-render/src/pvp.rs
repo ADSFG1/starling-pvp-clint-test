@@ -1864,14 +1864,8 @@ mod tests {
         original.hud.cps_background = Some(true);
         original.hud.cps_opacity = Some(87);
         original.hud.cps_shadow = Some(true);
-        original
-            .layout
-            .get_mut(crate::pvp_hud::WidgetId::Fps)
-            .scale = 130;
-        original
-            .layout
-            .get_mut(crate::pvp_hud::WidgetId::Cps)
-            .scale = 160;
+        original.layout.get_mut(crate::pvp_hud::WidgetId::Fps).scale = 130;
+        original.layout.get_mut(crate::pvp_hud::WidgetId::Cps).scale = 160;
 
         let mut encoded = String::new();
         original.serialize(&mut encoded);
