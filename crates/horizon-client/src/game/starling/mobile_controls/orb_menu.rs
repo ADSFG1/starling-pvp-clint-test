@@ -23,6 +23,22 @@ fn options(section: usize) -> &'static [&'static str] {
     }
 }
 
+fn detail_row_count(section: usize, option: usize) -> usize {
+    match (section, option) {
+        (1, 1) => 3,
+        (2, 0) => 6,
+        (2, 5) => 7,
+        _ => 1,
+    }
+}
+
+fn detail_row_height(viewport_h: f32, section: usize, option: usize) -> f32 {
+    let count = detail_row_count(section, option) as f32;
+    let header_h = (viewport_h * 0.14).clamp(48.0, 68.0);
+    let available = (viewport_h * 0.85 - header_h - 132.0).max(0.0);
+    ((available - 5.0 * (count - 1.0)) / count).clamp(24.0, 45.0)
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Action {
     PvpOption(Opt),
@@ -268,7 +284,7 @@ impl Menu {
             selected,
         );
         let row_y = detail_y + 58.0;
-        let row_h = 45.0;
+        let row_h = detail_row_height(h, self.section, self.option);
         macro_rules! draw_row {
             ($index:expr, $label:expr, $value:expr, $enabled:expr $(,)?) => {{
                 let ry = row_y + $index as f32 * (row_h + 5.0);
@@ -575,7 +591,7 @@ impl Menu {
             return;
         }
 
-        let row_h = 50.0 / h;
+        let row_h = detail_row_height(h, self.section, self.option) / h;
         let control_start = 0.075 + header_h / h + 42.0 / h + 58.0 / h;
         if y < control_start {
             return;

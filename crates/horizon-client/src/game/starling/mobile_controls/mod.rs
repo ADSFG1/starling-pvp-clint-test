@@ -113,6 +113,12 @@ impl Game<'_> {
         match action {
             Action::PvpOption(option) => {
                 option.cycle(&mut self.settings.extras.pvp, false);
+                if matches!(option, Opt::HudFps) {
+                    let hud = &mut self.settings.extras.pvp.hud;
+                    if hud.fps && hud.fps_corner == horizon_client::extras::Corner::TopLeft {
+                        hud.fps_corner = horizon_client::extras::Corner::TopRight;
+                    }
+                }
                 save_pvp = true;
             }
             Action::NightVision(enabled) => {
