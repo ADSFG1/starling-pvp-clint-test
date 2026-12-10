@@ -185,45 +185,159 @@ impl Menu {
             ($index:expr, $label:expr, $value:expr, $enabled:expr) => {{
                 let ry = row_y + $index as f32 * (row_h + 5.0);
                 ui.rounded(detail_x, ry, detail_w, row_h, 8.0, 0xFF202C3B);
-                ui.text(Face::Medium, body_size.min(11.0), detail_x + 7.0, ry + 6.0, 0xFFE3EAF3, $label);
+                ui.text(
+                    Face::Medium,
+                    body_size.min(11.0),
+                    detail_x + 7.0,
+                    ry + 6.0,
+                    0xFFE3EAF3,
+                    $label,
+                );
                 let color = match $enabled {
                     Some(true) => 0xFFFFD985,
                     Some(false) => 0xFF9EACBF,
                     None => 0xFFB8C6D9,
                 };
-                ui.text(Face::SemiBold, 9.5, detail_x + 7.0, ry + 25.0, color, $value);
+                ui.text(
+                    Face::SemiBold,
+                    9.5,
+                    detail_x + 7.0,
+                    ry + 25.0,
+                    color,
+                    $value,
+                );
             }};
         }
 
         match (self.section, self.option) {
-            (0, 0) => draw_row(0, "Entity hitboxes", "Toggle game hitboxes", None),
-            (1, 0) => draw_row(0, "Night Vision", if self.night_vision_enabled { "ON" } else { "OFF" }, Some(self.night_vision_enabled)),
+            (0, 0) => draw_row(
+                0,
+                "Entity hitboxes",
+                "Toggle game hitboxes",
+                None,
+            ),
+            (1, 0) => draw_row(
+                0,
+                "Night Vision",
+                if self.night_vision_enabled { "ON" } else { "OFF" },
+                Some(self.night_vision_enabled),
+            ),
             (1, 1) => {
-                draw_row(0, "Clear Water", if pvp.tweaks.clear_water { "ON" } else { "OFF" }, Some(pvp.tweaks.clear_water));
-                draw_row(1, "Clear Lava", if pvp.tweaks.clear_lava { "ON" } else { "OFF" }, Some(pvp.tweaks.clear_lava));
-                draw_row(2, "Lower Fire", &format!("{}%", pvp.tweaks.fire_lower), None);
+                draw_row(
+                    0,
+                    "Clear Water",
+                    if pvp.tweaks.clear_water { "ON" } else { "OFF" },
+                    Some(pvp.tweaks.clear_water),
+                );
+                draw_row(
+                    1,
+                    "Clear Lava",
+                    if pvp.tweaks.clear_lava { "ON" } else { "OFF" },
+                    Some(pvp.tweaks.clear_lava),
+                );
+                draw_row(
+                    2,
+                    "Lower Fire",
+                    &format!("{}%", pvp.tweaks.fire_lower),
+                    None,
+                );
             }
             (2, 0) => {
-                draw_row(0, "FPS counter", if pvp.hud.fps { "ON" } else { "OFF" }, Some(pvp.hud.fps));
-                draw_row(1, "Text colour", &pvp.hud.fps_text_colour.map_or_else(|| "Global".into(), Colour::label), None);
-                draw_row(2, "Background", &override_label(pvp.hud.fps_background), pvp.hud.fps_background);
-                draw_row(3, "Background opacity", &format!("{}%", pvp.hud.fps_opacity.unwrap_or(pvp.hud.opacity)), None);
+                draw_row(
+                    0,
+                    "FPS counter",
+                    if pvp.hud.fps { "ON" } else { "OFF" },
+                    Some(pvp.hud.fps),
+                );
+                draw_row(
+                    1,
+                    "Text colour",
+                    &pvp.hud
+                        .fps_text_colour
+                        .map_or_else(|| "Global".into(), Colour::label),
+                    None,
+                );
+                draw_row(
+                    2,
+                    "Background",
+                    &override_label(pvp.hud.fps_background),
+                    pvp.hud.fps_background,
+                );
+                draw_row(
+                    3,
+                    "Background opacity",
+                    &format!("{}%", pvp.hud.fps_opacity.unwrap_or(pvp.hud.opacity)),
+                    None,
+                );
                 draw_row(4, "Label", &pvp.hud_fps_label, None);
             }
-            (2, 1) => draw_row(0, "Ping", if pvp.hud.ping { "ON" } else { "OFF" }, Some(pvp.hud.ping)),
-            (2, 2) => draw_row(0, "Coordinates", if pvp.hud.coords { "ON" } else { "OFF" }, Some(pvp.hud.coords)),
-            (2, 3) => draw_row(0, "Keystrokes", if pvp.hud.keys { "ON" } else { "OFF" }, Some(pvp.hud.keys)),
-            (2, 4) => draw_row(0, "Reach", if pvp.hud.reach { "ON" } else { "OFF" }, Some(pvp.hud.reach)),
+            (2, 1) => draw_row(
+                0,
+                "Ping",
+                if pvp.hud.ping { "ON" } else { "OFF" },
+                Some(pvp.hud.ping),
+            ),
+            (2, 2) => draw_row(
+                0,
+                "Coordinates",
+                if pvp.hud.coords { "ON" } else { "OFF" },
+                Some(pvp.hud.coords),
+            ),
+            (2, 3) => draw_row(
+                0,
+                "Keystrokes",
+                if pvp.hud.keys { "ON" } else { "OFF" },
+                Some(pvp.hud.keys),
+            ),
+            (2, 4) => draw_row(
+                0,
+                "Reach",
+                if pvp.hud.reach { "ON" } else { "OFF" },
+                Some(pvp.hud.reach),
+            ),
             (2, 5) => {
-                draw_row(0, "CPS counter", if pvp.hud.cps { "ON" } else { "OFF" }, Some(pvp.hud.cps));
+                draw_row(
+                    0,
+                    "CPS counter",
+                    if pvp.hud.cps { "ON" } else { "OFF" },
+                    Some(pvp.hud.cps),
+                );
                 draw_row(1, "Click source", pvp.hud.cps_source.label(), None);
-                draw_row(2, "Text colour", &pvp.hud.cps_text_colour.map_or_else(|| "Global".into(), Colour::label), None);
-                draw_row(3, "Background", &override_label(pvp.hud.cps_background), pvp.hud.cps_background);
-                draw_row(4, "Background opacity", &format!("{}%", pvp.hud.cps_opacity.unwrap_or(pvp.hud.opacity)), None);
+                draw_row(
+                    2,
+                    "Text colour",
+                    &pvp.hud
+                        .cps_text_colour
+                        .map_or_else(|| "Global".into(), Colour::label),
+                    None,
+                );
+                draw_row(
+                    3,
+                    "Background",
+                    &override_label(pvp.hud.cps_background),
+                    pvp.hud.cps_background,
+                );
+                draw_row(
+                    4,
+                    "Background opacity",
+                    &format!("{}%", pvp.hud.cps_opacity.unwrap_or(pvp.hud.opacity)),
+                    None,
+                );
                 draw_row(5, "Label", &pvp.hud_cps_label, None);
             }
-            (3, 0) => draw_slider(&mut ui, detail_x, row_y, detail_w, "Orb size", orb_size, 34.0, 72.0),
-            (3, 1) => draw_slider(&mut ui, detail_x, row_y, detail_w, "Orb opacity", opacity, 0.25, 1.0),
+            (3, 0) => draw_slider(
+                &mut ui, detail_x, row_y, detail_w, "Orb size", orb_size, 34.0, 72.0,
+            ),
+            (3, 1) => draw_slider(
+                &mut ui,
+                detail_x,
+                row_y,
+                detail_w,
+                "Orb opacity",
+                opacity,
+                0.25,
+                1.0,
+            ),
             (3, 2) => draw_row(0, "Position", "Drag the orb, then release", None),
             (4, 0) => {
                 draw_row(0, "Diagnostics", "Use Export Report to save a report", None);
@@ -344,7 +458,9 @@ impl Menu {
             return;
         }
         let row = ((y - control_start) / row_h).floor().max(0.0) as usize;
-        let slider_ratio = ((x - (0.593 + 18.0 / w)) / (0.965 - 18.0 / w - (0.593 + 18.0 / w)).max(0.001)).clamp(0.0, 1.0);
+        let slider_ratio = ((x - (0.593 + 18.0 / w))
+            / (0.965 - 18.0 / w - (0.593 + 18.0 / w)).max(0.001))
+        .clamp(0.0, 1.0);
         match (self.section, self.option, row) {
             (0, 0, 0) => self.queue(Action::ToggleHitboxes),
             (1, 0, 0) => {
@@ -405,8 +521,19 @@ fn draw_slider(
     ui.rounded(track_x, track_y, track_w * ratio, 5.0, 2.5, 0xFFE2B85D);
     let knob_x = track_x + track_w * ratio;
     ui.rounded(knob_x - 6.0, track_y - 3.5, 12.0, 12.0, 6.0, 0xFFFFD985);
-    let shown = if maximum <= 1.0 { format!("{:.0}%", value * 100.0) } else { format!("{value:.0}") };
-    ui.text(Face::SemiBold, 9.0, x + w - 36.0, y + 6.0, 0xFFFFD985, &shown);
+    let shown = if maximum <= 1.0 {
+        format!("{:.0}%", value * 100.0)
+    } else {
+        format!("{value:.0}")
+    };
+    ui.text(
+        Face::SemiBold,
+        9.0,
+        x + w - 36.0,
+        y + 6.0,
+        0xFFFFD985,
+        &shown,
+    );
 }
 
 #[cfg(test)]
@@ -420,30 +547,56 @@ mod tests {
 
     #[test]
     fn section_and_option_taps_update_the_selection() {
-        let mut menu = Menu { open: true, ..Menu::default() };
+        let mut menu = Menu {
+            open: true,
+            ..Menu::default()
+        };
         let viewport = [410.0, 900.0];
         let h: f32 = viewport[1];
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let body_h = h * 0.85 - header_h;
         let nav_row_h = ((body_h - 42.0) / SECTIONS.len() as f32).clamp(34.0, 52.0);
         let nav_start = 0.075 + header_h / h + 31.0 / h;
-        tap(&mut menu, 1, [0.15, nav_start + nav_row_h / h * 1.5], viewport);
+        tap(
+            &mut menu,
+            1,
+            [0.15, nav_start + nav_row_h / h * 1.5],
+            viewport,
+        );
         assert_eq!(menu.section, 1);
         assert_eq!(menu.option, 0);
 
         let option_row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
-        tap(&mut menu, 2, [0.40, nav_start + option_row_h / h * 2.5], viewport);
+        tap(
+            &mut menu,
+            2,
+            [0.40, nav_start + option_row_h / h * 2.5],
+            viewport,
+        );
         assert_eq!(menu.option, 2);
     }
 
     #[test]
     fn selecting_clear_suboption_queues_a_real_game_setting() {
-        let mut menu = Menu { open: true, section: 1, option: 1, ..Menu::default() };
+        let mut menu = Menu {
+            open: true,
+            section: 1,
+            option: 1,
+            ..Menu::default()
+        };
         let viewport = [410.0, 900.0];
         let h = viewport[1] as f32;
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let control_start = 0.075 + header_h / h + 42.0 / h + 58.0 / h;
-        tap(&mut menu, 3, [0.75, control_start + 10.0 / h], viewport);
-        assert!(matches!(menu.take_action(), Some(Action::PvpOption(Opt::ClearWater))));
+        tap(
+            &mut menu,
+            3,
+            [0.75, control_start + 10.0 / h],
+            viewport,
+        );
+        assert!(matches!(
+            menu.take_action(),
+            Some(Action::PvpOption(Opt::ClearWater))
+        ));
     }
 }
