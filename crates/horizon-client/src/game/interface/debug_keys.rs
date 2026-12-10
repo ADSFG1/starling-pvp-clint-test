@@ -656,6 +656,7 @@ impl Game<'_> {
         on
     }
     /// The orb's visual hitbox toggle; it uses the same renderer status as F3+B.
+    #[cfg(target_os = "android")]
     pub(in crate::game) fn toggle_entity_hitboxes_from_orb(&mut self) {
         if self.player.is_none() || self.reduced_debug_info() {
             return;
