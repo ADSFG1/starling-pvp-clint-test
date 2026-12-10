@@ -178,7 +178,14 @@ impl Menu {
         let detail_x = right_x + inset;
         let detail_w = (right_w - inset * 2.0).max(30.0);
         let detail_y = body_y + 42.0;
-        ui.text(Face::SemiBold, (body_size + 2.0).min(16.0), detail_x, detail_y, 0xFFFFD985, selected);
+        ui.text(
+            Face::SemiBold,
+            (body_size + 2.0).min(16.0),
+            detail_x,
+            detail_y,
+            0xFFFFD985,
+            selected,
+        );
         let row_y = detail_y + 58.0;
         let row_h = 45.0;
         macro_rules! draw_row {
@@ -210,16 +217,15 @@ impl Menu {
         }
 
         match (self.section, self.option) {
-            (0, 0) => draw_row(
-                0,
-                "Entity hitboxes",
-                "Toggle game hitboxes",
-                None,
-            ),
+            (0, 0) => draw_row(0, "Entity hitboxes", "Toggle game hitboxes", None),
             (1, 0) => draw_row(
                 0,
                 "Night Vision",
-                if self.night_vision_enabled { "ON" } else { "OFF" },
+                if self.night_vision_enabled {
+                    "ON"
+                } else {
+                    "OFF"
+                },
                 Some(self.night_vision_enabled),
             ),
             (1, 1) => {
@@ -588,12 +594,7 @@ mod tests {
         let h = viewport[1] as f32;
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let control_start = 0.075 + header_h / h + 42.0 / h + 58.0 / h;
-        tap(
-            &mut menu,
-            3,
-            [0.75, control_start + 10.0 / h],
-            viewport,
-        );
+        tap(&mut menu, 3, [0.75, control_start + 10.0 / h], viewport);
         assert!(matches!(
             menu.take_action(),
             Some(Action::PvpOption(Opt::ClearWater))
