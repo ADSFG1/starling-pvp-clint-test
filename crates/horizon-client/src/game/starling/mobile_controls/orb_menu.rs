@@ -570,10 +570,10 @@ mod tests {
         tap(
             &mut menu,
             2,
-            [0.40, nav_start + option_row_h / h * 2.5],
+            [0.40, nav_start + option_row_h / h * 1.5],
             viewport,
         );
-        assert_eq!(menu.option, 2);
+        assert_eq!(menu.option, 1);
     }
 
     #[test]
