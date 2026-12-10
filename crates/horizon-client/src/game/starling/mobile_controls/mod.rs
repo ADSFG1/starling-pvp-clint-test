@@ -39,7 +39,10 @@ fn controls_drawn(now: bool, drawn: bool, in_world: bool) -> bool {
     now == drawn && (now || in_world)
 }
 
-fn cycle_widget_colour(current: Option<horizon_client::pvp::Colour>, global: horizon_client::pvp::Colour) -> Option<horizon_client::pvp::Colour> {
+fn cycle_widget_colour(
+    current: Option<horizon_client::pvp::Colour>,
+    global: horizon_client::pvp::Colour,
+) -> Option<horizon_client::pvp::Colour> {
     let colours = &horizon_client::pvp::Colour::ALL[1..];
     match current {
         None => {
@@ -48,7 +51,11 @@ fn cycle_widget_colour(current: Option<horizon_client::pvp::Colour>, global: hor
         }
         Some(value) => {
             let at = colours.iter().position(|c| *c == value).unwrap_or(0);
-            if at + 1 == colours.len() { None } else { Some(colours[at + 1]) }
+            if at + 1 == colours.len() {
+                None
+            } else {
+                Some(colours[at + 1])
+            }
         }
     }
 }
@@ -70,7 +77,10 @@ fn cycle_widget_opacity(current: Option<u8>, global: u8) -> Option<u8> {
 }
 
 fn cycle_hud_label(current: &str, labels: &[&str]) -> String {
-    let at = labels.iter().position(|label| *label == current).unwrap_or(0);
+    let at = labels
+        .iter()
+        .position(|label| *label == current)
+        .unwrap_or(0);
     labels[(at + 1) % labels.len()].to_owned()
 }
 
@@ -139,12 +149,14 @@ impl Game<'_> {
             }
             Action::FpsLabel => {
                 let pvp = &mut self.settings.extras.pvp;
-                pvp.hud_fps_label = cycle_hud_label(&pvp.hud_fps_label, &["FPS", "الجودة", "Performance"]);
+                pvp.hud_fps_label =
+                    cycle_hud_label(&pvp.hud_fps_label, &["FPS", "الجودة", "Performance"]);
                 save_pvp = true;
             }
             Action::CpsLabel => {
                 let pvp = &mut self.settings.extras.pvp;
-                pvp.hud_cps_label = cycle_hud_label(&pvp.hud_cps_label, &["CPS", "Clicks", "نقرات"]);
+                pvp.hud_cps_label =
+                    cycle_hud_label(&pvp.hud_cps_label, &["CPS", "Clicks", "نقرات"]);
                 save_pvp = true;
             }
             Action::OrbOpacity(value) => {
@@ -160,7 +172,9 @@ impl Game<'_> {
         }
         if save_pvp {
             self.settings.save(&Self::options_path());
-            self.mobile.orb_menu.set_night_vision_state(self.settings.extras.pvp.night_vision);
+            self.mobile
+                .orb_menu
+                .set_night_vision_state(self.settings.extras.pvp.night_vision);
         }
     }
 
