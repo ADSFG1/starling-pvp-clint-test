@@ -548,13 +548,17 @@ impl Game<'_> {
             shadow: hud.shadow,
         };
         let fps_style = Style {
-            background: hud.fps_background.unwrap_or(hud.background)
+            background: hud
+                .fps_background
+                .unwrap_or(hud.background)
                 .then(|| Colour::Black.with_opacity(hud.fps_opacity.unwrap_or(hud.opacity))),
             text: hud.fps_text_colour.unwrap_or(hud.text).argb(),
             shadow: hud.fps_shadow.unwrap_or(hud.shadow),
         };
         let cps_style = Style {
-            background: hud.cps_background.unwrap_or(hud.background)
+            background: hud
+                .cps_background
+                .unwrap_or(hud.background)
                 .then(|| Colour::Black.with_opacity(hud.cps_opacity.unwrap_or(hud.opacity))),
             text: hud.cps_text_colour.unwrap_or(hud.text).argb(),
             shadow: hud.cps_shadow.unwrap_or(hud.shadow),
