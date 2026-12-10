@@ -90,6 +90,7 @@ impl Menu {
         pvp: &Pvp,
         opacity: f32,
         orb_size: f32,
+        report_status: &str,
     ) {
         if !self.open {
             return;
@@ -445,8 +446,26 @@ impl Menu {
             (3, 2) => draw_row!(0, "Position", "Tap to move the orb", None),
             (4, 0) => {
                 draw_row!(0, "Diagnostics", "Tap to export a diagnostic report", None);
+                ui.text(
+                    Face::Medium,
+                    body_size.min(11.0),
+                    detail_x + 3.0,
+                    row_y + 55.0,
+                    0xFFFFD985,
+                    report_status,
+                );
             }
-            (4, 1) => draw_row!(0, "Export Report", "Tap here to create a report", None),
+            (4, 1) => {
+                draw_row!(0, "Export Report", "Tap here to create a report", None);
+                ui.text(
+                    Face::Medium,
+                    body_size.min(11.0),
+                    detail_x + 3.0,
+                    row_y + 55.0,
+                    0xFFFFD985,
+                    report_status,
+                );
+            }
             _ => {}
         }
 

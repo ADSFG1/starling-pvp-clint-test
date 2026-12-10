@@ -693,7 +693,7 @@ impl Default for Hud {
             combo: false,
             combo_corner: Corner::TopLeft,
             fps: false,
-            fps_corner: Corner::TopLeft,
+            fps_corner: Corner::TopRight,
             cps: false,
             cps_corner: Corner::TopLeft,
             cps_source: CpsSource::Both,

@@ -60,11 +60,14 @@ fn cycle_widget_colour(
     }
 }
 
-fn cycle_widget_background(current: Option<bool>, global: bool) -> Option<bool> {
+fn cycle_widget_background(current: Option<bool>, _global: bool) -> Option<bool> {
+    // Explicit OFF -> explicit ON -> inherit the shared HUD setting.
+    // This guarantees that OFF is always a selectable state, even when the global
+    // HUD background is enabled.
     match current {
-        None => Some(!global),
-        Some(value) if value == !global => None,
-        Some(_) => Some(!global),
+        None => Some(false),
+        Some(false) => Some(true),
+        Some(true) => None,
     }
 }
 
@@ -617,12 +620,17 @@ impl Game<'_> {
             if !self.mobile.orb_menu.open {
                 self.mobile.orb.draw(b, &self.gui.atlas);
             }
+            let report_status = super::diagnostics::status()
+                .last()
+                .cloned()
+                .unwrap_or_else(|| "No report exported yet".into());
             self.mobile.orb_menu.draw(
                 b,
                 &self.gui.atlas,
                 &self.settings.extras.pvp,
                 self.mobile.orb.opacity(),
                 self.mobile.orb.size(),
+                &report_status,
             );
         }
         if self.mobile.ui.virtual_mouse {
