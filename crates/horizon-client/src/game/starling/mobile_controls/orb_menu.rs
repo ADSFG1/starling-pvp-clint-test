@@ -117,13 +117,34 @@ impl Menu {
         ui.stroke_rounded(x, y, panel_w, panel_h, 18.0, 1.5, 0xFFE2B85D);
         ui.rounded(x + 1.5, y + 1.5, panel_w - 3.0, header_h, 15.0, 0xFF151D2A);
         ui.fill(x + 1.5, y + header_h - 3.0, panel_w - 3.0, 4.0, 0xFF151D2A);
-        ui.text(Face::SemiBold, title_size, x + 18.0, y + 11.0, 0xFFFFD985, "STARLING PVP");
-        ui.text(Face::Regular, body_size, x + 18.0, y + 34.0, 0xFF9EACBF, "IN-GAME CONTROL PANEL");
+        ui.text(
+            Face::SemiBold,
+            title_size,
+            x + 18.0,
+            y + 11.0,
+            0xFFFFD985,
+            "STARLING PVP",
+        );
+        ui.text(
+            Face::Regular,
+            body_size,
+            x + 18.0,
+            y + 34.0,
+            0xFF9EACBF,
+            "IN-GAME CONTROL PANEL",
+        );
 
         let close_x = x + panel_w - 42.0;
         let close_y = y + 10.0;
         ui.rounded(close_x, close_y, 30.0, 30.0, 9.0, 0xFF293344);
-        ui.text(Face::SemiBold, 16.0, close_x + 10.0, close_y + 5.0, 0xFFE8EDF5, "×");
+        ui.text(
+            Face::SemiBold,
+            16.0,
+            close_x + 10.0,
+            close_y + 5.0,
+            0xFFE8EDF5,
+            "×",
+        );
 
         ui.fill(left_x + 1.0, body_y, left_w - 1.0, body_h - 1.0, 0xFF111925);
         ui.fill(middle_x, body_y, middle_w, body_h - 1.0, 0xFF0D1520);
@@ -136,22 +157,52 @@ impl Menu {
             (middle_x + inset, "OPTIONS"),
             (right_x + inset, "SETTINGS"),
         ] {
-            ui.text(Face::SemiBold, body_size, heading_x, body_y + 10.0, 0xFF9EACBF, heading);
+            ui.text(
+                Face::SemiBold,
+                body_size,
+                heading_x,
+                body_y + 10.0,
+                0xFF9EACBF,
+                heading,
+            );
         }
 
         let nav_row_h = ((body_h - 42.0) / SECTIONS.len() as f32).clamp(34.0, 52.0);
         for (index, label) in SECTIONS.iter().enumerate() {
             let row_y = body_y + 31.0 + index as f32 * nav_row_h;
             if index == self.section {
-                ui.rounded(left_x + 6.0, row_y, left_w - 12.0, nav_row_h - 5.0, 8.0, 0xFF3B3020);
-                ui.stroke_rounded(left_x + 6.0, row_y, left_w - 12.0, nav_row_h - 5.0, 8.0, 1.0, 0xFFD9AC55);
+                ui.rounded(
+                    left_x + 6.0,
+                    row_y,
+                    left_w - 12.0,
+                    nav_row_h - 5.0,
+                    8.0,
+                    0xFF3B3020,
+                );
+                ui.stroke_rounded(
+                    left_x + 6.0,
+                    row_y,
+                    left_w - 12.0,
+                    nav_row_h - 5.0,
+                    8.0,
+                    1.0,
+                    0xFFD9AC55,
+                );
             }
             ui.text(
-                if index == self.section { Face::SemiBold } else { Face::Medium },
+                if index == self.section {
+                    Face::SemiBold
+                } else {
+                    Face::Medium
+                },
                 body_size,
                 left_x + inset,
                 row_y + (nav_row_h - body_size * 1.45) * 0.5,
-                if index == self.section { 0xFFFFD985 } else { 0xFFD0D8E4 },
+                if index == self.section {
+                    0xFFFFD985
+                } else {
+                    0xFFD0D8E4
+                },
                 label,
             );
         }
@@ -161,20 +212,46 @@ impl Menu {
         for (index, label) in current_options.iter().enumerate() {
             let row_y = body_y + 31.0 + index as f32 * option_row_h;
             if index == self.option {
-                ui.rounded(middle_x + 6.0, row_y, middle_w - 12.0, option_row_h - 5.0, 8.0, 0xFF26364A);
-                ui.stroke_rounded(middle_x + 6.0, row_y, middle_w - 12.0, option_row_h - 5.0, 8.0, 1.0, 0xFF7895B7);
+                ui.rounded(
+                    middle_x + 6.0,
+                    row_y,
+                    middle_w - 12.0,
+                    option_row_h - 5.0,
+                    8.0,
+                    0xFF26364A,
+                );
+                ui.stroke_rounded(
+                    middle_x + 6.0,
+                    row_y,
+                    middle_w - 12.0,
+                    option_row_h - 5.0,
+                    8.0,
+                    1.0,
+                    0xFF7895B7,
+                );
             }
             ui.text(
-                if index == self.option { Face::SemiBold } else { Face::Medium },
+                if index == self.option {
+                    Face::SemiBold
+                } else {
+                    Face::Medium
+                },
                 body_size,
                 middle_x + inset,
                 row_y + (option_row_h - body_size * 1.45) * 0.5,
-                if index == self.option { 0xFFEAF1FA } else { 0xFFBAC6D5 },
+                if index == self.option {
+                    0xFFEAF1FA
+                } else {
+                    0xFFBAC6D5
+                },
                 label,
             );
         }
 
-        let selected = current_options.get(self.option).copied().unwrap_or("Option");
+        let selected = current_options
+            .get(self.option)
+            .copied()
+            .unwrap_or("Option");
         let detail_x = right_x + inset;
         let detail_w = (right_w - inset * 2.0).max(30.0);
         let detail_y = body_y + 42.0;
