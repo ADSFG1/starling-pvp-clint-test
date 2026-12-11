@@ -1105,6 +1105,19 @@ impl Launcher {
         if r.suspended {
             return Ok(());
         }
+        let new_beta = self.catalog.config.launcher_ui_mode
+            == crate::ha_launcher::catalog::LauncherUiMode::NewBeta;
+        r.set_egui_enabled(new_beta);
+        if new_beta {
+            let batch = HudBatch::scratch([r.config.width, r.config.height]);
+            r.render(&batch)?;
+            if r.take_egui_classic_request() {
+                self.catalog.config.launcher_ui_mode =
+                    crate::ha_launcher::catalog::LauncherUiMode::Classic;
+                self.catalog.config.save(&self.home)?;
+            }
+            return Ok(());
+        }
         self.targets.clear();
         SLIDER_TRACK_TARGETS.with(|t| t.borrow_mut().clear());
         self.list_targets.clear();
