@@ -50,6 +50,8 @@ pub struct BootRenderer {
     egui_context: egui::Context,
     egui_renderer: egui_wgpu::Renderer,
     egui_enabled: bool,
+    egui_menu_open: bool,
+    egui_orb_position: egui::Pos2,
     egui_events: Vec<egui::Event>,
     egui_category: usize,
     egui_feature: usize,
@@ -177,6 +179,8 @@ impl BootRenderer {
             egui_context,
             egui_renderer,
             egui_enabled: false,
+            egui_menu_open: false,
+            egui_orb_position: egui::pos2(18.0, 150.0),
             egui_events: Vec::new(),
             egui_category: 0,
             egui_feature: 0,
@@ -419,72 +423,148 @@ impl BootRenderer {
                 ..Default::default()
             };
             let output = self.egui_context.run_ui(raw_input, |ui| {
-                ui.ctx().set_visuals(egui::Visuals::dark());
-                egui::CentralPanel::default()
-                    .frame(egui::Frame::NONE)
-                    .show(ui, |ui| {
-                        let screen = ui.max_rect();
-                        ui.painter().rect_filled(
-                            screen,
-                            egui::CornerRadius::ZERO,
-                            egui::Color32::from_rgb(10, 14, 22),
+                let ctx = ui.ctx().clone();
+                ctx.set_visuals(egui::Visuals::dark());
+
+                // Keep the existing Horizon screen visible. The panel is only drawn after
+                // the player opens the floating orb.
+                if self.egui_menu_open {
+                    let screen = ctx.content_rect();
+                    let panel_size = egui::vec2(
+                        (screen.width() - 36.0).clamp(560.0, 920.0),
+                        (screen.height() - 36.0).clamp(300.0, 620.0),
+                    );
+                    egui::Area::new(egui::Id::new("starling-beta-panel"))
+                        .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+                        .order(egui::Order::Middle)
+                        .show(&ctx, |ui| {
+                            egui::Frame::new()
+                                .fill(egui::Color32::from_rgb(22, 24, 32))
+                                .stroke(egui::Stroke::new(
+                                    1.0,
+                                    egui::Color32::from_rgb(72, 76, 94),
+                                ))
+                                .corner_radius(14)
+                                .inner_margin(egui::Margin::same(12))
+                                .show(ui, |ui| {
+                                    ui.set_min_size(panel_size);
+                                    ui.set_max_size(panel_size);
+                                    ui.horizontal(|ui| {
+                                        ui.heading("STARLING");
+                                        ui.label("New UI • Beta");
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| {
+                                                if ui.button("×").clicked() {
+                                                    self.egui_menu_open = false;
+                                                }
+                                                if ui.button("Classic UI").clicked() {
+                                                    self.egui_switch_to_classic = true;
+                                                    self.egui_menu_open = false;
+                                                }
+                                            },
+                                        );
+                                    });
+                                    ui.separator();
+                                    ui.columns(3, |columns| {
+                                        columns[0].heading("Categories");
+                                        egui::ScrollArea::vertical().show(&mut columns[0], |ui| {
+                                            for (index, label) in
+                                                ["Combat", "Visuals", "HUD", "Settings"]
+                                                    .into_iter()
+                                                    .enumerate()
+                                            {
+                                                if ui
+                                                    .selectable_label(
+                                                        self.egui_category == index,
+                                                        label,
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    self.egui_category = index;
+                                                    self.egui_feature = 0;
+                                                }
+                                            }
+                                        });
+
+                                        columns[1].heading("Features");
+                                        let features = [
+                                            "Night Vision",
+                                            "CPS Counter",
+                                            "Coordinates",
+                                            "FPS Monitor",
+                                        ];
+                                        egui::ScrollArea::vertical().show(&mut columns[1], |ui| {
+                                            for (index, label) in features.into_iter().enumerate() {
+                                                if ui
+                                                    .selectable_label(
+                                                        self.egui_feature == index,
+                                                        label,
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    self.egui_feature = index;
+                                                }
+                                            }
+                                        });
+
+                                        columns[2].heading("Feature settings");
+                                        egui::ScrollArea::vertical().show(&mut columns[2], |ui| {
+                                            let selected =
+                                                features[self.egui_feature.min(features.len() - 1)];
+                                            ui.label(selected);
+                                            ui.checkbox(
+                                                &mut self.egui_feature_enabled
+                                                    [self.egui_feature.min(3)],
+                                                "Enabled",
+                                            );
+                                            ui.label("Beta interface preview");
+                                            ui.label(
+                                                "Feature controls are UI-only in this preview.",
+                                            );
+                                        });
+                                    });
+                                });
+                        });
+                }
+
+                // Draggable floating Starling orb. It stays visible while the menu is closed.
+                egui::Area::new(egui::Id::new("starling-floating-orb"))
+                    .fixed_pos(self.egui_orb_position)
+                    .order(egui::Order::Foreground)
+                    .show(&ctx, |ui| {
+                        let (rect, response) = ui.allocate_exact_size(
+                            egui::Vec2::splat(58.0),
+                            egui::Sense::click_and_drag(),
                         );
-                        ui.horizontal(|ui| {
-                            ui.heading("Starling");
-                            ui.label("New UI • Beta");
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    if ui.button("Classic UI").clicked() {
-                                        self.egui_switch_to_classic = true;
-                                    }
-                                },
-                            );
-                        });
-                        ui.separator();
-                        ui.columns(3, |columns| {
-                            columns[0].heading("Categories");
-                            egui::ScrollArea::vertical().show(&mut columns[0], |ui| {
-                                for (index, label) in ["Combat", "Visuals", "HUD", "Settings"]
-                                    .into_iter()
-                                    .enumerate()
-                                {
-                                    if ui
-                                        .selectable_label(self.egui_category == index, label)
-                                        .clicked()
-                                    {
-                                        self.egui_category = index;
-                                        self.egui_feature = 0;
-                                    }
-                                }
-                            });
-
-                            columns[1].heading("Features");
-                            let features =
-                                ["Night Vision", "CPS Counter", "Coordinates", "FPS Monitor"];
-                            egui::ScrollArea::vertical().show(&mut columns[1], |ui| {
-                                for (index, label) in features.into_iter().enumerate() {
-                                    if ui
-                                        .selectable_label(self.egui_feature == index, label)
-                                        .clicked()
-                                    {
-                                        self.egui_feature = index;
-                                    }
-                                }
-                            });
-
-                            columns[2].heading("Feature settings");
-                            egui::ScrollArea::vertical().show(&mut columns[2], |ui| {
-                                let selected = features[self.egui_feature.min(features.len() - 1)];
-                                ui.label(selected);
-                                ui.checkbox(
-                                    &mut self.egui_feature_enabled[self.egui_feature.min(3)],
-                                    "Enabled",
-                                );
-                                ui.label("Beta interface preview");
-                                ui.label("Feature controls are UI-only in this preview.");
-                            });
-                        });
+                        if response.dragged() {
+                            if let Some(pointer) = response.interact_pointer_pos() {
+                                self.egui_orb_position = pointer - rect.size() * 0.5;
+                            }
+                        }
+                        ui.painter().circle_filled(
+                            rect.center(),
+                            26.0,
+                            egui::Color32::from_rgb(143, 105, 255),
+                        );
+                        ui.painter().circle_stroke(
+                            rect.center(),
+                            26.0,
+                            egui::Stroke::new(
+                                2.0,
+                                egui::Color32::from_rgb(205, 190, 255),
+                            ),
+                        );
+                        ui.painter().text(
+                            rect.center(),
+                            egui::Align2::CENTER_CENTER,
+                            "S",
+                            egui::FontId::proportional(25.0),
+                            egui::Color32::WHITE,
+                        );
+                        if response.clicked() {
+                            self.egui_menu_open = !self.egui_menu_open;
+                        }
                     });
             });
             let paint_jobs = self
