@@ -5742,13 +5742,14 @@ impl Launcher {
                 );
             }
             Some(Action::ToggleLauncherUiMode) => {
-                self.catalog.config.launcher_ui_mode =
-                    match self.catalog.config.launcher_ui_mode {
-                        crate::ha_launcher::catalog::LauncherUiMode::Classic =>
-                            crate::ha_launcher::catalog::LauncherUiMode::NewBeta,
-                        crate::ha_launcher::catalog::LauncherUiMode::NewBeta =>
-                            crate::ha_launcher::catalog::LauncherUiMode::Classic,
-                    };
+                self.catalog.config.launcher_ui_mode = match self.catalog.config.launcher_ui_mode {
+                    crate::ha_launcher::catalog::LauncherUiMode::Classic => {
+                        crate::ha_launcher::catalog::LauncherUiMode::NewBeta
+                    }
+                    crate::ha_launcher::catalog::LauncherUiMode::NewBeta => {
+                        crate::ha_launcher::catalog::LauncherUiMode::Classic
+                    }
+                };
                 self.catalog.config.save(&self.home)?;
             }
             Some(Action::OpenControlEditor) => {
