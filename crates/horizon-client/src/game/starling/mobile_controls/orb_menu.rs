@@ -486,14 +486,6 @@ impl Menu {
             _ => {}
         }
 
-        ui.text(
-            Face::Regular,
-            (body_size - 1.0).max(9.0),
-            detail_x,
-            y + panel_h - 27.0,
-            0xFF718096,
-            "Flight and Auto Totem are postponed.",
-        );
         ui.finish();
     }
 
