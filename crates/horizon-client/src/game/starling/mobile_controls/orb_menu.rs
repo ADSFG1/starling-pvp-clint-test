@@ -668,7 +668,6 @@ impl Menu {
     }
 }
 
-
 /// Return a row only when the touch lands inside its visible card, never in the gap.
 fn hit_row(
     point_y: f32,
