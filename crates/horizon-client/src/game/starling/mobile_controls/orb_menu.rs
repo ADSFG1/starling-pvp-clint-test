@@ -135,7 +135,7 @@ impl Menu {
             .min(((middle_w - 24.0) / 9.0).max(9.0));
 
         ui.rounded(x, y, panel_w, panel_h, 18.0, 0xF20B1019);
-        ui.stroke_rounded(x, y, panel_w, panel_h, 18.0, 1.5, 0xFFE2B85D);
+        ui.stroke_rounded(x, y, panel_w, panel_h, 18.0, 1.5, 0xFF61C7E8);
         ui.rounded(x + 1.5, y + 1.5, panel_w - 3.0, header_h, 15.0, 0xFF151D2A);
         ui.fill(x + 1.5, y + header_h - 3.0, panel_w - 3.0, 4.0, 0xFF151D2A);
         ui.text(
@@ -143,7 +143,7 @@ impl Menu {
             title_size,
             x + 18.0,
             y + 11.0,
-            0xFFFFD985,
+            0xFF79D8F2,
             "STARLING PVP",
         );
         ui.text(
@@ -198,7 +198,7 @@ impl Menu {
                     left_w - 12.0,
                     nav_row_h - 5.0,
                     8.0,
-                    0xFF3B3020,
+                    0xFF1B3543,
                 );
                 ui.stroke_rounded(
                     left_x + 6.0,
@@ -207,7 +207,7 @@ impl Menu {
                     nav_row_h - 5.0,
                     8.0,
                     1.0,
-                    0xFFD9AC55,
+                    0xFF61C7E8,
                 );
             }
             ui.text(
@@ -220,7 +220,7 @@ impl Menu {
                 left_x + inset,
                 row_y + (nav_row_h - body_size * 1.45) * 0.5,
                 if index == self.section {
-                    0xFFFFD985
+                    0xFF79D8F2
                 } else {
                     0xFFD0D8E4
                 },
@@ -248,7 +248,7 @@ impl Menu {
                     option_row_h - 5.0,
                     8.0,
                     1.0,
-                    0xFF7895B7,
+                    0xFF61C7E8,
                 );
             }
             ui.text(
@@ -281,7 +281,7 @@ impl Menu {
             (body_size + 2.0).min(16.0),
             detail_x,
             detail_y,
-            0xFFFFD985,
+            0xFF79D8F2,
             selected,
         );
         let row_y = detail_y + 58.0;
@@ -289,7 +289,7 @@ impl Menu {
         macro_rules! draw_row {
             ($index:expr, $label:expr, $value:expr, $enabled:expr $(,)?) => {{
                 let ry = row_y + $index as f32 * (row_h + 5.0);
-                ui.rounded(detail_x, ry, detail_w, row_h, 8.0, 0xFF202C3B);
+                ui.rounded(detail_x, ry, detail_w, row_h, 8.0, 0xFF1B2A36);
                 ui.text(
                     Face::Medium,
                     body_size.min(11.0),
@@ -299,7 +299,7 @@ impl Menu {
                     $label,
                 );
                 let color = match $enabled {
-                    Some(true) => 0xFFFFD985,
+                    Some(true) => 0xFF79D8F2,
                     Some(false) => 0xFF9EACBF,
                     None => 0xFFB8C6D9,
                 };
@@ -468,7 +468,7 @@ impl Menu {
                     body_size.min(11.0),
                     detail_x + 3.0,
                     row_y + 55.0,
-                    0xFFFFD985,
+                    0xFF79D8F2,
                     report_status,
                 );
             }
@@ -479,7 +479,7 @@ impl Menu {
                     body_size.min(11.0),
                     detail_x + 3.0,
                     row_y + 55.0,
-                    0xFFFFD985,
+                    0xFF79D8F2,
                     report_status,
                 );
             }
@@ -708,16 +708,16 @@ fn draw_slider(
     minimum: f32,
     maximum: f32,
 ) {
-    ui.rounded(x, y, w, 45.0, 8.0, 0xFF202C3B);
+    ui.rounded(x, y, w, 45.0, 8.0, 0xFF1B2A36);
     ui.text(Face::Medium, 10.0, x + 7.0, y + 6.0, 0xFFE3EAF3, label);
     let track_x = x + 8.0;
     let track_w = (w - 16.0).max(8.0);
     let track_y = y + 31.0;
     let ratio = ((value - minimum) / (maximum - minimum)).clamp(0.0, 1.0);
     ui.rounded(track_x, track_y, track_w, 5.0, 2.5, 0xFF465365);
-    ui.rounded(track_x, track_y, track_w * ratio, 5.0, 2.5, 0xFFE2B85D);
+    ui.rounded(track_x, track_y, track_w * ratio, 5.0, 2.5, 0xFF61C7E8);
     let knob_x = track_x + track_w * ratio;
-    ui.rounded(knob_x - 6.0, track_y - 3.5, 12.0, 12.0, 6.0, 0xFFFFD985);
+    ui.rounded(knob_x - 6.0, track_y - 3.5, 12.0, 12.0, 6.0, 0xFF79D8F2);
     let shown = if maximum <= 1.0 {
         format!("{:.0}%", value * 100.0)
     } else {
@@ -728,7 +728,7 @@ fn draw_slider(
         9.0,
         x + w - 36.0,
         y + 6.0,
-        0xFFFFD985,
+        0xFF79D8F2,
         &shown,
     );
 }
@@ -771,6 +771,52 @@ mod tests {
             viewport,
         );
         assert_eq!(menu.option, 1);
+    }
+
+    #[test]
+    fn taps_in_visual_gaps_do_not_activate_the_next_row() {
+        let mut menu = Menu {
+            open: true,
+            section: 2,
+            option: 5,
+            ..Menu::default()
+        };
+        let viewport = [410.0, 900.0];
+        let h = viewport[1];
+        let row_h = detail_row_height(h, 2, 5);
+        let header_h = (h * 0.14).clamp(48.0, 68.0);
+        let row_start = 0.075 * h + header_h + 42.0 + 58.0;
+
+        tap(
+            &mut menu,
+            4,
+            [0.75, (row_start + row_h + 2.0) / h],
+            viewport,
+        );
+        assert!(menu.take_action().is_none());
+    }
+
+    #[test]
+    fn second_detail_row_uses_its_own_visible_card() {
+        let mut menu = Menu {
+            open: true,
+            section: 2,
+            option: 5,
+            ..Menu::default()
+        };
+        let viewport = [410.0, 900.0];
+        let h = viewport[1];
+        let row_h = detail_row_height(h, 2, 5);
+        let header_h = (h * 0.14).clamp(48.0, 68.0);
+        let row_start = 0.075 * h + header_h + 42.0 + 58.0;
+
+        tap(
+            &mut menu,
+            5,
+            [0.75, (row_start + row_h + 5.0 + row_h * 0.5) / h],
+            viewport,
+        );
+        assert!(matches!(menu.take_action(), Some(Action::CpsSource)));
     }
 
     #[test]
