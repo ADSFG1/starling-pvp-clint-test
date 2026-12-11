@@ -587,12 +587,12 @@ impl ApplicationHandler for Launcher {
                 if self.catalog.config.launcher_ui_mode
                     == crate::ha_launcher::catalog::LauncherUiMode::NewBeta
                 {
+                    let y = if line_delta {
+                        amount * self.ui_density()
+                    } else {
+                        amount
+                    };
                     if let Some(renderer) = &mut self.renderer {
-                        let y = if line_delta {
-                            amount * self.ui_density()
-                        } else {
-                            amount
-                        };
                         renderer.egui_scroll(y);
                     }
                 } else if !self.exit_confirmation {
