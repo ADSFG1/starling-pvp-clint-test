@@ -1108,16 +1108,6 @@ impl Launcher {
         let new_beta = self.catalog.config.launcher_ui_mode
             == crate::ha_launcher::catalog::LauncherUiMode::NewBeta;
         r.set_egui_enabled(new_beta);
-        if new_beta {
-            let batch = HudBatch::scratch([r.config.width, r.config.height]);
-            r.render(&batch)?;
-            if r.take_egui_classic_request() {
-                self.catalog.config.launcher_ui_mode =
-                    crate::ha_launcher::catalog::LauncherUiMode::Classic;
-                self.catalog.config.save(&self.home)?;
-            }
-            return Ok(());
-        }
         self.targets.clear();
         SLIDER_TRACK_TARGETS.with(|t| t.borrow_mut().clear());
         self.list_targets.clear();
@@ -1143,6 +1133,11 @@ impl Launcher {
             }
             if !r.render(&game::loading_frame(&b))? && !b.patches.is_empty() {
                 crate::ha_launcher::client::ui_theme::reset_atlas();
+            }
+            if r.take_egui_classic_request() {
+                self.catalog.config.launcher_ui_mode =
+                    crate::ha_launcher::catalog::LauncherUiMode::Classic;
+                self.catalog.config.save(&self.home)?;
             }
             return Ok(());
         }
@@ -2217,6 +2212,11 @@ impl Launcher {
             // A suspended/lost surface skips the frame, including its glyph
             // uploads. Rebuild them next time instead of caching invisible text.
             crate::ha_launcher::client::ui_theme::reset_atlas();
+        }
+        if r.take_egui_classic_request() {
+            self.catalog.config.launcher_ui_mode =
+                crate::ha_launcher::catalog::LauncherUiMode::Classic;
+            self.catalog.config.save(&self.home)?;
         }
         Ok(())
     }
