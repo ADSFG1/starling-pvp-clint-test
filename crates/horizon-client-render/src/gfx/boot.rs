@@ -196,14 +196,19 @@ impl BootRenderer {
 
     pub fn egui_pointer_moved(&mut self, x: f32, y: f32) {
         if self.egui_enabled {
-            self.egui_events.push(egui::Event::PointerMoved(egui::pos2(x, y)));
+            let scale = self.window.scale_factor() as f32;
+            self.egui_events.push(egui::Event::PointerMoved(egui::pos2(
+                x / scale,
+                y / scale,
+            )));
         }
     }
 
     pub fn egui_pointer_button(&mut self, x: f32, y: f32, pressed: bool) {
         if self.egui_enabled {
+            let scale = self.window.scale_factor() as f32;
             self.egui_events.push(egui::Event::PointerButton {
-                pos: egui::pos2(x, y),
+                pos: egui::pos2(x / scale, y / scale),
                 button: egui::PointerButton::Primary,
                 pressed,
                 modifiers: egui::Modifiers::default(),
@@ -215,7 +220,9 @@ impl BootRenderer {
         if self.egui_enabled {
             self.egui_events.push(egui::Event::MouseWheel {
                 unit: egui::MouseWheelUnit::Point,
-                delta: egui::vec2(0.0, y),
+                delta: egui::vec2(0.0, y / self.window.scale_factor() as f32),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
                 modifiers: egui::Modifiers::default(),
             });
         }
@@ -403,10 +410,12 @@ impl BootRenderer {
 
         let callback_buffers = if self.egui_enabled {
             let size = [self.config.width, self.config.height];
+            let scale = self.window.scale_factor() as f32;
+            self.egui_context.set_pixels_per_point(scale);
             let raw_input = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
-                    egui::vec2(size[0] as f32, size[1] as f32),
+                    egui::vec2(size[0] as f32 / scale, size[1] as f32 / scale),
                 )),
                 events: std::mem::take(&mut self.egui_events),
                 ..Default::default()
@@ -419,7 +428,7 @@ impl BootRenderer {
                         let screen = ui.max_rect();
                         ui.painter().rect_filled(
                             screen,
-                            0.0,
+                            egui::CornerRadius::ZERO,
                             egui::Color32::from_rgb(10, 14, 22),
                         );
                         ui.horizontal(|ui| {
@@ -437,39 +446,45 @@ impl BootRenderer {
                         ui.separator();
                         ui.columns(3, |columns| {
                             columns[0].heading("Categories");
-                            for (index, label) in ["Combat", "Visuals", "HUD", "Settings"]
-                                .into_iter()
-                                .enumerate()
-                            {
-                                if columns[0]
-                                    .selectable_label(self.egui_category == index, label)
-                                    .clicked()
+                            egui::ScrollArea::vertical().show(&mut columns[0], |ui| {
+                                for (index, label) in ["Combat", "Visuals", "HUD", "Settings"]
+                                    .into_iter()
+                                    .enumerate()
                                 {
-                                    self.egui_category = index;
-                                    self.egui_feature = 0;
+                                    if ui
+                                        .selectable_label(self.egui_category == index, label)
+                                        .clicked()
+                                    {
+                                        self.egui_category = index;
+                                        self.egui_feature = 0;
+                                    }
                                 }
-                            }
+                            });
 
                             columns[1].heading("Features");
                             let features = ["Night Vision", "CPS Counter", "Coordinates", "FPS Monitor"];
-                            for (index, label) in features.into_iter().enumerate() {
-                                if columns[1]
-                                    .selectable_label(self.egui_feature == index, label)
-                                    .clicked()
-                                {
-                                    self.egui_feature = index;
+                            egui::ScrollArea::vertical().show(&mut columns[1], |ui| {
+                                for (index, label) in features.into_iter().enumerate() {
+                                    if ui
+                                        .selectable_label(self.egui_feature == index, label)
+                                        .clicked()
+                                    {
+                                        self.egui_feature = index;
+                                    }
                                 }
-                            }
+                            });
 
                             columns[2].heading("Feature settings");
-                            let selected = features[self.egui_feature.min(features.len() - 1)];
-                            columns[2].label(selected);
-                            columns[2].checkbox(
-                                &mut self.egui_feature_enabled[self.egui_feature.min(3)],
-                                "Enabled",
-                            );
-                            columns[2].label("Beta interface preview");
-                            columns[2].label("Feature controls are UI-only in this preview.");
+                            egui::ScrollArea::vertical().show(&mut columns[2], |ui| {
+                                let selected = features[self.egui_feature.min(features.len() - 1)];
+                                ui.label(selected);
+                                ui.checkbox(
+                                    &mut self.egui_feature_enabled[self.egui_feature.min(3)],
+                                    "Enabled",
+                                );
+                                ui.label("Beta interface preview");
+                                ui.label("Feature controls are UI-only in this preview.");
+                            });
                         });
                     });
             });
