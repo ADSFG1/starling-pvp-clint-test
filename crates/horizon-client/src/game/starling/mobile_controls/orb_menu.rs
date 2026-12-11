@@ -567,40 +567,82 @@ impl Menu {
         if y < 0.075 || y > 0.925 {
             return;
         }
+        // Hit-test against the exact rectangles used by draw(). The old normalized
+        // row division ignored the 5 px visual gaps, so a tap near one card could
+        // activate the next card underneath it.
+        let panel_x = w * 0.035;
+        let panel_y = h * 0.075;
+        let panel_w = w * 0.93;
+        let panel_h = h * 0.85;
         let header_h = (h * 0.14).clamp(48.0, 68.0);
-        let body_h = h * 0.85 - header_h;
-        let nav_row_h = ((body_h - 42.0) / SECTIONS.len() as f32).clamp(34.0, 52.0);
-        let option_row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
-        let nav_start = 0.075 + header_h / h + 31.0 / h;
-        let option_start = nav_start;
-        if x < 0.593 && y < nav_start {
+        let body_y = panel_y + header_h;
+        let body_h = panel_h - header_h;
+        let left_w = panel_w * 0.245;
+        let middle_w = panel_w * 0.355;
+        let middle_x = panel_x + left_w;
+        let right_x = middle_x + middle_w;
+        let right_w = panel_w - left_w - middle_w;
+        let px = x * w;
+        let py = y * h;
+
+        let close_x = panel_x + panel_w - 42.0;
+        let close_y = panel_y + 10.0;
+        if px >= close_x && px <= close_x + 30.0 && py >= close_y && py <= close_y + 30.0 {
+            self.open = false;
             return;
         }
-        if x < 0.263 {
-            let row = ((y - nav_start) / (nav_row_h / h)).floor().max(0.0) as usize;
-            if row < SECTIONS.len() {
+        if px < panel_x || px > panel_x + panel_w || py < panel_y || py > panel_y + panel_h {
+            return;
+        }
+        if py < body_y {
+            return;
+        }
+
+        let nav_row_h = ((body_h - 42.0) / SECTIONS.len() as f32).clamp(34.0, 52.0);
+        let option_row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
+        let nav_x = panel_x + 6.0;
+        let nav_w = left_w - 12.0;
+        let middle_left = middle_x + 6.0;
+        let middle_hit_w = middle_w - 12.0;
+        let nav_y = body_y + 31.0;
+
+        if px >= nav_x && px <= nav_x + nav_w {
+            if let Some(row) = hit_row(py, nav_y, nav_row_h, 5.0, nav_row_h - 5.0, SECTIONS.len()) {
                 self.section = row;
                 self.option = 0;
             }
             return;
         }
-        if x < 0.593 {
-            let row = ((y - option_start) / (option_row_h / h)).floor().max(0.0) as usize;
-            if row < options(self.section).len() {
+        if px >= middle_left && px <= middle_left + middle_hit_w {
+            if let Some(row) = hit_row(
+                py,
+                nav_y,
+                option_row_h,
+                5.0,
+                option_row_h - 5.0,
+                options(self.section).len(),
+            ) {
                 self.option = row;
             }
             return;
         }
-
-        let row_h = detail_row_height(h, self.section, self.option) / h;
-        let control_start = 0.075 + header_h / h + 42.0 / h + 58.0 / h;
-        if y < control_start {
+        if px < right_x || px > right_x + right_w {
             return;
         }
-        let row = ((y - control_start) / row_h).floor().max(0.0) as usize;
-        let slider_ratio = ((x - (0.593 + 18.0 / w))
-            / (0.965 - 18.0 / w - (0.593 + 18.0 / w)).max(0.001))
+
+        let detail_x = right_x + 10.0;
+        let detail_w = (right_w - 20.0).max(30.0);
+        let detail_y = body_y + 42.0;
+        let row_y = detail_y + 58.0;
+        let row_h = detail_row_height(h, self.section, self.option);
+        let row_count = detail_row_count(self.section, self.option);
+        let row = hit_row(py, row_y, row_h, 5.0, row_h, row_count);
+        let slider_ratio = ((px - (detail_x + 8.0))
+            / (detail_w - 16.0).max(1.0))
         .clamp(0.0, 1.0);
+        let Some(row) = row else {
+            return;
+        };
         match (self.section, self.option, row) {
             (0, 0, 0) => self.queue(Action::ToggleHitboxes),
             (1, 0, 0) => {
@@ -634,6 +676,18 @@ impl Menu {
             _ => {}
         }
     }
+}
+
+
+/// Return a row only when the touch lands inside its visible card, never in the gap.
+fn hit_row(point_y: f32, start_y: f32, height: f32, gap: f32, card_height: f32, count: usize) -> Option<usize> {
+    if count == 0 || height <= 0.0 {
+        return None;
+    }
+    (0..count).find(|index| {
+        let top = start_y + *index as f32 * (height + gap);
+        point_y >= top && point_y <= top + card_height
+    })
 }
 
 fn override_label(value: Option<bool>) -> String {
