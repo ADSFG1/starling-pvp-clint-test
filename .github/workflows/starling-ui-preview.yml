@@ -1,6 +1,8 @@
 name: Starling UI preview
 
 on:
+  push:
+    branches: [work/egui-android-preview]
   pull_request:
     paths:
       - "tools/starling-ui-preview/**"
