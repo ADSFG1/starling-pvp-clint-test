@@ -197,10 +197,8 @@ impl BootRenderer {
     pub fn egui_pointer_moved(&mut self, x: f32, y: f32) {
         if self.egui_enabled {
             let scale = self.window.scale_factor() as f32;
-            self.egui_events.push(egui::Event::PointerMoved(egui::pos2(
-                x / scale,
-                y / scale,
-            )));
+            self.egui_events
+                .push(egui::Event::PointerMoved(egui::pos2(x / scale, y / scale)));
         }
     }
 
@@ -462,7 +460,8 @@ impl BootRenderer {
                             });
 
                             columns[1].heading("Features");
-                            let features = ["Night Vision", "CPS Counter", "Coordinates", "FPS Monitor"];
+                            let features =
+                                ["Night Vision", "CPS Counter", "Coordinates", "FPS Monitor"];
                             egui::ScrollArea::vertical().show(&mut columns[1], |ui| {
                                 for (index, label) in features.into_iter().enumerate() {
                                     if ui
