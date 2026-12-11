@@ -420,11 +420,11 @@ impl BootRenderer {
                 events: std::mem::take(&mut self.egui_events),
                 ..Default::default()
             };
-            let output = self.egui_context.run(raw_input, |ctx| {
-                ctx.set_visuals(egui::Visuals::dark());
+            let output = self.egui_context.run_ui(raw_input, |ui| {
+                ui.ctx().set_visuals(egui::Visuals::dark());
                 egui::CentralPanel::default()
                     .frame(egui::Frame::NONE)
-                    .show(ctx, |ui| {
+                    .show_inside(ui, |ui| {
                         let screen = ui.max_rect();
                         ui.painter().rect_filled(
                             screen,
