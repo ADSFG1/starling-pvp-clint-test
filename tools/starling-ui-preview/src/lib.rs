@@ -375,7 +375,7 @@ impl eframe::App for PreviewApp {
             } else {
                 Color32::from_rgb(13, 15, 21)
             }))
-            .show(&ctx, |ui| {
+            .show(ui, |ui| {
                 ui.centered_and_justified(|ui| {
                     ui.label(
                         egui::RichText::new(if self.arabic {

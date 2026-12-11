@@ -15,21 +15,21 @@ name = "starling-ui-preview"
 path = "src/main.rs"
 
 [dependencies]
-eframe = { version = "0.38.0", default-features = false, features = [
+eframe = { version = "=0.38.0", default-features = false, features = [
     "default_fonts",
     "wgpu_no_default_features",
     "android-native-activity",
     "x11",
     "wayland",
 ] }
-wgpu = { version = "30.0.1", default-features = false, features = [
+wgpu = { version = "=30.0.1", default-features = false, features = [
     "std",
     "parking_lot",
     "gles",
     "vulkan",
     "wgsl",
 ] }
-winit = { version = "0.30.13", default-features = false, features = [
+winit = { version = "=0.30.13", default-features = false, features = [
     "android-native-activity",
 ] }
 
