@@ -349,6 +349,7 @@ pub(super) enum Action {
     ToggleFastChunkUpload,
     ToggleExperimentalLeaves,
     // Controls & Control Editor actions
+    ToggleLauncherUiMode,
     OpenControlEditor,
     CloseControlEditor,
     ControlProfileChooser,
@@ -1160,6 +1161,15 @@ impl Launcher {
         let pill_y = 11.0;
         let pill_h = 36.0;
 
+        button(
+            &mut ui,
+            &mut self.targets,
+            [pill_x - 90.0, pill_y, 40.0, pill_h],
+            "UI",
+            Action::ToggleLauncherUiMode,
+            self.catalog.config.launcher_ui_mode
+                == crate::ha_launcher::catalog::LauncherUiMode::NewBeta,
+        );
         let eq_btn_rect = [pill_x - 44.0, pill_y, 36.0, pill_h];
         ui.rounded(
             eq_btn_rect[0],
@@ -5717,6 +5727,16 @@ impl Launcher {
                     style.label(),
                     touch.preset_name
                 );
+            }
+            Some(Action::ToggleLauncherUiMode) => {
+                self.catalog.config.launcher_ui_mode =
+                    match self.catalog.config.launcher_ui_mode {
+                        crate::ha_launcher::catalog::LauncherUiMode::Classic =>
+                            crate::ha_launcher::catalog::LauncherUiMode::NewBeta,
+                        crate::ha_launcher::catalog::LauncherUiMode::NewBeta =>
+                            crate::ha_launcher::catalog::LauncherUiMode::Classic,
+                    };
+                self.catalog.config.save(&self.home)?;
             }
             Some(Action::OpenControlEditor) => {
                 let game_home = self.catalog.config.game_home(&self.home);
