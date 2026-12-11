@@ -77,6 +77,16 @@ impl RendererMode {
     }
 }
 
+/// The launcher UI backend. Classic remains the default so existing installs keep
+/// their current interface until the player explicitly opts into the beta.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LauncherUiMode {
+    #[default]
+    Classic,
+    NewBeta,
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -85,6 +95,9 @@ pub struct Config {
     /// button of the title screen and the pause menu comes back here.
     #[serde(default)]
     pub open_directly: bool,
+    /// Selected launcher interface; defaults to Classic for existing installations.
+    #[serde(default)]
+    pub launcher_ui_mode: LauncherUiMode,
     #[serde(skip_serializing_if = "OnboardingState::is_unseen")]
     pub onboarding: OnboardingState,
     pub proxy: Option<String>,
