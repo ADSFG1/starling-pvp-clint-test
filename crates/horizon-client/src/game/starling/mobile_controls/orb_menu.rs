@@ -629,9 +629,7 @@ impl Menu {
         let row_h = detail_row_height(h, self.section, self.option);
         let row_count = detail_row_count(self.section, self.option);
         let row = hit_row(py, row_y, row_h, 5.0, row_h, row_count);
-        let slider_ratio = ((px - (detail_x + 8.0))
-            / (detail_w - 16.0).max(1.0))
-        .clamp(0.0, 1.0);
+        let slider_ratio = ((px - (detail_x + 8.0)) / (detail_w - 16.0).max(1.0)).clamp(0.0, 1.0);
         let Some(row) = row else {
             return;
         };
@@ -672,7 +670,14 @@ impl Menu {
 
 
 /// Return a row only when the touch lands inside its visible card, never in the gap.
-fn hit_row(point_y: f32, start_y: f32, height: f32, gap: f32, card_height: f32, count: usize) -> Option<usize> {
+fn hit_row(
+    point_y: f32,
+    start_y: f32,
+    height: f32,
+    gap: f32,
+    card_height: f32,
+    count: usize,
+) -> Option<usize> {
     if count == 0 || height <= 0.0 {
         return None;
     }
