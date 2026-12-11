@@ -607,7 +607,7 @@ impl Menu {
         let nav_y = body_y + 31.0;
 
         if px >= nav_x && px <= nav_x + nav_w {
-            if let Some(row) = hit_row(py, nav_y, nav_row_h, 5.0, nav_row_h - 5.0, SECTIONS.len()) {
+            if let Some(row) = hit_row(py, nav_y, nav_row_h, 0.0, nav_row_h - 5.0, SECTIONS.len()) {
                 self.section = row;
                 self.option = 0;
             }
@@ -618,7 +618,7 @@ impl Menu {
                 py,
                 nav_y,
                 option_row_h,
-                5.0,
+                0.0,
                 option_row_h - 5.0,
                 options(self.section).len(),
             ) {
