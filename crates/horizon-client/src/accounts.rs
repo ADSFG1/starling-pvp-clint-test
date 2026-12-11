@@ -9,7 +9,9 @@ use starling_account::files::{Pins, Sources, Wanted};
 pub use starling_account::skins::ELY_SKINS;
 pub use starling_account::{Account, Provider, SignInStage};
 use starling_account::{Endpoints, MemoryStore, SecretStore, SignIn, SignInState};
-use std::path::{Path, PathBuf};
+#[cfg(target_os = "android")]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
@@ -52,7 +54,9 @@ fn copy_account_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     } else if meta.is_file() {
         std::fs::copy(from, to)?;
         if std::fs::metadata(to)?.len() != meta.len() {
-            return Err(std::io::Error::other("Minecraft download copy was incomplete"));
+            return Err(std::io::Error::other(
+                "Minecraft download copy was incomplete",
+            ));
         }
     }
     Ok(())
@@ -65,13 +69,17 @@ pub fn files_root() -> PathBuf {
     {
         let legacy = private.join("minecraft");
         if let Some(root) = SHARED_FILES_ROOT.get() {
-            if root.is_dir() { return root.clone(); }
+            if root.is_dir() {
+                return root.clone();
+            }
             if let Some(parent) = root.parent() {
                 if std::fs::create_dir_all(parent).is_ok() {
                     if legacy.is_dir() {
                         let staging = parent.join(".minecraft-migrating");
                         let _ = std::fs::remove_dir_all(&staging);
-                        if copy_account_tree(&legacy, &staging).is_ok() && std::fs::rename(&staging, root).is_ok() {
+                        if copy_account_tree(&legacy, &staging).is_ok()
+                            && std::fs::rename(&staging, root).is_ok()
+                        {
                             log::info!("Starling: migrated Minecraft downloads to shared storage");
                             return root.clone();
                         }
@@ -85,7 +93,9 @@ pub fn files_root() -> PathBuf {
         legacy
     }
     #[cfg(not(target_os = "android"))]
-    { private.join("minecraft") }
+    {
+        private.join("minecraft")
+    }
 }
 /// The server jar the last complete download fetched, for the preparer (preparer.rs).
 pub fn server_jar() -> Option<PathBuf> {

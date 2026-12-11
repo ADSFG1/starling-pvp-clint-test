@@ -27,6 +27,10 @@ on:
         description: Build as a release does (release key, fast profile) without publishing, to install over a release; kept a day
         type: boolean
         default: false
+      installable_preview:
+        description: Build Preview with the existing stable signing key in STARLING_DEBUG_KEYSTORE_BASE64; does not publish
+        type: boolean
+        default: false
       native_mods:
         description: A test with these native mods of native-mods/ compiled in (ids, separated by spaces), by native_build.sh
         type: string
@@ -40,6 +44,7 @@ permissions:
 env:
   RELEASE_BUILD: ${{ (github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'true' || 'false' }}
   PREVIEW: ${{ !(github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'true' || 'false' }}
+  INSTALLABLE_PREVIEW: ${{ inputs.installable_preview && 'true' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'work/orb-first-pass' && github.event.pull_request.base.ref == 'feature/pvp-orb-menu' && github.event.pull_request.head.repo.full_name == github.repository && 'true' || 'false') }}
 concurrency:
   group: android-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -69,9 +74,28 @@ jobs:
           distribution: temurin
           java-version: '25'
       - name: Install the build-tools, platform and NDK build_apk.py pins
+        shell: bash
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+          # Accept pending SDK licenses separately, avoiding a long-lived stdin pipe to install.
+          yes | "$sdkmanager" --licenses >/dev/null || true
+
+          # Hosted runners occasionally truncate the large NDK archive (Premature EOF).
+          # Remove only that incomplete package and retry the pinned install a bounded number of times.
+          for attempt in 1 2 3; do
+            if "$sdkmanager" --install \
+              "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358"; then
+              exit 0
+            fi
+            echo "::warning::Android SDK install attempt $attempt/3 failed."
+            rm -rf "$ANDROID_HOME/ndk/28.2.13676358"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 10)); fi
+          done
+
+          echo "Android SDK/NDK installation failed after three attempts." >&2
+          exit 1
       - name: Install Rust for Android and cargo-ndk
         run: |
           # The Rust Horizon pins (tools/ci/rust-version), as its CI and the launcher's native mods build with.
@@ -106,12 +130,28 @@ jobs:
           free -h
           echo "CARGO_BUILD_JOBS=3" >> "$GITHUB_ENV"
       # Where build_apk.py keeps its debug key (alias horizon-debug, password android).
+      - name: Restore stable Preview signing key
+        if: env.RELEASE_BUILD != 'true' && env.INSTALLABLE_PREVIEW == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: target/android/debug.keystore
+          key: starling-pvp-preview-signing-v1
+          fail-on-cache-miss: true
       - name: Unpack the debug key
         if: env.RELEASE_BUILD != 'true'
         env:
           KEYSTORE: ${{ secrets.STARLING_DEBUG_KEYSTORE_BASE64 }}
         run: |
-          test -n "$KEYSTORE" || exit 0
+          if [ "$INSTALLABLE_PREVIEW" = "true" ]; then
+            test -s target/android/debug.keystore || {
+              echo "The existing Preview signing key was not restored; refusing to generate a new key." >&2
+              exit 1
+            }
+            exit 0
+          fi
+          if [ -z "$KEYSTORE" ]; then
+            exit 0
+          fi
           mkdir -p target/android
           echo "$KEYSTORE" | base64 -d > target/android/debug.keystore
       # Compile v2: the arm64 APK's game is a set of Rust libraries (the mod API's crates and the mod host among
@@ -125,8 +165,8 @@ jobs:
           RUSTFLAGS: ${{ matrix.abi == 'arm64-v8a' && !inputs.native_mods && '-C prefer-dynamic' || '' }}
           ABI: ${{ matrix.abi }}
           HORIZON_ANDROID_KEY_ALIAS: ${{ env.RELEASE_BUILD == 'true' && secrets.STARLING_KEY_ALIAS || 'horizon-debug' }}
-          HORIZON_ANDROID_STORE_PASSWORD: ${{ secrets.STARLING_STORE_PASSWORD }}
-          HORIZON_ANDROID_KEY_PASSWORD: ${{ secrets.STARLING_KEY_PASSWORD }}
+          HORIZON_ANDROID_STORE_PASSWORD: ${{ env.RELEASE_BUILD == 'true' && secrets.STARLING_STORE_PASSWORD || 'android' }}
+          HORIZON_ANDROID_KEY_PASSWORD: ${{ env.RELEASE_BUILD == 'true' && secrets.STARLING_KEY_PASSWORD || 'android' }}
           MODS: ${{ inputs.native_mods }}
           PROFILE: ${{ env.RELEASE_BUILD == 'true' && 'fast' || 'quick' }}
           VARIANT: ${{ env.PREVIEW == 'true' && '--preview' || '' }}
@@ -155,7 +195,7 @@ jobs:
           if-no-files-found: error
           # A test build with the release key installs over a release: anyone may download a public
           # repository's artifacts, so it goes after a day.
-          retention-days: ${{ inputs.release_key && 1 || 90 }}
+          retention-days: ${{ (inputs.release_key || inputs.installable_preview) && 1 || 90 }}
       # The library with its symbols, to read the frames of native crashes in diagnostic ZIPs
       # (docs/android-diagnostics.md). Builds with native mods don't make one.
       - uses: actions/upload-artifact@v4
@@ -175,6 +215,62 @@ jobs:
           name: starling-wasm-probe
           path: packaging/android/wasm-probe/target/horizon-mod/*.hmod
           if-no-files-found: error
+
+
+  # Run the x86_64 Preview APK in a real Android emulator after all ABI builds pass.
+  # Maestro drives the launcher UI; game-HUD-specific flows will be added when those controls are wired.
+  emulator-smoke:
+    needs: apk
+    if: ${{ !inputs.release_key && !inputs.native_mods && !(github.repository == 'starling-client/starling' && startsWith(github.ref, 'refs/tags/v')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: starling-apk-x86_64
+          path: target/android
+      - name: Enable KVM when the runner exposes it
+        shell: bash
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::warning::/dev/kvm is unavailable; the emulator will use the slow TCG fallback."
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "KVM is present and readable/writable; android-emulator-runner auto mode can use hardware acceleration."
+            ls -l /dev/kvm
+          else
+            echo "::warning::/dev/kvm exists but is not readable and writable after applying udev permissions; using TCG fallback."
+            ls -l /dev/kvm || true
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+          fi
+      - name: Launch Preview APK and capture emulator screen
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 1200
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          disable-linux-hw-accel: auto
+          script: bash .github/scripts/android-emulator-smoke.sh
+      - name: Upload emulator test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: starling-android-smoke-results
+          path: target/maestro-results
+          if-no-files-found: ignore
+          retention-days: 14
 
   release:
     # Publish once, only after every architecture has built and signed successfully.

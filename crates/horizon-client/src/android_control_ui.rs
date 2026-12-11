@@ -1824,12 +1824,26 @@ impl TouchUi {
             p[0] >= r[0] && p[0] <= r[0] + r[2] && p[1] >= r[1] && p[1] <= r[1] + r[3]
         };
         let gui_unit = ui.batch.scale / ui.density;
-        if (self.floating_menu || inside([
-            if self.goy_mode { settings.floating_menu_pos[0] * w } else { 3.0 * gui_unit },
-            if self.goy_mode { settings.floating_menu_pos[1] * h } else { (3.0 + self.utility_offset_y) * gui_unit },
-            if self.goy_mode { 44.0 } else { 33.0 * gui_unit },
-            if self.goy_mode { 44.0 } else { 20.0 * gui_unit },
-        ])) && matches!(phase, TouchPhase::Started | TouchPhase::Ended | TouchPhase::Cancelled) {
+        if (self.floating_menu
+            || inside([
+                if self.goy_mode {
+                    settings.floating_menu_pos[0] * w
+                } else {
+                    3.0 * gui_unit
+                },
+                if self.goy_mode {
+                    settings.floating_menu_pos[1] * h
+                } else {
+                    (3.0 + self.utility_offset_y) * gui_unit
+                },
+                if self.goy_mode { 44.0 } else { 33.0 * gui_unit },
+                if self.goy_mode { 44.0 } else { 20.0 * gui_unit },
+            ]))
+            && matches!(
+                phase,
+                TouchPhase::Started | TouchPhase::Ended | TouchPhase::Cancelled
+            )
+        {
             self.debug_touch_events = self.debug_touch_events.saturating_add(1);
             self.record_debug_event(format!("Touch {:?} at {:.0}, {:.0}", phase, p[0], p[1]));
         }
@@ -4021,7 +4035,14 @@ impl TouchUi {
                 );
             }
             5 => {
-                ui.text(Face::SemiBold, 10.2, cx, body_y, muted_c, "LIVE INPUT TRACE");
+                ui.text(
+                    Face::SemiBold,
+                    10.2,
+                    cx,
+                    body_y,
+                    muted_c,
+                    "LIVE INPUT TRACE",
+                );
                 let card_y = body_y + 18.0;
                 let gap = 7.0;
                 let card_w = (cw - gap * 2.0) / 3.0;
@@ -4029,29 +4050,73 @@ impl TouchUi {
                     ("TOUCH EVENTS", self.debug_touch_events),
                     ("TAB CHANGES", self.debug_tab_changes),
                     ("MENU OPENS", self.debug_menu_opens),
-                ].into_iter().enumerate() {
+                ]
+                .into_iter()
+                .enumerate()
+                {
                     let x = cx + i as f32 * (card_w + gap);
                     ui.rounded(x, card_y, card_w, 48.0, 9.0, card_bg);
                     ui.border(x, card_y, card_w, 48.0, 9.0, border_c);
                     ui.text(Face::Regular, 7.8, x + 7.0, card_y + 7.0, muted_c, label);
-                    ui.text(Face::SemiBold, 16.0, x + 7.0, card_y + 23.0, accent_hi, &value.to_string());
+                    ui.text(
+                        Face::SemiBold,
+                        16.0,
+                        x + 7.0,
+                        card_y + 23.0,
+                        accent_hi,
+                        &value.to_string(),
+                    );
                 }
                 let export_y = body_y + 76.0;
                 ui.rounded(cx, export_y, cw, 40.0, 9.0, card_sel);
                 ui.border(cx, export_y, cw, 40.0, 9.0, accent);
                 ui.icon(Icon::Share, cx + 12.0, export_y + 11.0, 17.0, accent_hi);
-                ui.text(Face::SemiBold, 10.5, cx + 36.0, export_y + 12.0, text_c, "Export diagnostic ZIP");
+                ui.text(
+                    Face::SemiBold,
+                    10.5,
+                    cx + 36.0,
+                    export_y + 12.0,
+                    text_c,
+                    "Export diagnostic ZIP",
+                );
                 let clear_y = body_y + 124.0;
                 ui.rounded(cx, clear_y, cw, 34.0, 9.0, card_bg);
                 ui.border(cx, clear_y, cw, 34.0, 9.0, border_c);
-                ui.centered_fit(Face::SemiBold, 10.0, [cx, clear_y, cw, 34.0], muted_c, "Clear event history");
-                ui.text(Face::SemiBold, 9.2, cx, body_y + 174.0, muted_c, "RECENT EVENTS");
+                ui.centered_fit(
+                    Face::SemiBold,
+                    10.0,
+                    [cx, clear_y, cw, 34.0],
+                    muted_c,
+                    "Clear event history",
+                );
+                ui.text(
+                    Face::SemiBold,
+                    9.2,
+                    cx,
+                    body_y + 174.0,
+                    muted_c,
+                    "RECENT EVENTS",
+                );
                 for (i, event) in self.debug_events.iter().rev().take(8).enumerate() {
                     let y = body_y + 192.0 + i as f32 * 18.0;
-                    ui.text(Face::Regular, 8.2, cx + 2.0, y, if i == 0 { accent_hi } else { muted_c }, event);
+                    ui.text(
+                        Face::Regular,
+                        8.2,
+                        cx + 2.0,
+                        y,
+                        if i == 0 { accent_hi } else { muted_c },
+                        event,
+                    );
                 }
                 if self.debug_events.is_empty() {
-                    ui.text(Face::Regular, 8.5, cx + 2.0, body_y + 194.0, muted_c, "No events yet. Tap the menu or change a tab.");
+                    ui.text(
+                        Face::Regular,
+                        8.5,
+                        cx + 2.0,
+                        body_y + 194.0,
+                        muted_c,
+                        "No events yet. Tap the menu or change a tab.",
+                    );
                 }
             }
             _ => {}

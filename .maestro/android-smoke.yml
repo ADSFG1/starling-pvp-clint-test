@@ -1,0 +1,8 @@
+appId: io.github.juanluci.starling.preview2
+---
+# First emulator smoke check: launch the Preview app and retain a screenshot.
+# Native game HUD controls will get dedicated coordinate flows after their layout is wired.
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: starling-launch

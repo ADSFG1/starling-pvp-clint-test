@@ -7,7 +7,7 @@ use horizon_client::{
     hud::{HudBatch, rgba},
     mesher::Vertex,
     particles::ParticleType,
-    pvp::{ChatOptions, Colour, CrosshairCache, Frame},
+    pvp::{ChatOptions, Colour, CpsSource, CrosshairCache, Frame},
     pvp_hud::{self, Combo, Durability, Icon, Key, Line, Widget},
     text::Text,
 };
@@ -29,10 +29,10 @@ pub(in crate::game) struct PvpState {
     server: Widget<Option<String>>,
     combo: Combo,
     combo_count: Widget<u32>,
-    fps: Widget<u32>,
+    fps: Widget<(u32, String)>,
     /// Left and right presses, counted while the CPS or keystrokes widget is on.
     clicks: [pvp_hud::Clicks; 2],
-    cps: Widget<(u32, u32)>,
+    cps: Widget<(CpsSource, String, u32, u32)>,
     keys: Keystrokes,
     /// The local hour and minute, and when they were read.
     clock: Widget<(u8, u8)>,
@@ -333,6 +333,8 @@ impl Game<'_> {
             .then(|| server.map(str::to_owned));
         let now = self.started.elapsed().as_secs_f64();
         let fps = self.fps.round() as u32;
+        let fps_label = self.settings.extras.pvp.hud_fps_label.clone();
+        let cps_label = self.settings.extras.pvp.hud_cps_label.clone();
         let position = self.player.as_ref().map(|p| (p.position.x, p.position.z));
         if hud.keys {
             let held = Key::ALL.map(|k| self.binding_held(k.mapping()));
@@ -473,17 +475,27 @@ impl Game<'_> {
             [0; 2]
         };
         if hud.fps {
-            state.fps.next = fps;
-            state
-                .fps
-                .refresh(|fps, lines| lines.push(text("horizon.pvp.hud.fps", &[fps])));
+            state.fps.next = (fps, fps_label.clone());
+            state.fps.refresh(|(fps, label), lines| {
+                lines.push(Line::new(Icon::None, format!("{label}: {fps}"), &width));
+            });
         } else {
             state.fps.clear();
         }
         if hud.cps {
-            state.cps.next = (cps[0], cps[1]);
-            state.cps.refresh(|(l, r), lines| {
-                lines.push(text("horizon.pvp.hud.cps", &[l, r]));
+            let shown = match hud.cps_source {
+                horizon_client::pvp::CpsSource::Left => (cps[0], 0),
+                horizon_client::pvp::CpsSource::Right => (0, cps[1]),
+                horizon_client::pvp::CpsSource::Both => (cps[0], cps[1]),
+            };
+            state.cps.next = (hud.cps_source, cps_label.clone(), shown.0, shown.1);
+            state.cps.refresh(|(source, label, left, right), lines| {
+                let line = match source {
+                    CpsSource::Left => format!("{label}: {left}"),
+                    CpsSource::Right => format!("{label}: {right}"),
+                    CpsSource::Both => format!("{label}  L:{left}  R:{right}"),
+                };
+                lines.push(Line::new(Icon::None, line, &width));
             });
         } else {
             state.cps.clear();
@@ -534,6 +546,22 @@ impl Game<'_> {
             background: hud.background.then(|| hud.background_argb()),
             text: hud.text.argb(),
             shadow: hud.shadow,
+        };
+        let fps_style = Style {
+            background: hud
+                .fps_background
+                .unwrap_or(hud.background)
+                .then(|| Colour::Black.with_opacity(hud.fps_opacity.unwrap_or(hud.opacity))),
+            text: hud.fps_text_colour.unwrap_or(hud.text).argb(),
+            shadow: hud.fps_shadow.unwrap_or(hud.shadow),
+        };
+        let cps_style = Style {
+            background: hud
+                .cps_background
+                .unwrap_or(hud.background)
+                .then(|| Colour::Black.with_opacity(hud.cps_opacity.unwrap_or(hud.opacity))),
+            text: hud.cps_text_colour.unwrap_or(hud.text).argb(),
+            shadow: hud.cps_shadow.unwrap_or(hud.shadow),
         };
         let layout = self.settings.extras.pvp.layout;
         let screen = (batch.width, batch.height);
@@ -635,7 +663,12 @@ impl Game<'_> {
             };
             let place = layout.get(id);
             if let Some(rect) = self.widget_rect(corners, place, corner, size, screen) {
-                self.paint_widget(batch, rect, lines, size, &style);
+                let widget_style = match id {
+                    W::Fps => &fps_style,
+                    W::Cps => &cps_style,
+                    _ => &style,
+                };
+                self.paint_widget(batch, rect, lines, size, widget_style);
                 boxes.push((id, rect));
             }
         }

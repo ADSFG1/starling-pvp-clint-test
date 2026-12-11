@@ -18,6 +18,8 @@ pub(super) struct MobileControls {
     pub controls: horizon_client::android_controls::TouchControls,
     pub keypad: horizon_client::keypad::Keypad,
     pub ui: horizon_client::android_control_ui::TouchUi,
+    orb: crate::starling_orb::Orb,
+    orb_menu: crate::starling_orb_menu::Menu,
     custom_keys: std::collections::HashSet<KeyCode>,
     custom_pressed_at: std::collections::HashMap<String, u64>,
     late_custom_releases: Vec<String>,
@@ -37,7 +39,185 @@ fn controls_drawn(now: bool, drawn: bool, in_world: bool) -> bool {
     now == drawn && (now || in_world)
 }
 
+fn cycle_widget_colour(
+    current: Option<horizon_client::pvp::Colour>,
+    global: horizon_client::pvp::Colour,
+) -> Option<horizon_client::pvp::Colour> {
+    let colours = &horizon_client::pvp::Colour::ALL[1..];
+    match current {
+        None => {
+            let at = colours.iter().position(|c| *c == global).unwrap_or(0);
+            Some(colours[(at + 1) % colours.len()])
+        }
+        Some(value) => {
+            let at = colours.iter().position(|c| *c == value).unwrap_or(0);
+            if at + 1 == colours.len() {
+                None
+            } else {
+                Some(colours[at + 1])
+            }
+        }
+    }
+}
+
+fn cycle_widget_background(current: Option<bool>, _global: bool) -> Option<bool> {
+    // Explicit OFF -> explicit ON -> inherit the shared HUD setting.
+    // This guarantees that OFF is always a selectable state, even when the global
+    // HUD background is enabled.
+    match current {
+        None => Some(false),
+        Some(false) => Some(true),
+        Some(true) => None,
+    }
+}
+
+fn cycle_widget_opacity(current: Option<u8>, global: u8) -> Option<u8> {
+    match current {
+        None => Some(((global / 10) * 10 + 10).min(100)),
+        Some(value) if value >= 100 => None,
+        Some(value) => Some((value + 10).min(100)),
+    }
+}
+
+fn cycle_hud_label(current: &str, labels: &[&str]) -> String {
+    let at = labels
+        .iter()
+        .position(|label| *label == current)
+        .unwrap_or(0);
+    labels[(at + 1) % labels.len()].to_owned()
+}
+
+fn cycle_widget_scale(scale: u8) -> u8 {
+    if scale >= horizon_client::pvp_hud::SCALES.1 {
+        100
+    } else {
+        scale
+            .saturating_add(10)
+            .min(horizon_client::pvp_hud::SCALES.1)
+    }
+}
+
+impl MobileControls {
+    pub(in crate::game) fn night_vision_enabled(&self) -> bool {
+        self.orb_menu.night_vision_enabled()
+    }
+}
+
 impl Game<'_> {
+    fn apply_orb_menu_action(&mut self) {
+        use crate::starling_orb_menu::Action;
+        let Some(action) = self.mobile.orb_menu.take_action() else {
+            return;
+        };
+        let mut save_pvp = false;
+        match action {
+            Action::PvpOption(option) => {
+                option.cycle(&mut self.settings.extras.pvp, false);
+                if matches!(option, horizon_client::pvp::Opt::HudFps) {
+                    let hud = &mut self.settings.extras.pvp.hud;
+                    if hud.fps && hud.fps_corner == horizon_client::extras::Corner::TopLeft {
+                        hud.fps_corner = horizon_client::extras::Corner::TopRight;
+                    }
+                }
+                save_pvp = true;
+            }
+            Action::NightVision(enabled) => {
+                self.settings.extras.pvp.night_vision = enabled;
+                save_pvp = true;
+            }
+            Action::CpsSource => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                hud.cps_source = hud.cps_source.next();
+                save_pvp = true;
+            }
+            Action::FpsColour => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.text;
+                hud.fps_text_colour = cycle_widget_colour(hud.fps_text_colour, global);
+                save_pvp = true;
+            }
+            Action::CpsColour => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.text;
+                hud.cps_text_colour = cycle_widget_colour(hud.cps_text_colour, global);
+                save_pvp = true;
+            }
+            Action::FpsBackground => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.background;
+                hud.fps_background = cycle_widget_background(hud.fps_background, global);
+                save_pvp = true;
+            }
+            Action::CpsBackground => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.background;
+                hud.cps_background = cycle_widget_background(hud.cps_background, global);
+                save_pvp = true;
+            }
+            Action::FpsOpacity => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.opacity;
+                hud.fps_opacity = cycle_widget_opacity(hud.fps_opacity, global);
+                save_pvp = true;
+            }
+            Action::CpsOpacity => {
+                let hud = &mut self.settings.extras.pvp.hud;
+                let global = hud.opacity;
+                hud.cps_opacity = cycle_widget_opacity(hud.cps_opacity, global);
+                save_pvp = true;
+            }
+            Action::FpsLabel => {
+                let pvp = &mut self.settings.extras.pvp;
+                pvp.hud_fps_label =
+                    cycle_hud_label(&pvp.hud_fps_label, &["FPS", "الجودة", "Performance"]);
+                save_pvp = true;
+            }
+            Action::CpsLabel => {
+                let pvp = &mut self.settings.extras.pvp;
+                pvp.hud_cps_label =
+                    cycle_hud_label(&pvp.hud_cps_label, &["CPS", "Clicks", "نقرات"]);
+                save_pvp = true;
+            }
+            Action::FpsSize => {
+                let place = self
+                    .settings
+                    .extras
+                    .pvp
+                    .layout
+                    .get_mut(horizon_client::pvp_hud::WidgetId::Fps);
+                place.scale = cycle_widget_scale(place.scale);
+                save_pvp = true;
+            }
+            Action::CpsSize => {
+                let place = self
+                    .settings
+                    .extras
+                    .pvp
+                    .layout
+                    .get_mut(horizon_client::pvp_hud::WidgetId::Cps);
+                place.scale = cycle_widget_scale(place.scale);
+                save_pvp = true;
+            }
+            Action::CloseMenu => self.mobile.orb_menu.close(),
+            Action::OrbOpacity(value) => {
+                self.mobile.orb.set_opacity(value);
+                self.mobile.orb.save_if_dirty();
+            }
+            Action::OrbSize(value) => {
+                self.mobile.orb.set_size(value);
+                self.mobile.orb.save_if_dirty();
+            }
+            Action::ToggleHitboxes => self.toggle_entity_hitboxes_from_orb(),
+            Action::ExportDiagnostics => self.export_diagnostics(),
+        }
+        if save_pvp {
+            self.settings.save(&Self::options_path());
+            self.mobile
+                .orb_menu
+                .set_night_vision_state(self.settings.extras.pvp.night_vision);
+        }
+    }
+
     pub(in crate::game) fn mobile_keypad_key(
         &mut self,
         events: &dyn super::event_loop::EventLoopCtl,
@@ -114,6 +294,10 @@ impl Game<'_> {
         {
             if mobile_platform::active() {
                 mobile_platform::hide();
+                return true;
+            }
+            if self.mobile.orb_menu.open {
+                self.mobile.orb_menu.close();
                 return true;
             }
             if self.dialog_open() {
@@ -207,6 +391,7 @@ impl Game<'_> {
         self.mobile.controls.settings = self.settings.touch.clone();
         self.settings.touch.virtual_mouse_hidden = true;
         self.mobile.controls.settings.virtual_mouse_hidden = true;
+        self.mobile.orb.load();
         self.mobile.ui.menu_direct_pointer = true;
         self.mobile.ui.goy_in_game_mouse = false;
         self.mobile
@@ -224,6 +409,16 @@ impl Game<'_> {
     }
     pub(in crate::game) fn mobile_frame(&mut self, events: &dyn super::event_loop::EventLoopCtl) {
         self.mobile_init();
+        self.mobile
+            .orb_menu
+            .set_night_vision_state(self.settings.extras.pvp.night_vision);
+        if self.screen != Screen::Playing
+            || self.pad_in_menu()
+            || self.mobile.ui.floating_menu
+            || self.mobile.controls.editor.is_some()
+        {
+            self.mobile.orb_menu.close();
+        }
         self.mobile.ui.hub_visible = self.mobile.controls.settings.show_control_hub;
         self.mobile.ui.pause_in_background = self.settings.file.bool("pauseOnLostFocus");
         self.mobile.ui.utility_offset_y = if self.screen == Screen::Playing
@@ -371,12 +566,14 @@ impl Game<'_> {
             && !self.settings.keypad.enabled
             && self.mobile.controls.editor.is_none()
             && !self.mobile.ui.floating_menu
+            && !self.mobile.orb_menu.open
         {
             return;
         }
         if self.ui.hide_gui
             && self.mobile.controls.editor.is_none()
             && !self.mobile.ui.floating_menu
+            && !self.mobile.orb_menu.open
         {
             return;
         }
@@ -419,6 +616,29 @@ impl Game<'_> {
         }
         ui::draw_hud_editor(tc, b, &self.gui.atlas, &tc.settings.preset_id, None);
         self.mobile.ui.draw_keyboard(b, &self.gui.atlas);
+        if self.screen == Screen::Playing
+            && self.player.is_some()
+            && !self.pad_in_menu()
+            && tc.editor.is_none()
+            && !self.mobile.ui.floating_menu
+            && !mobile_platform::active()
+        {
+            if !self.mobile.orb_menu.open {
+                self.mobile.orb.draw(b, &self.gui.atlas);
+            }
+            let report_status = super::diagnostics::status()
+                .last()
+                .cloned()
+                .unwrap_or_else(|| "No report exported yet".into());
+            self.mobile.orb_menu.draw(
+                b,
+                &self.gui.atlas,
+                &self.settings.extras.pvp,
+                self.mobile.orb.opacity(),
+                self.mobile.orb.size(),
+                &report_status,
+            );
+        }
         if self.mobile.ui.virtual_mouse {
             let [x, y] = self.interface_origin();
             ui::draw_pointer(
@@ -437,16 +657,49 @@ impl Game<'_> {
     ) {
         self.mobile_init();
         let [w, h] = self.touch_size();
+        let n = [
+            t.location.x as f32 / w.max(1) as f32,
+            t.location.y as f32 / h.max(1) as f32,
+        ];
+        let can_start_orb = self.screen == Screen::Playing
+            && self.player.is_some()
+            && !self.pad_in_menu()
+            && self.mobile.controls.editor.is_none()
+            && !self.mobile.ui.floating_menu
+            && !mobile_platform::active();
+        let logical_size = {
+            let mut touch_batch = HudBatch::new([w, h], self.settings.gui_scale_inputs());
+            let touch_ui = horizon_client::android_control_theme::Ui::mobile(
+                &self.gui.atlas,
+                &mut touch_batch,
+                (0.0, 0.0),
+            );
+            [touch_ui.w, touch_ui.h]
+        };
+        // Let the menu state machine claim its active finger even after an outside
+        // touch has closed the panel. Otherwise the remaining Move/End events would
+        // fall through to the orb or the game's camera controls.
+        if self.mobile.orb_menu.touch(t.id, t.phase, n, logical_size) {
+            self.apply_orb_menu_action();
+            return;
+        }
+        if self
+            .mobile
+            .orb
+            .touch(t.id, t.phase, n, [w, h], logical_size, can_start_orb)
+        {
+            self.mobile.orb.save_if_dirty();
+            if self.mobile.orb.take_tap() {
+                self.mobile.orb_menu.toggle();
+            }
+            return;
+        }
         if self.touch_menu_owns(t.id) {
             self.android_menu_touch(t, events, id);
             return;
         }
         let mut b = HudBatch::new([w, h], self.settings.gui_scale_inputs());
         let p = [t.location.x as f32 / b.scale, t.location.y as f32 / b.scale];
-        let n = [
-            t.location.x as f32 / w.max(1) as f32,
-            t.location.y as f32 / h.max(1) as f32,
-        ];
         if self.mobile.controls.editor.is_some() {
             horizon_client::android_control_ui::touch_hud_editor(
                 &mut self.mobile.controls,

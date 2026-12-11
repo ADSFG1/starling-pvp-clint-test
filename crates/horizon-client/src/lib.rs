@@ -23,6 +23,18 @@ pub mod ha_launcher;
 static ALLOCATOR: horizon_threads::GameAllocator = horizon_threads::GAME_ALLOCATOR;
 pub mod game;
 
+// Shared, testable logic for the Android in-game PvP orb. Keep it in host test builds
+// so the gesture tests run on CI, but omit it from non-Android production builds where the
+// Android-only mobile controls cannot reference it.
+#[cfg(any(target_os = "android", test))]
+#[path = "game/starling/mobile_controls/orb.rs"]
+mod starling_orb;
+
+// Keep the menu's input state machine host-testable without an Android runtime.
+#[cfg(any(target_os = "android", test))]
+#[path = "game/starling/mobile_controls/orb_menu.rs"]
+mod starling_orb_menu;
+
 pub mod diagnostics;
 pub mod orb_limits;
 pub mod performance;
