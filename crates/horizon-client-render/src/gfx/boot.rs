@@ -47,6 +47,15 @@ pub struct BootRenderer {
     /// frame presented, as `Renderer` does. This is the renderer that opens the device now, so a
     /// driver that dies opening it or in its first submit still sends the next start to OpenGL ES.
     start_marker: Option<std::path::PathBuf>,
+    egui_context: egui::Context,
+    egui_renderer: egui_wgpu::Renderer,
+    egui_enabled: bool,
+    egui_events: Vec<egui::Event>,
+    egui_category: usize,
+    egui_feature: usize,
+    egui_feature_enabled: [bool; 4],
+    egui_switch_to_classic: bool,
+    egui_pending_free: Vec<egui::TextureId>,
 }
 
 /// What the boot screen draws with, made again when the menu bundle replaces the boot atlas.
@@ -159,7 +168,59 @@ impl BootRenderer {
             textures,
             detached: false,
             start_marker: None,
+            egui_context: egui::Context::default(),
+            egui_renderer: egui_wgpu::Renderer::new(
+                &device,
+                config.format,
+                egui_wgpu::RendererOptions::default(),
+            ),
+            egui_enabled: false,
+            egui_events: Vec::new(),
+            egui_category: 0,
+            egui_feature: 0,
+            egui_feature_enabled: [false; 4],
+            egui_switch_to_classic: false,
+            egui_pending_free: Vec::new(),
         })
+    }
+
+    /// Enable the optional egui launcher overlay without creating another surface or window.
+    pub fn set_egui_enabled(&mut self, enabled: bool) {
+        self.egui_enabled = enabled;
+        if !enabled {
+            self.egui_events.clear();
+        }
+    }
+
+    pub fn egui_pointer_moved(&mut self, x: f32, y: f32) {
+        if self.egui_enabled {
+            self.egui_events.push(egui::Event::PointerMoved(egui::pos2(x, y)));
+        }
+    }
+
+    pub fn egui_pointer_button(&mut self, x: f32, y: f32, pressed: bool) {
+        if self.egui_enabled {
+            self.egui_events.push(egui::Event::PointerButton {
+                pos: egui::pos2(x, y),
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::default(),
+            });
+        }
+    }
+
+    pub fn egui_scroll(&mut self, y: f32) {
+        if self.egui_enabled {
+            self.egui_events.push(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, y),
+                modifiers: egui::Modifiers::default(),
+            });
+        }
+    }
+
+    pub fn take_egui_classic_request(&mut self) -> bool {
+        std::mem::take(&mut self.egui_switch_to_classic)
     }
 
     /// Removes `marker` (`graphics::RENDERER_MARKER`) once a frame has been presented, as
@@ -337,8 +398,130 @@ impl BootRenderer {
             0..batch.vertices.len() as u32,
             None,
         );
+
+        let callback_buffers = if self.egui_enabled {
+            let size = [self.config.width, self.config.height];
+            let raw_input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(size[0] as f32, size[1] as f32),
+                )),
+                events: std::mem::take(&mut self.egui_events),
+                ..Default::default()
+            };
+            let output = self.egui_context.run(raw_input, |ctx| {
+                ctx.set_visuals(egui::Visuals::dark());
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ctx, |ui| {
+                        let screen = ui.max_rect();
+                        ui.painter().rect_filled(
+                            screen,
+                            0.0,
+                            egui::Color32::from_rgb(10, 14, 22),
+                        );
+                        ui.horizontal(|ui| {
+                            ui.heading("Starling");
+                            ui.label("New UI • Beta");
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui.button("Classic UI").clicked() {
+                                        self.egui_switch_to_classic = true;
+                                    }
+                                },
+                            );
+                        });
+                        ui.separator();
+                        ui.columns(3, |columns| {
+                            columns[0].heading("Categories");
+                            for (index, label) in ["Combat", "Visuals", "HUD", "Settings"]
+                                .into_iter()
+                                .enumerate()
+                            {
+                                if columns[0]
+                                    .selectable_label(self.egui_category == index, label)
+                                    .clicked()
+                                {
+                                    self.egui_category = index;
+                                    self.egui_feature = 0;
+                                }
+                            }
+
+                            columns[1].heading("Features");
+                            let features = ["Night Vision", "CPS Counter", "Coordinates", "FPS Monitor"];
+                            for (index, label) in features.into_iter().enumerate() {
+                                if columns[1]
+                                    .selectable_label(self.egui_feature == index, label)
+                                    .clicked()
+                                {
+                                    self.egui_feature = index;
+                                }
+                            }
+
+                            columns[2].heading("Feature settings");
+                            let selected = features[self.egui_feature.min(features.len() - 1)];
+                            columns[2].label(selected);
+                            columns[2].checkbox(
+                                &mut self.egui_feature_enabled[self.egui_feature.min(3)],
+                                "Enabled",
+                            );
+                            columns[2].label("Beta interface preview");
+                            columns[2].label("Feature controls are UI-only in this preview.");
+                        });
+                    });
+            });
+            let paint_jobs = self
+                .egui_context
+                .tessellate(output.shapes, output.pixels_per_point);
+            let screen_descriptor = egui_wgpu::ScreenDescriptor {
+                size_in_pixels: size,
+                pixels_per_point: output.pixels_per_point,
+            };
+            for (id, delta) in &output.textures_delta.set {
+                self.egui_renderer
+                    .update_texture(&self.device, &self.queue, *id, delta);
+            }
+            let callbacks = self.egui_renderer.update_buffers(
+                &self.device,
+                &self.queue,
+                &mut encoder,
+                &paint_jobs,
+                &screen_descriptor,
+            );
+            {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Starling egui overlay"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                self.egui_renderer.render(
+                    &mut pass.forget_lifetime(),
+                    &paint_jobs,
+                    &screen_descriptor,
+                );
+            }
+            self.egui_pending_free = output.textures_delta.free;
+            callbacks
+        } else {
+            Vec::new()
+        };
+
         self.uploads.finish(&encoder);
-        crate::spans::startup::time("boot.submit", || self.queue.submit([encoder.finish()]));
+        let mut command_buffers = callback_buffers;
+        command_buffers.push(encoder.finish());
+        crate::spans::startup::time("boot.submit", || self.queue.submit(command_buffers));
+        for id in self.egui_pending_free.drain(..) {
+            self.egui_renderer.free_texture(&id);
+        }
         crate::spans::startup::time("boot.present", || self.queue.present(frame));
         if let Some(marker) = self.start_marker.take() {
             let _ = std::fs::remove_file(marker);
