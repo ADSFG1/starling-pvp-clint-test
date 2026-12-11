@@ -579,18 +579,27 @@ impl ApplicationHandler for Launcher {
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                let y = match delta {
-                    winit::event::MouseScrollDelta::LineDelta(_, y) => y * 42.0,
-                    winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32,
+                let (amount, line_delta) = match delta {
+                    winit::event::MouseScrollDelta::LineDelta(_, y) => (y * 42.0, true),
+                    winit::event::MouseScrollDelta::PixelDelta(p) => (p.y as f32, false),
                 };
                 if self.catalog.config.launcher_ui_mode
                     == crate::ha_launcher::catalog::LauncherUiMode::NewBeta
                 {
                     if let Some(renderer) = &mut self.renderer {
+                        let y = if line_delta {
+                            amount * self.ui_density()
+                        } else {
+                            amount
+                        };
                         renderer.egui_scroll(y);
                     }
                 } else if !self.exit_confirmation {
-                    let y = y / self.ui_density();
+                    let y = if line_delta {
+                        amount
+                    } else {
+                        amount / self.ui_density()
+                    };
                     if let Some(chooser) = &mut self.chooser {
                         chooser.scroll = (chooser.scroll - y).max(0.0);
                     } else {
