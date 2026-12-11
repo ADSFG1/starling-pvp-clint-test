@@ -1,0 +1,24 @@
+name: Starling UI preview
+
+on:
+  pull_request:
+    paths:
+      - "tools/starling-ui-preview/**"
+      - ".github/workflows/starling-ui-preview.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check preview app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Check desktop app
+        run: cargo check --manifest-path tools/starling-ui-preview/Cargo.toml --all-targets
+      - name: Check Android library
+        run: cargo check --manifest-path tools/starling-ui-preview/Cargo.toml --lib --target aarch64-linux-android
