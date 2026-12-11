@@ -422,7 +422,7 @@ impl BootRenderer {
                 ui.ctx().set_visuals(egui::Visuals::dark());
                 egui::CentralPanel::default()
                     .frame(egui::Frame::NONE)
-                    .show_inside(ui, |ui| {
+                    .show(ui, |ui| {
                         let screen = ui.max_rect();
                         ui.painter().rect_filled(
                             screen,
@@ -494,9 +494,11 @@ impl BootRenderer {
                 size_in_pixels: size,
                 pixels_per_point: output.pixels_per_point,
             };
-            for (id, delta) in &output.textures_delta.set {
-                self.egui_renderer
-                    .update_texture(&self.device, &self.queue, *id, delta);
+            for (id, deltas) in &output.textures_delta.set {
+                for delta in deltas {
+                    self.egui_renderer
+                        .update_texture(&self.device, &self.queue, *id, delta);
+                }
             }
             let callbacks = self.egui_renderer.update_buffers(
                 &self.device,
@@ -525,7 +527,8 @@ impl BootRenderer {
                     &screen_descriptor,
                 );
             }
-            self.egui_pending_free = output.textures_delta.free;
+            self.egui_pending_free
+                .extend(output.textures_delta.free.iter().copied());
             callbacks
         } else {
             Vec::new()
