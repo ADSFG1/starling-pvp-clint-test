@@ -151,6 +151,12 @@ impl BootRenderer {
         } = Drawing::new(&device, &queue, config.format, gl, atlas, faces)?;
         let depth = super::Renderer::depth(&device, &config);
         let uploads = upload::Uploads::new(&device);
+        let egui_context = egui::Context::default();
+        let egui_renderer = egui_wgpu::Renderer::new(
+            &device,
+            config.format,
+            egui_wgpu::RendererOptions::default(),
+        );
         Ok(Self {
             instance,
             adapter,
@@ -168,12 +174,8 @@ impl BootRenderer {
             textures,
             detached: false,
             start_marker: None,
-            egui_context: egui::Context::default(),
-            egui_renderer: egui_wgpu::Renderer::new(
-                &device,
-                config.format,
-                egui_wgpu::RendererOptions::default(),
-            ),
+            egui_context,
+            egui_renderer,
             egui_enabled: false,
             egui_events: Vec::new(),
             egui_category: 0,
