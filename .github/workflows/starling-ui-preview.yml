@@ -1,0 +1,69 @@
+name: Starling UI preview
+
+on:
+  push:
+    branches: [work/egui-android-preview]
+  pull_request:
+    paths:
+      - "tools/starling-ui-preview/**"
+      - ".github/workflows/starling-ui-preview.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check preview app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the pinned Rust version
+        id: rust
+        run: echo "version=$(cat tools/ci/rust-version)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
+          targets: aarch64-linux-android
+      - name: Check desktop app
+        run: cargo check --manifest-path tools/starling-ui-preview/Cargo.toml --all-targets
+      - name: Check Android library
+        run: cargo check --manifest-path tools/starling-ui-preview/Cargo.toml --lib --target aarch64-linux-android
+
+  android-apk:
+    name: Build standalone Android preview APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install Android SDK platform, build-tools, and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Install the pinned Rust toolchain and Android target
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal --target aarch64-linux-android
+      - name: Install cargo-apk
+        run: cargo install cargo-apk --version 0.10.0 --locked
+      - name: Build standalone preview APK
+        working-directory: tools/starling-ui-preview
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/starling-ui-preview
+        run: |
+          cargo apk build --lib --target aarch64-linux-android
+          apk=$(find "$CARGO_TARGET_DIR" -type f -name '*.apk' -print -quit)
+          test -n "$apk" || { echo "cargo-apk completed without producing an APK"; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$apk" "$GITHUB_WORKSPACE/dist/starling-ui-preview-arm64-v8a.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starling-ui-preview-apk-arm64-v8a
+          path: dist/starling-ui-preview-arm64-v8a.apk
+          if-no-files-found: error
+          retention-days: 14
