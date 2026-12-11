@@ -38,6 +38,8 @@ horizon-system = { path = "../horizon-system" }
 horizon-threads = { path = "../horizon-threads" }
 horizon-world = { path = "../horizon-world" }
 ab_glyph = "0.2.32"
+egui = "0.38.0"
+egui-wgpu = { version = "0.38.0", default-features = false }
 base64 = "0.22"
 bytemuck = { version = "1.24", features = ["derive"] }
 # Sound (ALSA on Linux); the `audio` feature.
