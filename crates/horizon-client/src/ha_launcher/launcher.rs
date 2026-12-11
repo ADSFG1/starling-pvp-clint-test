@@ -533,8 +533,9 @@ impl ApplicationHandler for Launcher {
                         renderer.egui_pointer_moved(x, y);
                         match touch.phase {
                             TouchPhase::Started => renderer.egui_pointer_button(x, y, true),
-                            TouchPhase::Ended | TouchPhase::Cancelled =>
-                                renderer.egui_pointer_button(x, y, false),
+                            TouchPhase::Ended | TouchPhase::Cancelled => {
+                                renderer.egui_pointer_button(x, y, false)
+                            }
                             TouchPhase::Moved => {}
                         }
                     }
@@ -542,7 +543,7 @@ impl ApplicationHandler for Launcher {
                 } else {
                     self.touch_event(events, touch)
                 }
-            },
+            }
             WindowEvent::Focused(false) => {
                 crate::ha_launcher::diagnostics::heartbeat("launcher_background", || {
                     serde_json::json!({})
@@ -617,9 +618,12 @@ impl ApplicationHandler for Launcher {
                 {
                     self.catalog.config.launcher_ui_mode =
                         crate::ha_launcher::catalog::LauncherUiMode::Classic;
-                    self.catalog.config.save(&self.home).unwrap_or_else(|error| {
-                        log::warn!("Could not save Classic UI selection: {error}");
-                    });
+                    self.catalog
+                        .config
+                        .save(&self.home)
+                        .unwrap_or_else(|error| {
+                            log::warn!("Could not save Classic UI selection: {error}");
+                        });
                     Ok(())
                 } else if event.physical_key
                     == winit::keyboard::PhysicalKey::Code(winit::keyboard::KeyCode::Escape)
