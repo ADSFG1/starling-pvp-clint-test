@@ -450,10 +450,7 @@ impl BootRenderer {
                         .show(&ctx, |ui| {
                             egui::Frame::new()
                                 .fill(egui::Color32::from_rgb(22, 24, 32))
-                                .stroke(egui::Stroke::new(
-                                    1.0,
-                                    egui::Color32::from_rgb(72, 76, 94),
-                                ))
+                                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(72, 76, 94)))
                                 .corner_radius(14)
                                 .inner_margin(egui::Margin::same(12))
                                 .show(ui, |ui| {
