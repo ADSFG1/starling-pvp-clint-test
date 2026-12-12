@@ -12,7 +12,7 @@ _PATTERNS = (
     re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"),
     re.compile(r"(?im)(authorization\s*[:=]\s*)(?:bearer\s+)?[^\s,;]+"),
     re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/-]{12,}"),
-    re.compile(r"(?im)(\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|client[_-]?secret|keystore|store[_-]?password|key[_-]?password)\b\s*[=:]\s*)(['\"]?)[^\s'\"]+\2"),
+    re.compile(r"(?im)(\b(?:api[_-]?key|token|access[_-]?token|refresh[_-]?token|password|passwd|secret|client[_-]?secret|keystore|store[_-]?password|key[_-]?password)\b\s*[=:]\s*)(['\"]?)[^\s'\"]+\2"),
 )
 
 def redact(text: str) -> str:
