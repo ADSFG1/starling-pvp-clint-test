@@ -438,10 +438,12 @@ impl BootRenderer {
                 // the player opens the floating orb.
                 if self.egui_menu_open {
                     let screen = ctx.content_rect();
+                    // Keep the panel inside the available viewport, including portrait phones.
                     let panel_size = egui::vec2(
-                        (screen.width() - 36.0).clamp(560.0, 920.0),
-                        (screen.height() - 36.0).clamp(300.0, 620.0),
+                        (screen.width() - 24.0).clamp(200.0, 920.0).min(screen.width()),
+                        (screen.height() - 24.0).clamp(180.0, 620.0).min(screen.height()),
                     );
+                    let compact = screen.width() < 640.0;
                     egui::Area::new(egui::Id::new("starling-beta-panel"))
                         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
                         .order(egui::Order::Middle)
@@ -474,18 +476,28 @@ impl BootRenderer {
                                         );
                                     });
                                     ui.separator();
-                                    ui.columns(3, |columns| {
-                                        columns[0].heading("Categories");
-                                        egui::ScrollArea::vertical().show(&mut columns[0], |ui| {
-                                            for (index, label) in
-                                                ["Combat", "Visuals", "HUD", "Settings"]
-                                                    .into_iter()
-                                                    .enumerate()
-                                            {
+                                    let categories = ["Combat", "Visuals", "HUD", "Settings"];
+                                    let feature_sets: [&[&str]; 4] = [
+                                        &["Auto Totem", "Flight"],
+                                        &["Night Vision"],
+                                        &["CPS Counter", "Coordinates", "FPS Monitor"],
+                                        &["UI Scale", "Language"],
+                                    ];
+                                    let category = self.egui_category.min(categories.len() - 1);
+                                    let features = feature_sets[category];
+                                    let selected_index = self.egui_feature.min(features.len() - 1);
+                                    let selected_feature = features[selected_index];
+
+                                    if compact {
+                                        // Portrait phones use stacked selectors instead of
+                                        // squeezing three desktop columns into a narrow screen.
+                                        ui.heading("Categories");
+                                        ui.horizontal_wrapped(|ui| {
+                                            for (index, label) in categories.iter().enumerate() {
                                                 if ui
                                                     .selectable_label(
                                                         self.egui_category == index,
-                                                        label,
+                                                        *label,
                                                     )
                                                     .clicked()
                                                 {
@@ -494,20 +506,14 @@ impl BootRenderer {
                                                 }
                                             }
                                         });
-
-                                        columns[1].heading("Features");
-                                        let features = [
-                                            "Night Vision",
-                                            "CPS Counter",
-                                            "Coordinates",
-                                            "FPS Monitor",
-                                        ];
-                                        egui::ScrollArea::vertical().show(&mut columns[1], |ui| {
-                                            for (index, label) in features.into_iter().enumerate() {
+                                        ui.separator();
+                                        ui.heading("Features");
+                                        ui.horizontal_wrapped(|ui| {
+                                            for (index, label) in features.iter().enumerate() {
                                                 if ui
                                                     .selectable_label(
                                                         self.egui_feature == index,
-                                                        label,
+                                                        *label,
                                                     )
                                                     .clicked()
                                                 {
@@ -515,23 +521,169 @@ impl BootRenderer {
                                                 }
                                             }
                                         });
-
-                                        columns[2].heading("Feature settings");
-                                        egui::ScrollArea::vertical().show(&mut columns[2], |ui| {
-                                            let selected =
-                                                features[self.egui_feature.min(features.len() - 1)];
-                                            ui.label(selected);
+                                        ui.separator();
+                                        ui.heading("Feature settings");
+                                        ui.label(selected_feature);
+                                        if category == 3 {
+                                            if selected_index == 0 {
+                                                ui.label("Interface scale");
+                                                ui.radio_value(
+                                                    &mut self.egui_ui_scale,
+                                                    0,
+                                                    "Compact",
+                                                );
+                                                ui.radio_value(
+                                                    &mut self.egui_ui_scale,
+                                                    1,
+                                                    "Comfortable",
+                                                );
+                                            } else {
+                                                ui.label("Language");
+                                                ui.radio_value(
+                                                    &mut self.egui_language,
+                                                    0,
+                                                    "System",
+                                                );
+                                                ui.radio_value(
+                                                    &mut self.egui_language,
+                                                    1,
+                                                    "Arabic",
+                                                );
+                                                ui.radio_value(
+                                                    &mut self.egui_language,
+                                                    2,
+                                                    "English",
+                                                );
+                                            }
+                                        } else {
                                             ui.checkbox(
-                                                &mut self.egui_feature_enabled
-                                                    [self.egui_feature.min(3)],
+                                                &mut self.egui_feature_enabled[category]
+                                                    [selected_index],
                                                 "Enabled",
                                             );
-                                            ui.label("Beta interface preview");
-                                            ui.label(
-                                                "Feature controls are UI-only in this preview.",
+                                            if selected_feature == "CPS Counter" {
+                                                ui.label("Count clicks");
+                                                ui.radio_value(
+                                                    &mut self.egui_cps_mode,
+                                                    0,
+                                                    "Attack only",
+                                                );
+                                                ui.radio_value(
+                                                    &mut self.egui_cps_mode,
+                                                    1,
+                                                    "Attack + Build",
+                                                );
+                                            }
+                                        }
+                                        ui.label("Beta interface preview");
+                                        ui.label("Controls are preview-only in this build.");
+                                    } else {
+                                        ui.columns(3, |columns| {
+                                            columns[0].heading("Categories");
+                                            egui::ScrollArea::vertical().show(
+                                                &mut columns[0],
+                                                |ui| {
+                                                    for (index, label) in
+                                                        categories.iter().enumerate()
+                                                    {
+                                                        if ui
+                                                            .selectable_label(
+                                                                self.egui_category == index,
+                                                                *label,
+                                                            )
+                                                            .clicked()
+                                                        {
+                                                            self.egui_category = index;
+                                                            self.egui_feature = 0;
+                                                        }
+                                                    }
+                                                },
+                                            );
+
+                                            columns[1].heading("Features");
+                                            egui::ScrollArea::vertical().show(
+                                                &mut columns[1],
+                                                |ui| {
+                                                    for (index, label) in
+                                                        features.iter().enumerate()
+                                                    {
+                                                        if ui
+                                                            .selectable_label(
+                                                                self.egui_feature == index,
+                                                                *label,
+                                                            )
+                                                            .clicked()
+                                                        {
+                                                            self.egui_feature = index;
+                                                        }
+                                                    }
+                                                },
+                                            );
+
+                                            columns[2].heading("Feature settings");
+                                            egui::ScrollArea::vertical().show(
+                                                &mut columns[2],
+                                                |ui| {
+                                                    ui.label(selected_feature);
+                                                    if category == 3 {
+                                                        if selected_index == 0 {
+                                                            ui.label("Interface scale");
+                                                            ui.radio_value(
+                                                                &mut self.egui_ui_scale,
+                                                                0,
+                                                                "Compact",
+                                                            );
+                                                            ui.radio_value(
+                                                                &mut self.egui_ui_scale,
+                                                                1,
+                                                                "Comfortable",
+                                                            );
+                                                        } else {
+                                                            ui.label("Language");
+                                                            ui.radio_value(
+                                                                &mut self.egui_language,
+                                                                0,
+                                                                "System",
+                                                            );
+                                                            ui.radio_value(
+                                                                &mut self.egui_language,
+                                                                1,
+                                                                "Arabic",
+                                                            );
+                                                            ui.radio_value(
+                                                                &mut self.egui_language,
+                                                                2,
+                                                                "English",
+                                                            );
+                                                        }
+                                                    } else {
+                                                        ui.checkbox(
+                                                            &mut self.egui_feature_enabled
+                                                                [category][selected_index],
+                                                            "Enabled",
+                                                        );
+                                                        if selected_feature == "CPS Counter" {
+                                                            ui.label("Count clicks");
+                                                            ui.radio_value(
+                                                                &mut self.egui_cps_mode,
+                                                                0,
+                                                                "Attack only",
+                                                            );
+                                                            ui.radio_value(
+                                                                &mut self.egui_cps_mode,
+                                                                1,
+                                                                "Attack + Build",
+                                                            );
+                                                        }
+                                                    }
+                                                    ui.label("Beta interface preview");
+                                                    ui.label(
+                                                        "Controls are preview-only in this build.",
+                                                    );
+                                                },
                                             );
                                         });
-                                    });
+                                    }
                                 });
                         });
                 }
@@ -558,10 +710,7 @@ impl BootRenderer {
                         ui.painter().circle_stroke(
                             rect.center(),
                             26.0,
-                            egui::Stroke::new(
-                                2.0,
-                                egui::Color32::from_rgb(205, 190, 255),
-                            ),
+                            egui::Stroke::new(2.0, egui::Color32::from_rgb(205, 190, 255)),
                         );
                         ui.painter().text(
                             rect.center(),
