@@ -65,8 +65,6 @@ jobs:
           else
             python tools/check_public_tree.py --range HEAD
           fi
-      - name: Test offline research tooling
-        run: python -m unittest discover -s tests -v
       - name: Install Rust toolchain and the ALSA and udev headers the client links against
         if: steps.rust.outputs.required != 'false'
         env:
@@ -81,7 +79,7 @@ jobs:
         with:
           shared-key: lint
           save-if: ${{ github.ref == 'refs/heads/android' || github.ref == 'refs/heads/starling' || github.ref == 'refs/heads/sync-horizon-7' }}
-      - name: Check formatting and lint
+      - name: Check Rust formatting
         if: steps.rust.outputs.required != 'false'
         run: |
           cargo +stable fmt --all -- --check
@@ -89,6 +87,11 @@ jobs:
           find crates/horizon-client/src/game -name '*.rs' -print0 | xargs -0 rustup run stable rustfmt --edition 2024 --config skip_children=true --check
           rustup run stable rustfmt --edition 2024 --check crates/horizon-mod-api-gen/dispatch-tests/src/fixtures/*.rs crates/horizon-mod-api-gen/dispatch-tests/src/fixtures/*/*.rs
           rustup run stable rustfmt --edition 2024 --check crates/horizon-mod-wasm/wire-loopback/tests/wire_loopback/*.rs
+      - name: Test offline research tooling
+        run: python -m unittest discover -s tests -v
+      - name: Run Clippy
+        if: steps.rust.outputs.required != 'false'
+        run: |
           cargo +stable clippy --workspace --all-targets -- -D warnings
           # The server build (released as horizon-engine): the game without sound or controllers.
           cargo +stable clippy -p horizon-client -p horizon-game -p horizon-mod-host --all-targets --no-default-features -- -D warnings
