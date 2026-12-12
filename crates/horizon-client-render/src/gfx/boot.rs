@@ -48,14 +48,17 @@ pub struct BootRenderer {
     /// driver that dies opening it or in its first submit still sends the next start to OpenGL ES.
     start_marker: Option<std::path::PathBuf>,
     egui_context: egui::Context,
-    egui_renderer: egui_wgpu::Renderer,
+    egui_renderer: Option<egui_wgpu::Renderer>,
     egui_enabled: bool,
     egui_menu_open: bool,
     egui_orb_position: egui::Pos2,
     egui_events: Vec<egui::Event>,
     egui_category: usize,
     egui_feature: usize,
-    egui_feature_enabled: [bool; 4],
+    egui_feature_enabled: [[bool; 4]; 4],
+    egui_cps_mode: usize,
+    egui_ui_scale: usize,
+    egui_language: usize,
     egui_switch_to_classic: bool,
     egui_pending_free: Vec<egui::TextureId>,
 }
@@ -154,11 +157,6 @@ impl BootRenderer {
         let depth = super::Renderer::depth(&device, &config);
         let uploads = upload::Uploads::new(&device);
         let egui_context = egui::Context::default();
-        let egui_renderer = egui_wgpu::Renderer::new(
-            &device,
-            config.format,
-            egui_wgpu::RendererOptions::default(),
-        );
         Ok(Self {
             instance,
             adapter,
@@ -177,14 +175,17 @@ impl BootRenderer {
             detached: false,
             start_marker: None,
             egui_context,
-            egui_renderer,
+            egui_renderer: None,
             egui_enabled: false,
             egui_menu_open: false,
             egui_orb_position: egui::pos2(18.0, 150.0),
             egui_events: Vec::new(),
             egui_category: 0,
             egui_feature: 0,
-            egui_feature_enabled: [false; 4],
+            egui_feature_enabled: [[false; 4]; 4],
+            egui_cps_mode: 0,
+            egui_ui_scale: 0,
+            egui_language: 0,
             egui_switch_to_classic: false,
             egui_pending_free: Vec::new(),
         })
@@ -192,6 +193,13 @@ impl BootRenderer {
 
     /// Enable the optional egui launcher overlay without creating another surface or window.
     pub fn set_egui_enabled(&mut self, enabled: bool) {
+        if enabled && self.egui_renderer.is_none() {
+            self.egui_renderer = Some(egui_wgpu::Renderer::new(
+                &self.device,
+                self.config.format,
+                egui_wgpu::RendererOptions::default(),
+            ));
+        }
         self.egui_enabled = enabled;
         if !enabled {
             self.egui_events.clear();
@@ -577,10 +585,16 @@ impl BootRenderer {
             for (id, deltas) in &output.textures_delta.set {
                 for delta in deltas {
                     self.egui_renderer
+                        .as_mut()
+                        .expect("egui renderer is initialized when enabled")
                         .update_texture(&self.device, &self.queue, *id, delta);
                 }
             }
-            let callbacks = self.egui_renderer.update_buffers(
+            let callbacks = self
+                .egui_renderer
+                .as_mut()
+                .expect("egui renderer is initialized when enabled")
+                .update_buffers(
                 &self.device,
                 &self.queue,
                 &mut encoder,
@@ -601,7 +615,10 @@ impl BootRenderer {
                     })],
                     ..Default::default()
                 });
-                self.egui_renderer.render(
+                self.egui_renderer
+                    .as_mut()
+                    .expect("egui renderer is initialized when enabled")
+                    .render(
                     &mut pass.forget_lifetime(),
                     &paint_jobs,
                     &screen_descriptor,
@@ -619,7 +636,10 @@ impl BootRenderer {
         command_buffers.push(encoder.finish());
         crate::spans::startup::time("boot.submit", || self.queue.submit(command_buffers));
         for id in self.egui_pending_free.drain(..) {
-            self.egui_renderer.free_texture(&id);
+            self.egui_renderer
+                .as_mut()
+                .expect("egui renderer is initialized when enabled")
+                .free_texture(&id);
         }
         crate::spans::startup::time("boot.present", || self.queue.present(frame));
         if let Some(marker) = self.start_marker.take() {
