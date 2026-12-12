@@ -55,7 +55,7 @@ def build_incident_report(*, repository: str, workflow: str, run_id: int | str,
             "", f"### {_md(job.get('name', 'Unnamed job'))}",
             f"- Conclusion: {_md(job.get('conclusion', 'unknown'))}",
             f"- Failed step: {_md(job.get('failed_step', 'not provided'))}", "",
-            "\`\`\`text", bounded_log(str(job.get("log_excerpt", ""))), "\`\`\`",
+            (chr(96) * 3) + "text", bounded_log(str(job.get("log_excerpt", ""))), chr(96) * 3,
         ])
     if count == 0:
         lines.append("- No failed job details were supplied.")
