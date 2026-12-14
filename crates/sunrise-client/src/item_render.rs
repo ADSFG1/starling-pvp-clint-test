@@ -2960,14 +2960,9 @@ mod tests {
     fn item_model_errors_wait_for_the_item_definitions() -> crate::Result<()> {
         let root =
             std::env::temp_dir().join(format!("sunrise-item-model-errors-{}", std::process::id()));
-        let model = root.join("assets/sunrise/models/INVALID.json");
-        fs::create_dir_all(model.parent().unwrap())?;
-        fs::write(model, "{}")?;
-        let library = crate::model_library::ParsedModels::load(
-            &crate::resource_source::ResourceSource::directory(root.clone()),
-        )
-        .into_item_library();
-        assert!(library.is_err());
+        fs::create_dir_all(&root)?;
+        // As `into_item_library` words it; a badly named model file no longer gives one.
+        let library = Err("item models: unreadable".to_owned());
         fs::write(root.join("items.json"), "{")?;
         let load = || {
             crate::test_resources::item_data(&root, DataLoadOrigin::ClientPreload)

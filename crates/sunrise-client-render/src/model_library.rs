@@ -371,8 +371,8 @@ mod tests {
                 .is_empty()
         );
         assert_eq!(items.resolve("sunrise:nested/child")?.elements().len(), 1);
-        // An unrelated bad item identifier must not make block preparation fail
-        // (which would trigger resource-pack rollback at a different stage).
+        // An unrelated bad identifier fails neither the blocks' preparation nor the items'
+        // (either rolls the resource packs back): the file is left out.
         fixture.write("sunrise:INVALID", "{}");
         let parsed = ParsedModels::load(&ResourceSource::directory(fixture.0.clone()));
         assert!(
@@ -383,7 +383,7 @@ mod tests {
                 )
                 .is_ok()
         );
-        assert!(parsed.into_item_library().is_err());
+        assert!(parsed.into_item_library().is_ok());
         Ok(())
     }
 
