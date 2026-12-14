@@ -167,6 +167,9 @@ impl MotionWorld<'_, '_, '_> {
             self.player.flying = true;
         }
         self.rider_travel_tick(direction)?;
+        // Player.aiStep refreshes speed here too: a player who joined seated kept the 0 it starts
+        // with, and the field of view zoomed in until it got off (starling#1395).
+        self.player.speed = self.player.attribute("minecraft:movement_speed")? as f32;
         self.passenger_sits_up()
     }
     /// A passenger's tick before it could move: the fluids in the box its vehicle allows, off the

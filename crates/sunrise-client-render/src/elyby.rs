@@ -4,7 +4,7 @@
 //! shows them at once while it asks again; Skin Customization's Ely.by Skins turns it off
 //! (`elyby:off` in sunrise-player.txt).
 use crate::{offline_name, skins::Textures};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -45,6 +45,10 @@ pub fn parse(json: &str) -> Option<Textures> {
 /// The most names kept on disk: a session on a busy server does not grow the file without end.
 const KEPT_NAMES: usize = 512;
 
+/// The most names asked at once, each on a thread of its own: a server's player list names
+/// hundreds of players, and a phone ran out of threads and closed the game (#1375).
+const LOOKUPS: usize = 4;
+
 /// What Ely.by answered for a name: its skin, or None for a name without one.
 type Answer = Option<Textures>;
 
@@ -52,8 +56,14 @@ type Answer = Option<Textures>;
 pub struct Lookup {
     /// This session's answers, by the name in lower case (Ely.by tells names apart without case).
     answers: HashMap<String, Answer>,
-    /// Asked this session, not answered yet.
+    /// Asked this session, or waiting in `queue` to be.
     asked: HashSet<String>,
+    /// Names still to ask, in the order they were met.
+    queue: VecDeque<String>,
+    /// Names being asked now, at most [`LOOKUPS`].
+    running: usize,
+    /// How a name is asked ([`fetch`]; the tests put their own).
+    fetch: fn(&str) -> Option<Answer>,
     /// The answers kept on disk (`keep_in`), shown until this session's come.
     kept: HashMap<String, Answer>,
     file: Option<PathBuf>,
@@ -68,6 +78,9 @@ impl Default for Lookup {
         Self {
             answers: HashMap::new(),
             asked: HashSet::new(),
+            queue: VecDeque::new(),
+            running: 0,
+            fetch,
             kept: HashMap::new(),
             file: None,
             send,
@@ -105,19 +118,32 @@ impl Lookup {
             return answer.clone();
         }
         if self.asked.insert(key.clone()) {
-            let send = self.send.clone();
-            let ask = key.clone();
+            self.queue.push_back(key.clone());
+            self.ask_next();
+        }
+        self.kept.get(&key).cloned().flatten()
+    }
+
+    /// Asks the next names of the queue while fewer than [`LOOKUPS`] are being asked.
+    fn ask_next(&mut self) {
+        while self.running < LOOKUPS
+            && let Some(name) = self.queue.pop_front()
+        {
+            let (send, fetch, ask) = (self.send.clone(), self.fetch, name.clone());
             let asked = std::thread::Builder::new()
                 .name("ely.by".into())
                 .spawn(move || {
                     let answer = fetch(&ask);
                     let _ = send.send((ask, answer));
                 });
+            self.running += 1;
             if let Err(e) = asked {
+                // Counts as no answer, so what was kept stands and the name is not asked again.
                 log::warn!("Sunrise: Ely.by skin: {e}");
+                let _ = self.send.send((name, None));
+                return;
             }
         }
-        self.kept.get(&key).cloned().flatten()
     }
 
     /// Whether `name` waits for Ely.by with nothing kept to show meanwhile.
@@ -134,6 +160,7 @@ impl Lookup {
     fn receive(&mut self) {
         let mut changed = false;
         while let Ok((key, answer)) = self.done.try_recv() {
+            self.running = self.running.saturating_sub(1);
             // No answer: what was kept stands for this session.
             let answer = match answer {
                 Some(answer) => answer,
@@ -151,6 +178,7 @@ impl Lookup {
             }
             self.answers.insert(key, answer);
         }
+        self.ask_next();
         if changed && let Some(file) = &self.file {
             let names: serde_json::Map<String, serde_json::Value> = self
                 .kept
@@ -286,6 +314,39 @@ mod tests {
         next.send.send(("steve".into(), None)).unwrap();
         assert!(next.textures("steve").is_some_and(|t| t.slim));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A full server's player list: every name is answered, a few at a time (#1375).
+    #[test]
+    fn a_long_player_list_is_asked_a_few_names_at_a_time() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NOW: AtomicUsize = AtomicUsize::new(0);
+        static MOST: AtomicUsize = AtomicUsize::new(0);
+        let mut lookup = Lookup {
+            fetch: |_| {
+                MOST.fetch_max(NOW.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+                std::thread::sleep(std::time::Duration::from_millis(2));
+                NOW.fetch_sub(1, Ordering::SeqCst);
+                Some(None)
+            },
+            ..Lookup::default()
+        };
+        let names: Vec<String> = (0..60).map(|i| format!("player_{i}")).collect();
+        for name in &names {
+            lookup.textures(name);
+            assert!(lookup.running <= LOOKUPS);
+        }
+        assert!(lookup.waiting("player_59"), "still in the queue");
+        for _ in 0..5000 {
+            if lookup.answers.len() == names.len() {
+                break;
+            }
+            lookup.textures("player_0");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        assert_eq!(lookup.answers.len(), names.len());
+        assert!(MOST.load(Ordering::SeqCst) <= LOOKUPS);
+        assert_eq!((lookup.running, lookup.queue.len()), (0, 0));
     }
 
     #[test]

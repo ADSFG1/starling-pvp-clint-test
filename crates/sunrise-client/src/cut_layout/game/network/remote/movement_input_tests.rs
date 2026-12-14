@@ -253,6 +253,47 @@ fn free_direction_moves_where_the_stick_points() {
     });
 }
 
+/// A mod's stick (Sunrise's controllers mod moves the player from this event) on a server set to
+/// the D-pad: full speed ahead, not the stick's own angle and tilt (#1391).
+#[test]
+#[ignore = "daily"]
+fn a_mods_stick_moves_as_the_server_mode_says() {
+    struct Stick;
+    #[mod_api::__subscriptions]
+    impl Hooks for Stick {
+        fn movement_input_update(
+            &self,
+            _: &dyn ClientHost,
+            event: &mut MovementInputUpdateEvent<'_>,
+        ) {
+            event.input.move_vector = [0.1, 0.7];
+            event.input.key_presses.forward = true;
+        }
+    }
+    let mods = vec![mod_api::ModEntry::new("stick", Box::new(Stick))];
+    mod_platform::testing::with_mods(mods.into(), || {
+        with_client_game(|game| {
+            use sunrise_client::gamepad::ServerStick;
+            let server = connect(game);
+            game.set_last_connection_for_tests(Some(sunrise_hooks::connection::Server::new(
+                "example.test",
+                "movement-client",
+                false,
+            )));
+            game.client.settings.controller.server_stick = ServerStick::Analog;
+            reset_player(game, 20);
+            tick(game);
+            assert_eq!(game.player.as_ref().unwrap().move_vector, [0.1, 0.7]);
+            game.client.settings.controller.server_stick = ServerStick::Keys;
+            reset_player(game, 20);
+            tick(game);
+            assert_eq!(game.player.as_ref().unwrap().move_vector, [0.0, 1.0]);
+            assert_eq!(game.client.remote.as_ref().unwrap().last_input, 1);
+            server.shutdown();
+        });
+    });
+}
+
 #[path = "local_rotation_tests.rs"]
 pub(crate) mod local_rotation_tests;
 

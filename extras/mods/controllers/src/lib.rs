@@ -1487,21 +1487,19 @@ impl mod_api::Hooks for Controllers {
 
 /// Applies an analog stick `[x, z]` vector to `MovementInput`, deriving the directional
 /// `key_presses` booleans so vanilla systems reading `keyPresses` (such as
-/// `MovementTutorialStepInstance.onInput`) see controller movement.
+/// `MovementTutorialStepInstance.onInput`) see controller movement. The keys are those of the
+/// nearest of their eight directions: a thumb never pushes exactly ahead, and the slightest
+/// slant turned a boat, which steers by the keys, and told a server the player went sideways
+/// (starling#1391, starling#1395).
 fn apply_pad_move(input: &mut mod_api::MovementInput, [x, z]: [f32; 2]) {
     if input.move_vector == [0.0, 0.0] {
         input.move_vector = [x, z];
     }
-    if x > 0.0 {
-        input.key_presses.left = true;
-    } else if x < 0.0 {
-        input.key_presses.right = true;
-    }
-    if z > 0.0 {
-        input.key_presses.forward = true;
-    } else if z < 0.0 {
-        input.key_presses.backward = true;
-    }
+    let [forward, backward, left, right] = gamepad::eight_direction_keys([x, z]);
+    input.key_presses.forward |= forward;
+    input.key_presses.backward |= backward;
+    input.key_presses.left |= left;
+    input.key_presses.right |= right;
 }
 
 /// Entry point passed to `sunrise_game::BuiltInMod { hooks: sunrise_controllers::mod_hooks, .. }`.
@@ -1618,6 +1616,16 @@ mod asset_and_config_tests {
         assert!(back_right.key_presses.backward);
         assert!(!back_right.key_presses.left);
         assert!(!back_right.key_presses.forward);
+
+        // Ahead with the slant of a thumb is ahead, so a boat goes straight.
+        let mut ahead = mod_api::MovementInput {
+            move_vector: [0.0, 0.0],
+            key_presses: mod_api::MovementKeys::default(),
+        };
+        apply_pad_move(&mut ahead, [0.08, 0.97]);
+        assert_eq!(ahead.move_vector, [0.08, 0.97]);
+        assert!(ahead.key_presses.forward);
+        assert!(!ahead.key_presses.left && !ahead.key_presses.right);
     }
 
     #[test]

@@ -72,7 +72,15 @@ impl ParsedModels {
             .filter_map(|name| {
                 let (namespace, path) = name.strip_prefix("assets/")?.split_once('/')?;
                 let path = path.strip_prefix("models/")?.strip_suffix(".json")?;
-                Some((format!("{namespace}:{path}"), name))
+                let id = format!("{namespace}:{path}");
+                // A pack's file whose name is no identifier (a capital, a space) is left out, as
+                // the packs' listing leaves it out in vanilla: one stopped the whole game at its
+                // start ("item models: invalid resource identifier", starling#1374).
+                if sunrise_assets::item_model::identifier(&id).is_err() {
+                    log::warn!("Sunrise: ignored model with an invalid name: {name}");
+                    return None;
+                }
+                Some((id, name))
             })
             .collect();
         let parsed = crate::par::par_map(&files, |(_, path)| read_model(source, path, loaders));
@@ -228,6 +236,26 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    /// A pack with a badly named model loads without it (starling#1374).
+    #[test]
+    fn a_model_file_with_an_invalid_name_is_left_out() -> Result<()> {
+        let fixture = Fixture(
+            std::env::temp_dir().join(format!("sunrise-badly-named-model-{}", std::process::id())),
+        );
+        fixture.write("demo:item/Copy of sword (1)", r#"{"textures":{}}"#);
+        fixture.write(
+            "demo:item/sword",
+            r#"{"textures":{"layer0":"demo:item/sword"}}"#,
+        );
+        let parsed = ParsedModels::load(&ResourceSource::directory(fixture.0.clone()));
+        assert_eq!(
+            parsed.models.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["demo:item/sword"]
+        );
+        parsed.into_item_library()?;
+        Ok(())
     }
 
     #[test]

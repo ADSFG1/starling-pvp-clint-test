@@ -474,11 +474,16 @@ impl crate::game::ClientGame<'_> {
             MouseButton::Middle => &["key.pickItem", "key.spectatorHotbar"],
             _ => return Ok(()),
         };
+        // Starling: a finger's attack or use is never toggled. With the Attack or Use option on
+        // Toggle, one tap kept placing blocks wherever the player looked until the next one
+        // (#1423); the touch buttons have a toggle of their own.
+        let finger = self.client.input_mode == sunrise_client::input_mode::InputMode::Touch;
         for name in names {
             let slot =
                 sunrise_client::keybinds::VanillaMappingSlot::by_name(name).expect("known mapping");
-            let enabled = sunrise_client::keymapping::toggle_index(slot)
-                .is_some_and(|i| self.toggle_options()[i]);
+            let enabled = !finger
+                && sunrise_client::keymapping::toggle_index(slot)
+                    .is_some_and(|i| self.toggle_options()[i]);
             self.client
                 .vanilla_mappings
                 .state_mut(slot)

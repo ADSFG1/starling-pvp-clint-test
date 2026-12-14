@@ -4286,6 +4286,8 @@ mod tests {
             w.rider_tick([0.0, 0.0]).unwrap();
             assert_eq!(w.player.fall_distance, 0.0);
             assert!(!w.player.ground.on_ground);
+            // Joined seated: the speed is the attribute's, not the 0 it started with.
+            assert_eq!(w.player.speed, 0.1);
             fell.push(w.player.velocity.y);
         }
         assert!((fell[0] - -0.005).abs() < 1e-6, "{fell:?}");

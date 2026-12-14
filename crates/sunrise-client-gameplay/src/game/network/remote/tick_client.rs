@@ -254,6 +254,33 @@ impl crate::game::ClientGame<'_> {
             r.starling.steer_yaw = steer;
         }
         let mut packet_keys = self.update_movement_input(keys);
+        // Starling: the stick of Sunrise's controllers mod comes with that event. On a server it
+        // moves as the player picked too: it stayed analog there whatever they picked, and the
+        // game never asked them when the server pulled it back (#1391).
+        let steer = match packet_keys.analog.filter(|v| *v != keys.direction()) {
+            Some(pushed) if playing && pushed != [0.0, 0.0] => {
+                self.stick_used();
+                let steer = if mode == sunrise_client::gamepad::ServerStick::Free {
+                    self.stick_steer(Some(pushed))
+                } else {
+                    None
+                };
+                if mode != sunrise_client::gamepad::ServerStick::Analog {
+                    packet_keys.analog = None;
+                }
+                if steer.is_some() {
+                    packet_keys.forward = true;
+                    packet_keys.backward = false;
+                    packet_keys.left = false;
+                    packet_keys.right = false;
+                }
+                if let Some(r) = self.client.remote.as_mut() {
+                    r.starling.steer_yaw = steer;
+                }
+                steer
+            }
+            _ => steer,
+        };
         // LocalPlayer.aiStep -> Tutorial.onInput(this.input): runs after input.tick() and
         // MovementInputUpdateEvent so mod-injected key_presses advance the movement tutorial.
         if playing && crate::game::tutorial::movement_keys_advance_tutorial(&packet_keys) {

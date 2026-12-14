@@ -487,11 +487,11 @@ pub fn sign_in_ely(username: String, password: String, otp: String) {
 }
 
 /// The platform keeps the game in the foreground while this lives (Android's WorkService): the
-/// sign-in waits on the browser, a download on the network, and a phone may cut a background
-/// app's internet or end it meanwhile.
-struct KeepWorking(String);
+/// sign-in waits on the browser, a download on the network, the preparation on Java for minutes,
+/// and a phone may cut a background app's internet or end it meanwhile.
+pub(crate) struct KeepWorking(String);
 impl KeepWorking {
-    fn new(reason: &str, line: &str) -> Self {
+    pub(crate) fn new(reason: &str, line: &str) -> Self {
         crate::platform::keep_working(reason, line, true);
         Self(reason.to_owned())
     }

@@ -101,9 +101,14 @@ pub fn start(resources: PathBuf) {
         }
         *stage = Stage::Java(0, runtime.size, started);
     }
+    // Asked for now, while the game is in front: Android refuses it from the background. Without
+    // it a player who left the app during the minutes this takes on a slow phone came back to a
+    // closed game, to prepare from the start.
+    let working = crate::accounts::KeepWorking::new("prepare", "Preparing the game files");
     let spawned = std::thread::Builder::new()
         .name("preparer".into())
         .spawn(move || {
+            let _working = working;
             let result = run(&resources, started);
             *shared() = match result {
                 Ok(()) => {
