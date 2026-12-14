@@ -196,17 +196,24 @@ pub fn flush() {
     }
     let _ = rx.recv_timeout(Duration::from_millis(500));
 }
+/// The session before this one. The game moves its record aside as it starts (`initialize`); the
+/// launcher starts none, so there the last session's is still the current one.
+fn last_session(home: &Path) -> Option<Value> {
+    let playing = STATE.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+    let read = |name: &str| {
+        let data = fs::read(home.join("performance").join(name)).ok()?;
+        serde_json::from_slice::<Value>(&data).ok()
+    };
+    (!playing)
+        .then(|| read("current-session.json"))
+        .flatten()
+        .or_else(|| read("previous-session.json"))
+}
 pub fn previous_unclean(home: &Path) -> bool {
-    fs::read(home.join("performance/previous-session.json"))
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-        .is_some_and(|v| v["clean_exit"] != true)
+    last_session(home).is_some_and(|v| v["clean_exit"] != true)
 }
 pub fn summary(home: &Path) -> String {
-    let previous = fs::read(home.join("performance/previous-session.json"))
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
-    match previous {
+    match last_session(home) {
         Some(v) if v["clean_exit"] != true => format!("No completion record for the previous session; last phase: {}. Android may stop background apps without a completion record. This alone does not indicate a crash.", v["phase"].as_str().unwrap_or("unknown")),
         _ => "Export one diagnostic ZIP to send with your report. It includes local logs, Android exit history and retained performance recordings. Review before sharing.".into(),
     }
@@ -590,6 +597,8 @@ mod tests {
             r#"{"phase":"prior_world","clean_exit":false}"#,
         )
         .unwrap();
+        // The launcher, before the game starts: the last session is the current record.
+        assert!(summary(&home).contains("prior_world"));
         initialize(&home, json!({"model":"probe"})).unwrap();
         heartbeat("in_world", || json!({"backend":"Vulkan"}));
         heartbeat("in_world", || {
@@ -619,6 +628,9 @@ mod tests {
         .unwrap();
         assert_eq!(failed["clean_exit"], false);
         STATE.lock().unwrap().take();
+        // Back in the launcher: the session that just failed, not the one before it.
+        assert!(previous_unclean(&home));
+        assert!(summary(&home).contains("in_world"));
         fs::remove_dir_all(home).unwrap();
     }
     #[test]
