@@ -679,6 +679,20 @@ impl Drop for Renderer {
         if !self.device_lost() {
             return;
         }
+        // Starling: an Android window takes one surface at a time, so one left alive here failed
+        // every renderer after it ("AndroidSurface failed: ERROR_NATIVE_WINDOW_IN_USE_KHR"): a
+        // shader pack that lost the device closed the game instead of being turned off (#1399,
+        // #1375). wgpu-hal's fork lets a swapchain go under an acquired frame.
+        if cfg!(target_os = "android") && !std::thread::panicking() {
+            self.frame_gen.stop();
+            self.queue.wait();
+            self.surface = None;
+            *self
+                .spare_surface
+                .get_mut()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            return;
+        }
         std::mem::forget(self.surface.take());
         std::mem::forget(
             self.spare_surface

@@ -28,6 +28,10 @@ pub(super) fn encode_stack(
         |registry, name| hub.sync.id(registry, name),
         &Some(stack.clone()),
     )?;
+    if stack.item <= 0 {
+        // The template of an item nobody registered fails the packet.
+        return None;
+    }
     Some(Particle {
         id,
         data: Some(ParticleData::Item(stack)),

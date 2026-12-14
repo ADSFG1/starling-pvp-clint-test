@@ -2201,12 +2201,12 @@ fn template_from_with(tag: &Tag, effects: Option<&Arc<[Admitted]>>) -> Option<It
         return None;
     }
     let (damage, extra) = decode_components_inner(tag.get("components"), true, effects);
-    Some(ItemStack {
+    Some(crate::item_nbt::named_potion_repaired(ItemStack {
         item: Arc::from(id.as_ref()),
         count: count as u32,
         damage,
         extra,
-    })
+    }))
 }
 /// The stack a `show_item` hover event holds (`HoverEvent.ShowItem`): its
 /// `{id, count?, components?}` object.

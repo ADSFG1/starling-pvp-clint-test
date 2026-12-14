@@ -769,6 +769,8 @@ pub(crate) fn network_stack_projecting(
                 .charged
                 .iter()
                 .map(|c| network_stack_projecting(item_id, synced_id, c, projected))
+                // A template with no item fails the whole packet on the other side.
+                .filter(|c| c.item > 0)
                 .collect();
             stack.added.push((
                 sunrise_protocol::item::component::CHARGED_PROJECTILES,
@@ -789,6 +791,7 @@ pub(crate) fn network_stack_projecting(
                         network_stack_projecting(item_id, synced_id, s, projected),
                     )
                 })
+                .filter(|(_, s)| s.item > 0)
                 .collect();
             // The saved list names only the filled slots; the codec counts them
             // all, from the first to the last that holds one.
@@ -816,6 +819,8 @@ pub(crate) fn network_stack_projecting(
                 .bundle_contents
                 .iter()
                 .map(|c| network_stack_projecting(item_id, synced_id, c, projected))
+                // A template with no item fails the whole packet on the other side.
+                .filter(|c| c.item > 0)
                 .collect();
             stack.added.push((
                 sunrise_protocol::item::component::BUNDLE_CONTENTS,
@@ -1400,6 +1405,32 @@ mod tests {
             received.component(component::CUSTOM_NAME),
             Some(&Component::Text(name))
         );
+    }
+
+    /// An item with no registry id inside a bundle or a shulker box is left out:
+    /// its template would fail the whole packet and drop the player (#1420).
+    #[test]
+    fn a_nested_item_without_an_id_is_not_sent() {
+        let item_id = |name: &str| if name == "minecraft:gone" { 0 } else { 7 };
+        let mut held = ItemStack::new("minecraft:bundle", 1);
+        held.data_mut().bundle_contents = vec![
+            ItemStack::new("minecraft:gone", 1),
+            ItemStack::new("minecraft:stone", 1),
+        ];
+        held.data_mut().container = vec![(0, ItemStack::new("minecraft:gone", 1))];
+        let sent = stack_to_network(item_id, |_, _| None, &Some(held));
+        let Some(Component::Stacks(contents)) = sent
+            .as_ref()
+            .and_then(|s| s.component(component::BUNDLE_CONTENTS))
+        else {
+            panic!("the bundle keeps its contents");
+        };
+        assert_eq!(contents.len(), 1);
+        let mut writer = Writer::new();
+        sunrise_protocol::item::Slot::write(&sent, &mut writer);
+        let mut reader = Reader::new(&writer.data);
+        assert!(sunrise_protocol::item::Slot::read(&mut reader).is_ok());
+        assert_eq!(reader.remaining(), 0);
     }
 
     #[test]

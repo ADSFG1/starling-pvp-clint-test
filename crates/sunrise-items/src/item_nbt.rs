@@ -267,7 +267,24 @@ pub(crate) fn item_from_nbt_with_effects(
         }
         components => components,
     };
-    Some(decode_item_fields(&id, count, components, effects))
+    Some(named_potion_repaired(decode_item_fields(
+        &id, count, components, effects,
+    )))
+}
+
+/// Up to 0.9.0 a drinking witch held its potion as an item of the potion's own
+/// name (`minecraft:healing`), and a kill could drop it. No such item exists, so
+/// a world that kept one reads it as the bottle it was meant to be.
+pub(crate) fn named_potion_repaired(mut stack: crate::items::ItemStack) -> crate::items::ItemStack {
+    let potion = match &*stack.item {
+        "minecraft:water_breathing" => "minecraft:water_breathing",
+        "minecraft:fire_resistance" => "minecraft:fire_resistance",
+        "minecraft:healing" => "minecraft:healing",
+        "minecraft:swiftness" => "minecraft:swiftness",
+        _ => return stack,
+    };
+    stack.item = Arc::from("minecraft:potion");
+    stack.with_potion(potion)
 }
 
 fn decode_item_fields(
@@ -499,6 +516,28 @@ mod tests {
         assert_eq!(read("nexo:ruby").map(|s| s.item), Some("nexo:ruby".into()));
         assert!(read("air").is_none());
         assert!(read("Stone").is_none(), "not a valid identifier");
+    }
+
+    /// A witch of 0.9.0 dropped `minecraft:healing` itself, and a shulker box or a
+    /// bundle could keep it (#1420).
+    #[test]
+    fn an_old_witch_drop_reads_as_its_potion() {
+        let healing = Tag::compound([("id", string("minecraft:healing"))]);
+        let stack = item_from_nbt(&healing).unwrap();
+        assert_eq!(&*stack.item, "minecraft:potion");
+        assert_eq!(stack.potion(), Some("minecraft:healing"));
+        let row = Tag::compound([("slot", Tag::Int(0)), ("item", healing)]);
+        let shulker = item_from_nbt(&Tag::compound([
+            ("id", string("minecraft:shulker_box")),
+            (
+                "components",
+                Tag::compound([("minecraft:container", Tag::List(vec![row]))]),
+            ),
+        ]))
+        .unwrap();
+        let (_, kept) = &shulker.data().unwrap().container[0];
+        assert_eq!(&*kept.item, "minecraft:potion");
+        assert_eq!(kept.potion(), Some("minecraft:healing"));
     }
 
     #[test]

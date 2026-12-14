@@ -898,7 +898,7 @@ impl crate::game::ClientGame<'_> {
     /// boat on a client: `status`, the two `applyEffectsFromBlocks` (a boat
     /// above a column may splash; the boat the player drives is lifted or
     /// dragged by a column it is inside) and `tickBubbleColumn`'s wobble from
-    /// the synched bubble time, followed by the oars on boats this client does not drive.
+    /// the synched bubble time, followed by the oars.
     pub(in crate::game) fn tick_remote_boat_bubbles(&mut self) {
         for i in 0..self.common.entities.boats.len() {
             let driven = self.controls_vehicle(self.common.entities.boats[i].core.id);
@@ -934,12 +934,12 @@ impl crate::game::ClientGame<'_> {
                 i,
                 sunrise_gameplay_common::game::boats_common::Boat::tick_bubble_wobble,
             );
-            if !driven {
-                self.common
-                    .entities
-                    .boats
-                    .update(i, |b| Self::tick_boat_paddles(b, &mut self.client.audio.0));
-            }
+            // Starling: the driven boat's too. `tick_boat` is shared code now and no longer
+            // advances them, so the oars of the player's own boat stood still (#1405).
+            self.common
+                .entities
+                .boats
+                .update(i, |b| Self::tick_boat_paddles(b, &mut self.client.audio.0));
         }
     }
 
