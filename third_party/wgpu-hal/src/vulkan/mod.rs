@@ -467,8 +467,29 @@ bitflags::bitflags!(
         /// As such, we need to make sure all calls to vkCmdFillBuffer are aligned to 16 bytes
         /// if they cover a range of 4096 bytes or more.
         const FORCE_FILL_BUFFER_WITH_SIZE_GREATER_4096_ALIGNED_OFFSET_16 = 0x4;
+        /// Sunrise: one pipeline is compiled at a time (`device::compiling`). The Adreno 610's and
+        /// 710's compiler crashes now and then (`LoadQGLCProgram` in `libllvm-glnext.so`) where
+        /// several threads compile a shader pack's programs at once.
+        const SERIAL_PIPELINE_COMPILES = 0x8;
     }
 );
+
+/// Whether `gpu` takes [`Workarounds::SERIAL_PIPELINE_COMPILES`]: the Adreno 610 and 710 and their
+/// neighbours, which share the driver's compiler. An Adreno 740 compiles on eight threads without it.
+fn compiles_serially(gpu: &str) -> bool {
+    ["Adreno (TM) 61", "Adreno (TM) 71"]
+        .iter()
+        .any(|family| gpu.starts_with(family))
+}
+
+#[cfg(test)]
+#[test]
+fn only_the_small_adrenos_compile_one_pipeline_at_a_time() {
+    assert!(compiles_serially("Adreno (TM) 610"));
+    assert!(compiles_serially("Adreno (TM) 710"));
+    assert!(!compiles_serially("Adreno (TM) 740"));
+    assert!(!compiles_serially("Mali-G57 MC2"));
+}
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 struct AttachmentKey {
