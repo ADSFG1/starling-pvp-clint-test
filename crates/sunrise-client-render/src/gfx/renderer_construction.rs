@@ -892,7 +892,10 @@ impl Renderer {
             sprite_mips,
             &sprite_textures,
             split,
-            animate::SpriteAnimator::compute(&adapter, &device),
+            animate::SpriteAnimator::compute(&adapter, &device) && {
+                let info = adapter.get_info();
+                !device::compute_blackens_sprites(info.backend, &info.name)
+            },
         );
         let active_layer_words = animations.active_layer_words();
         let sprite_unused = device

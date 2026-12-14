@@ -5,7 +5,27 @@
 #[allow(unused_imports)]
 use super::*;
 // The device's Starling checks live in gfx/device/starling.rs since the move out of Sunrise's files.
-use crate::gfx::device::{renders_depth, rogue_vulkan_crashes};
+use crate::gfx::device::{compute_blackens_sprites, renders_depth, rogue_vulkan_crashes};
+
+/// PowerVR's OpenGL ES turned the terrain black at the first animated sprite (#1382).
+#[test]
+fn powervr_opengl_animates_its_sprites_on_the_cpu() {
+    use wgpu::Backend;
+    assert!(compute_blackens_sprites(
+        Backend::Gl,
+        "PowerVR Rogue GE8320"
+    ));
+    assert!(compute_blackens_sprites(
+        Backend::Gl,
+        "PowerVR Rogue GE8300"
+    ));
+    assert!(!compute_blackens_sprites(
+        Backend::Vulkan,
+        "PowerVR BXM-8-256"
+    ));
+    assert!(!compute_blackens_sprites(Backend::Gl, "Mali-G57 MC2"));
+    assert!(!compute_blackens_sprites(Backend::Gl, "Adreno (TM) 610"));
+}
 
 #[test]
 pub(super) fn a_clamped_shadow_view_keeps_what_lies_toward_the_light() {

@@ -82,3 +82,11 @@ pub(crate) async fn vulkan_gpu_name(window: &Arc<Window>) -> Option<String> {
 pub(crate) fn rogue_vulkan_crashes(gpu: &str) -> bool {
     gpu.contains("PowerVR Rogue")
 }
+
+/// PowerVR's OpenGL ES (GE8320 drivers 1.9 to 1.15, GE8300): a compute shader writing some layers
+/// of the block sprites' array leaves every layer it does not write black. The world came in
+/// textured and turned black at the first animated sprite, all but the water the shader draws
+/// (#1382, #1406, #1230). There the animations are mixed on the CPU and copied in (`animate.rs`).
+pub(crate) fn compute_blackens_sprites(backend: wgpu::Backend, gpu: &str) -> bool {
+    backend == wgpu::Backend::Gl && gpu.contains("PowerVR")
+}
