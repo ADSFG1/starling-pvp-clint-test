@@ -1107,8 +1107,9 @@ mod input {
         // Some phones (a Realme 3's Android 10, #994) send a mouse's right button as the Back key,
         // which opened the pause menu instead of placing a block: as SDL does, a Back key that
         // comes from a mouse is its right button. The button's state keeps one press each way, so
-        // a phone that also reports it in the motion's buttons doesn't press it twice.
-        if code == KEYCODE_BACK && source & SOURCE_MOUSE != 0 {
+        // a phone that also reports it in the motion's buttons doesn't press it twice. While the
+        // game holds the pointer, Android gives the key the captured mouse's source (#1260, #1381).
+        if code == KEYCODE_BACK && source & (SOURCE_MOUSE | SOURCE_MOUSE_RELATIVE) != 0 {
             let mut mouse = MOUSE.lock().unwrap_or_else(|e| e.into_inner());
             if mouse.taken {
                 let held = mouse.buttons & RIGHT_BUTTON != 0;
