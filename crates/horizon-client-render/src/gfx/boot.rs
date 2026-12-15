@@ -750,7 +750,7 @@ impl BootRenderer {
                     &mut encoder,
                     &paint_jobs,
                     &screen_descriptor,
-                    );
+                );
             {
                 let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Starling egui overlay"),
