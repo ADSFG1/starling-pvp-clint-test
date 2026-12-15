@@ -440,8 +440,12 @@ impl BootRenderer {
                     let screen = ctx.content_rect();
                     // Keep the panel inside the available viewport, including portrait phones.
                     let panel_size = egui::vec2(
-                        (screen.width() - 24.0).clamp(200.0, 920.0).min(screen.width()),
-                        (screen.height() - 24.0).clamp(180.0, 620.0).min(screen.height()),
+                        (screen.width() - 24.0)
+                            .clamp(200.0, 920.0)
+                            .min(screen.width()),
+                        (screen.height() - 24.0)
+                            .clamp(180.0, 620.0)
+                            .min(screen.height()),
                     );
                     let compact = screen.width() < 640.0;
                     egui::Area::new(egui::Id::unique("starling-beta-panel"))
@@ -765,10 +769,10 @@ impl BootRenderer {
                     .as_mut()
                     .expect("egui renderer is initialized when enabled")
                     .render(
-                    &mut pass.forget_lifetime(),
-                    &paint_jobs,
-                    &screen_descriptor,
-                );
+                        &mut pass.forget_lifetime(),
+                        &paint_jobs,
+                        &screen_descriptor,
+                    );
             }
             self.egui_pending_free
                 .extend(output.textures_delta.free.iter().copied());
