@@ -745,12 +745,12 @@ impl BootRenderer {
                 .as_mut()
                 .expect("egui renderer is initialized when enabled")
                 .update_buffers(
-                &self.device,
-                &self.queue,
-                &mut encoder,
-                &paint_jobs,
-                &screen_descriptor,
-            );
+                    &self.device,
+                    &self.queue,
+                    &mut encoder,
+                    &paint_jobs,
+                    &screen_descriptor,
+                    );
             {
                 let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Starling egui overlay"),
