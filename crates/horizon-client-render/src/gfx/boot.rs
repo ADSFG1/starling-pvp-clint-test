@@ -768,11 +768,7 @@ impl BootRenderer {
                 self.egui_renderer
                     .as_mut()
                     .expect("egui renderer is initialized when enabled")
-                    .render(
-                        &mut pass.forget_lifetime(),
-                        &paint_jobs,
-                        &screen_descriptor,
-                    );
+                    .render(&mut pass.forget_lifetime(), &paint_jobs, &screen_descriptor);
             }
             self.egui_pending_free
                 .extend(output.textures_delta.free.iter().copied());
