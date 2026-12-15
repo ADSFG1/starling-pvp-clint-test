@@ -698,10 +698,10 @@ impl BootRenderer {
                             egui::Vec2::splat(58.0),
                             egui::Sense::click_and_drag(),
                         );
-                        if response.dragged() {
-                            if let Some(pointer) = response.interact_pointer_pos() {
-                                self.egui_orb_position = pointer - rect.size() * 0.5;
-                            }
+                        if response.dragged()
+                            && let Some(pointer) = response.interact_pointer_pos()
+                        {
+                            self.egui_orb_position = pointer - rect.size() * 0.5;
                         }
                         ui.painter().circle_filled(
                             rect.center(),
