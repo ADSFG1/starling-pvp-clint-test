@@ -467,27 +467,33 @@ bitflags::bitflags!(
         /// As such, we need to make sure all calls to vkCmdFillBuffer are aligned to 16 bytes
         /// if they cover a range of 4096 bytes or more.
         const FORCE_FILL_BUFFER_WITH_SIZE_GREATER_4096_ALIGNED_OFFSET_16 = 0x4;
-        /// Sunrise: one pipeline is compiled at a time (`device::compiling`). The Adreno 610's and
-        /// 710's compiler crashes now and then (`LoadQGLCProgram` in `libllvm-glnext.so`) where
-        /// several threads compile a shader pack's programs at once.
+        /// Sunrise: one pipeline is compiled at a time (`device::compiling`). The compiler of the
+        /// Adreno 610, 710 and 725 crashes now and then (`LoadQGLCProgram` in `libllvm-glnext.so`)
+        /// where several threads compile a shader pack's programs at once.
         const SERIAL_PIPELINE_COMPILES = 0x8;
     }
 );
 
-/// Whether `gpu` takes [`Workarounds::SERIAL_PIPELINE_COMPILES`]: the Adreno 610 and 710 and their
-/// neighbours, which share the driver's compiler. An Adreno 740 compiles on eight threads without it.
+/// Whether `gpu` takes [`Workarounds::SERIAL_PIPELINE_COMPILES`]: every Adreno from the 600s up to
+/// the 730. The 610, 710 and 725 crashed with drivers from January to December 2025 (#1399, #1413,
+/// #1428); an Adreno 740 compiles on eight threads without it.
 fn compiles_serially(gpu: &str) -> bool {
-    ["Adreno (TM) 61", "Adreno (TM) 71"]
-        .iter()
-        .any(|family| gpu.starts_with(family))
+    gpu.strip_prefix("Adreno (TM) ")
+        .and_then(|model| model.get(..3))
+        .and_then(|model| model.parse::<u32>().ok())
+        .is_some_and(|model| (600..740).contains(&model))
 }
 
 #[cfg(test)]
 #[test]
 fn only_the_small_adrenos_compile_one_pipeline_at_a_time() {
     assert!(compiles_serially("Adreno (TM) 610"));
+    assert!(compiles_serially("Adreno (TM) 642L"));
     assert!(compiles_serially("Adreno (TM) 710"));
+    assert!(compiles_serially("Adreno (TM) 725"));
     assert!(!compiles_serially("Adreno (TM) 740"));
+    assert!(!compiles_serially("Adreno (TM) 830"));
+    assert!(!compiles_serially("Adreno (TM) 506"));
     assert!(!compiles_serially("Mali-G57 MC2"));
 }
 
