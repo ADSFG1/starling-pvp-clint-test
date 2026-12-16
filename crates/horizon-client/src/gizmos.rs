@@ -594,14 +594,12 @@ mod tests {
     fn targeted_hitbox_uses_red_for_the_full_outline() {
         let mut g = Gizmos::default();
         g.hitbox_with_target([0.5, 64.0, 0.5], (0.6, 1.8), 1.62, true, (0.0, 0.0), true);
-        assert!(g.lines[..12].iter().all(|line| line.color == RED));
-        assert_eq!(g.lines[12].color, RED);
+        assert!(g.lines[..24].iter().all(|line| line.color == RED));
         assert_eq!(g.lines[24].color, BLUE);
 
         let mut g = Gizmos::default();
         g.hitbox_with_target([0.5, 64.0, 0.5], (0.6, 1.8), 1.62, true, (0.0, 0.0), false);
-        assert!(g.lines[..12].iter().all(|line| line.color == WHITE));
-        assert_eq!(g.lines[12].color, RED);
+        assert!(g.lines[..24].iter().all(|line| line.color == WHITE));
     }
 
     #[test]
