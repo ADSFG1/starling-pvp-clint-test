@@ -18,11 +18,12 @@
 - **Imported layouts (Zalith Launcher 2, MojoLauncher, PojavLauncher)** keep their colours, joystick look, labels and places around a camera cutout, hold up to 64 buttons, and stay in use after Options closes.
 - **Use and Attack on Toggle:** a tap no longer keeps placing blocks wherever you look.
 - **Mouse:** the right button works while playing on phones that send it as the Back key.
+- **F2 on the touch keyboard** takes a screenshot, with chat open too.
 
 ### Graphics
 
 - **PowerVR on OpenGL ES:** block textures are animated another way, for the phones where the terrain turned black a second after loading.
-- **Adreno 610 and 710:** shader packs compile one program at a time, against a crash in the driver. The first load of a pack may take longer there.
+- **Adreno 600s up to the 730:** shader packs compile one program at a time, against a crash in the driver when a pack loads. The first load of a pack may take longer there.
 - **A shader pack too heavy for the phone** is turned off when the graphics driver stops, instead of closing the game.
 - **Vulkan picked in the launcher** is Vulkan, instead of going to OpenGL ES without a word.
 - **Launcher text and pictures** no longer get mixed up on long pages.
@@ -34,4 +35,5 @@
 - **Worlds that disconnected every time** over a potion dropped by a witch in 0.9.0 open again.
 - **Boats:** the oars move and sound again, and joining a world already seated in one no longer zooms the view in.
 - **Mods with their own compatibility bridge,** such as Sunrise Tweaks, compile.
+- **Native mods that change input, the HUD, chat or the camera** can now be built by the store, and mods with their own modules no longer fail there.
 - **The launcher** tells how your last session ended, not the one before it.
