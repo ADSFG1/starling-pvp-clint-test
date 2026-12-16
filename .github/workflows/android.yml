@@ -106,14 +106,22 @@ jobs:
           free -h
           echo "CARGO_BUILD_JOBS=3" >> "$GITHUB_ENV"
       # Where build_apk.py keeps its debug key (alias horizon-debug, password android).
-      - name: Unpack the debug key
-        if: env.RELEASE_BUILD != 'true'
+      - name: Unpack the stable Preview signing key
+        if: env.PREVIEW == 'true'
         env:
           KEYSTORE: ${{ secrets.STARLING_DEBUG_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STARLING_DEBUG_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.STARLING_DEBUG_KEY_PASSWORD }}
         run: |
-          test -n "$KEYSTORE" || exit 0
+          test -n "$KEYSTORE" || { echo "STARLING_DEBUG_KEYSTORE_BASE64 is required for Preview builds"; exit 1; }
+          test -n "$STORE_PASSWORD" || { echo "STARLING_DEBUG_STORE_PASSWORD is required for Preview builds"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "STARLING_DEBUG_KEY_PASSWORD is required for Preview builds"; exit 1; }
           mkdir -p target/android
-          echo "$KEYSTORE" | base64 -d > target/android/debug.keystore
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/starling-preview.jks"
+          echo "HORIZON_ANDROID_KEYSTORE=$RUNNER_TEMP/starling-preview.jks" >> "$GITHUB_ENV"
+          echo "HORIZON_ANDROID_KEY_ALIAS=horizon-debug" >> "$GITHUB_ENV"
+          echo "HORIZON_ANDROID_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "HORIZON_ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
       # Compile v2: the arm64 APK's game is a set of Rust libraries (the mod API's crates and the mod host among
       # them), so a native mod plays from a small library of its own beside them, which mod-builds' store builds
       # for this commit and profile (its store-base.yml runs this same build). The other ABIs have no store.
@@ -125,8 +133,8 @@ jobs:
           RUSTFLAGS: ${{ matrix.abi == 'arm64-v8a' && !inputs.native_mods && '-C prefer-dynamic' || '' }}
           ABI: ${{ matrix.abi }}
           HORIZON_ANDROID_KEY_ALIAS: ${{ env.RELEASE_BUILD == 'true' && secrets.STARLING_KEY_ALIAS || 'horizon-debug' }}
-          HORIZON_ANDROID_STORE_PASSWORD: ${{ secrets.STARLING_STORE_PASSWORD }}
-          HORIZON_ANDROID_KEY_PASSWORD: ${{ secrets.STARLING_KEY_PASSWORD }}
+          HORIZON_ANDROID_STORE_PASSWORD: ${{ env.RELEASE_BUILD == 'true' && secrets.STARLING_STORE_PASSWORD || secrets.STARLING_DEBUG_STORE_PASSWORD }}
+          HORIZON_ANDROID_KEY_PASSWORD: ${{ env.RELEASE_BUILD == 'true' && secrets.STARLING_KEY_PASSWORD || secrets.STARLING_DEBUG_KEY_PASSWORD }}
           MODS: ${{ inputs.native_mods }}
           PROFILE: ${{ env.RELEASE_BUILD == 'true' && 'fast' || 'quick' }}
           VARIANT: ${{ env.PREVIEW == 'true' && '--preview' || '' }}
