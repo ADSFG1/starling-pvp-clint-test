@@ -56,6 +56,10 @@ pub struct BootRenderer {
     egui_category: usize,
     egui_feature: usize,
     egui_feature_enabled: [[bool; 4]; 4],
+    /// Independent preview colors for each feature (category, feature).
+    egui_feature_colors: [[egui::Color32; 4]; 4],
+    /// The highlighted target uses a separate color from ordinary hitboxes.
+    egui_hitbox_target_color: egui::Color32,
     egui_cps_mode: usize,
     egui_ui_scale: usize,
     egui_language: usize,
@@ -117,6 +121,67 @@ impl Drawing {
             panorama: panorama::Panorama::new(device, format, faces, gl),
             textures: [atlas_texture, glint_texture, glint_armor_texture],
         })
+    }
+}
+
+
+/// Draw an interactive HSV color wheel. Angle selects hue; distance from the
+/// centre selects saturation, while the slider controls brightness.
+fn feature_color_wheel(ui: &mut egui::Ui, color: &mut egui::Color32) {
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(136.0, 136.0), egui::Sense::click_and_drag());
+    let center = rect.center();
+    let radius = rect.width().min(rect.height()) * 0.46;
+    let mut hsv: egui::ecolor::Hsva = (*color).into();
+
+    if (response.clicked() || response.dragged())
+        && let Some(pointer) = response.interact_pointer_pos()
+    {
+        let delta = pointer - center;
+        let distance = delta.length().min(radius);
+        hsv.h = delta.y.atan2(delta.x).rem_euclid(std::f32::consts::TAU)
+            / std::f32::consts::TAU;
+        hsv.s = (distance / radius).clamp(0.0, 1.0);
+        *color = hsv.into();
+    }
+
+    let painter = ui.painter();
+    const RINGS: usize = 6;
+    const SECTORS: usize = 24;
+    for ring in 0..RINGS {
+        let inner = radius * ring as f32 / RINGS as f32;
+        let outer = radius * (ring + 1) as f32 / RINGS as f32;
+        for sector in 0..SECTORS {
+            let a0 = std::f32::consts::TAU * sector as f32 / SECTORS as f32;
+            let a1 = std::f32::consts::TAU * (sector + 1) as f32 / SECTORS as f32;
+            let hue = (a0 + a1) * 0.5 / std::f32::consts::TAU;
+            let saturation = ((inner + outer) * 0.5 / radius).clamp(0.0, 1.0);
+            let fill: egui::Color32 =
+                egui::ecolor::Hsva::new(hue, saturation, hsv.v, 1.0).into();
+            let point = |r: f32, a: f32| {
+                center + egui::vec2(a.cos() * r, a.sin() * r)
+            };
+            painter.add(egui::Shape::convex_polygon(
+                vec![point(inner, a0), point(outer, a0), point(outer, a1), point(inner, a1)],
+                fill,
+                egui::Stroke::NONE,
+            ));
+        }
+    }
+    painter.circle_stroke(center, radius, egui::Stroke::new(1.0, egui::Color32::WHITE));
+    let marker_angle = hsv.h * std::f32::consts::TAU;
+    let marker = center
+        + egui::vec2(marker_angle.cos(), marker_angle.sin()) * hsv.s * radius;
+    painter.circle_filled(marker, 5.0, egui::Color32::WHITE);
+    painter.circle_stroke(marker, 6.5, egui::Stroke::new(1.5, egui::Color32::BLACK));
+
+    let mut brightness = hsv.v;
+    if ui
+        .add(egui::Slider::new(&mut brightness, 0.1..=1.0).text("Brightness"))
+        .changed()
+    {
+        hsv.v = brightness;
+        *color = hsv.into();
     }
 }
 
@@ -183,6 +248,8 @@ impl BootRenderer {
             egui_category: 0,
             egui_feature: 0,
             egui_feature_enabled: [[false; 4]; 4],
+            egui_feature_colors: [[egui::Color32::WHITE; 4]; 4],
+            egui_hitbox_target_color: egui::Color32::RED,
             egui_cps_mode: 0,
             egui_ui_scale: 0,
             egui_language: 0,
@@ -479,7 +546,7 @@ impl BootRenderer {
                                     ui.separator();
                                     let categories = ["Combat", "Visuals", "HUD", "Settings"];
                                     let feature_sets: [&[&str]; 4] = [
-                                        &["Auto Totem"],
+                                        &["Hitboxes"],
                                         &["Night Vision"],
                                         &["CPS Counter", "Coordinates", "FPS Monitor"],
                                         &["UI Scale", "Language"],
@@ -562,6 +629,25 @@ impl BootRenderer {
                                                     [selected_index],
                                                 "Enabled",
                                             );
+                                            ui.separator();
+                                            if selected_feature == "Hitboxes" {
+                                                ui.label("Default hitbox color");
+                                                feature_color_wheel(
+                                                    ui,
+                                                    &mut self.egui_feature_colors[category][selected_index],
+                                                );
+                                                ui.label("Target highlight color");
+                                                feature_color_wheel(
+                                                    ui,
+                                                    &mut self.egui_hitbox_target_color,
+                                                );
+                                            } else {
+                                                ui.label("Feature color");
+                                                feature_color_wheel(
+                                                    ui,
+                                                    &mut self.egui_feature_colors[category][selected_index],
+                                                );
+                                            }
                                             if selected_feature == "CPS Counter" {
                                                 ui.label("Count clicks");
                                                 ui.radio_value(
@@ -663,6 +749,25 @@ impl BootRenderer {
                                                                 [category][selected_index],
                                                             "Enabled",
                                                         );
+                                                        ui.separator();
+                                                        if selected_feature == "Hitboxes" {
+                                                            ui.label("Default hitbox color");
+                                                            feature_color_wheel(
+                                                                ui,
+                                                                &mut self.egui_feature_colors[category][selected_index],
+                                                            );
+                                                            ui.label("Target highlight color");
+                                                            feature_color_wheel(
+                                                                ui,
+                                                                &mut self.egui_hitbox_target_color,
+                                                            );
+                                                        } else {
+                                                            ui.label("Feature color");
+                                                            feature_color_wheel(
+                                                                ui,
+                                                                &mut self.egui_feature_colors[category][selected_index],
+                                                            );
+                                                        }
                                                         if selected_feature == "CPS Counter" {
                                                             ui.label("Count clicks");
                                                             ui.radio_value(
