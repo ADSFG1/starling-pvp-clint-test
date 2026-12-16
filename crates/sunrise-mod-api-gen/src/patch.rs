@@ -1042,6 +1042,11 @@ pub(crate) fn replaceable_with_binding(
     Ok(trait_binding)
 }
 
+/// The layout of a main SDK's source at `root`: the one it records, else the legacy layout.
+fn main_sdk_layout(root: &Path) -> SourceLayout {
+    SourceLayout::read(root).unwrap_or(crate::source::LEGACY_LAYOUT)
+}
+
 /// An item's own definition, before filtering for re-export.
 fn definition(item: &Item) -> Option<(&syn::Ident, &[syn::Attribute])> {
     let (ident, attrs) = match item {
@@ -1132,7 +1137,9 @@ pub fn generate(
     generate_with_layout(root, layout, krate, targets, extras, index)
 }
 
-/// Copy patches from a main-layout archive selected by its verified SDK identity.
+/// Copy patches from a main-layout archive selected by its verified SDK identity. A source that
+/// records its own layout keeps it: the Android store's patch tool passes no runtime role for a
+/// split game, whose support modules belong to their gameplay crate, not the entry crate.
 pub fn generate_for_main_sdk(
     root: &Path,
     krate: &str,
@@ -1140,14 +1147,7 @@ pub fn generate_for_main_sdk(
     extras: &Extras,
     index: &crate::functions::FunctionIndex,
 ) -> Result<PatchCrate, Vec<Refusal>> {
-    generate_with_layout(
-        root,
-        crate::source::LEGACY_LAYOUT,
-        krate,
-        targets,
-        extras,
-        index,
-    )
+    generate_with_layout(root, main_sdk_layout(root), krate, targets, extras, index)
 }
 
 pub(crate) fn generate_with_layout(
@@ -3601,6 +3601,17 @@ mod tests {
             codes,
             ["E_MIXIN_MODULE_DESTINATION", "E_MIXIN_BRIDGE_TARGET"]
         );
+    }
+
+    #[test]
+    fn a_main_sdk_source_keeps_the_layout_it_records() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        assert_eq!(main_sdk_layout(root), crate::source::LEGACY_LAYOUT);
+        let marker = root.join(crate::source::MARKER);
+        std::fs::create_dir_all(marker.parent().unwrap()).unwrap();
+        std::fs::write(&marker, "split\n").unwrap();
+        assert_eq!(main_sdk_layout(root), crate::GAMEPLAY_LAYOUT);
     }
 
     #[test]

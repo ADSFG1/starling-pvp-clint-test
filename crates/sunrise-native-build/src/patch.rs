@@ -520,7 +520,15 @@ pub fn prepare_with<'a>(
             index
                 .crates
                 .keys()
-                .map(|krate| (krate.clone(), atoms.clone()))
+                .map(|krate| {
+                    let mut atoms = atoms.clone();
+                    // A split game's client build turns on its client gameplay crate's own
+                    // `client` feature (sunrise-client's `client`), whose modules a copy may be in.
+                    if krate == CLIENT_GAMEPLAY {
+                        atoms.push("feature=\"client\"".into());
+                    }
+                    (krate.clone(), atoms)
+                })
                 .collect()
         }
         None => BTreeMap::new(),
@@ -762,6 +770,9 @@ fn game_cfg(cmd: &mut std::process::Command, features: &[String]) {
 /// The pinned compiler's `--print cfg` for the SDK's target under the game's features. Starling:
 /// `target` in place of the toolchain's, for the Android store's builds planned on a computer for
 /// the phone (`prepare_with`).
+/// The split game's client gameplay crate, as the function index names it.
+const CLIENT_GAMEPLAY: &str = "sunrise_client_gameplay";
+
 fn printed_cfg(
     rust: &dyn Toolchain,
     features: &[String],
