@@ -367,6 +367,7 @@ impl crate::game::ClientGame<'_> {
     /// and calls that when the season turns. The dark forest's modifier
     /// still applies to the grass set here; the swamp's noise colours
     /// replace it.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game) fn native_biome_colors(&self, biome: &str, colors: &mut BiomeColors) {
         self.fire_biome_colors(biome, colors);
     }
@@ -413,6 +414,7 @@ impl crate::game::ClientGame<'_> {
     }
     /// Before an eligible targeted block's selection outline is built.
     /// Cancel skips only the default block highlight, after normal HUD and game-mode gates.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game) fn native_block_highlight(
         &self,
         pos: [i32; 3],
@@ -713,6 +715,7 @@ impl crate::game::ClientGame<'_> {
     /// Gameplay scrolling after accumulation, before hotbar/spectator handling.
     /// `scroll` is scaled x/y, `accumulated` whole x/y steps, `buttons` left/middle/right,
     /// and `cursor` the GUI position. Cancel skips gameplay scrolling.
+    #[sunrise_mod_api_macros::replaceable]
     pub(crate) fn native_mouse_scrolling(
         &mut self,
         scroll: [f64; 2],
@@ -1092,6 +1095,7 @@ impl crate::game::ClientGame<'_> {
     }
     /// A line of text at `(x, y)` in GUI pixels, in `argb` as vanilla's `GuiGraphics` takes it
     /// (`0xFFFFFFFF` is opaque white). Fully transparent text draws nothing, as vanilla's.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game) fn native_text(
         &self,
         batch: &mut HudBatch,

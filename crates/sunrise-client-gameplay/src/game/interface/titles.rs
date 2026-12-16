@@ -32,6 +32,7 @@ impl ClientGame<'_> {
         hud_layout::paint(batch, &self.client.gui.atlas, &draws);
     }
     /// `Hud.extractTitle`.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn draw_title(&self, batch: &mut HudBatch) {
         let (w, h) = (batch.width as i32, batch.height as i32);
         let partial = self.common.clock.fraction() as f32;

@@ -309,6 +309,7 @@ impl crate::game::ClientGame<'_> {
             }
         }
     }
+    #[sunrise_mod_api_macros::replaceable]
     pub fn remote_handle_input(&mut self) {
         let Some(r) = self.client.remote.as_mut() else {
             return;
@@ -595,9 +596,11 @@ impl crate::game::ClientGame<'_> {
         result
     }
 
+    #[sunrise_mod_api_macros::replaceable]
     pub fn remote_use(&mut self, attempt: mod_api::InteractionAttempt) {
         self.with_interaction_swing_scope(|game| game.remote_use_inner(attempt));
     }
+    #[sunrise_mod_api_macros::replaceable]
     pub fn remote_start_attack(&mut self) -> bool {
         // An agent's `attack ID` checks its entity against the pick its click is taken with,
         // and its click on another target is dropped before it acts.
@@ -606,6 +609,7 @@ impl crate::game::ClientGame<'_> {
         }
         self.with_interaction_swing_scope(|game| game.remote_start_attack_inner())
     }
+    #[sunrise_mod_api_macros::replaceable]
     pub fn remote_continue_attack(&mut self, down: bool) {
         self.with_interaction_swing_scope(|game| game.remote_continue_attack_inner(down));
     }

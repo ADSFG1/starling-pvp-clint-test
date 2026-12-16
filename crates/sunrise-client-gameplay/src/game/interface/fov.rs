@@ -262,6 +262,7 @@ impl ClientGame<'_> {
     }
     /// The pose `GameRenderer.renderLevel` multiplies into the projection:
     /// `bobHurt`, then `bobView` with the View Bobbing option.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn bob_matrix(&self, partial: f32) -> glam::Mat4 {
         let Some(cam) = self.camera_subject() else {
             return glam::Mat4::IDENTITY;

@@ -255,6 +255,7 @@ impl crate::game::ClientGame<'_> {
     /// passenger's `sendChanges`), then `LocalPlayer.sendChanges`: the input, and a passenger's look,
     /// vehicle and sprint, or `sendPosition`'s sprint and move. The held slot is not sent here:
     /// `MultiPlayerGameMode.tick` sends it at the start of the next tick (`remote_handle_input`).
+    #[sunrise_mod_api_macros::replaceable]
     pub fn remote_send_state(&mut self, input: u8) {
         // Minecraft.tick's sendChanges also skips the tick that removed the player.
         if self.local_player_removed_by_death() {
@@ -552,6 +553,7 @@ impl crate::game::ClientGame<'_> {
         }
     }
     /// ClientPacketListener.handleMovePlayer.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn remote_teleport(&mut self, p: &play::PlayerPosition) -> Result<()> {
         use play::relative as rel;
         let (had_player, current) = self

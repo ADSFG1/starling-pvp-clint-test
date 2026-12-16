@@ -12,6 +12,7 @@ pub(in crate::game) fn tab_players_needed(shown: bool, changed: bool) -> bool {
 
 impl crate::game::ClientGame<'_> {
     /// `Hud.extractScoreboardSidebar` / `displayScoreboardSidebar`.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game) fn draw_scoreboard(&self, batch: &mut HudBatch) {
         let board = &self.common.score.board;
         let Some(objective) = self.sidebar_objective() else {

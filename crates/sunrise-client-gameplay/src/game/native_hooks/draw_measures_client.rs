@@ -4,6 +4,7 @@ use super::*;
 // Native mods use these; nothing in Sunrise does.
 impl crate::game::ClientGame<'_> {
     /// The width of `text` in GUI pixels, as `native_text` draws it on `draw` (`Font.width`).
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game) fn native_text_width(&self, _draw: &HudBatch, text: &str) -> f32 {
         HudBatch::text_width(&self.client.gui.atlas, text)
     }

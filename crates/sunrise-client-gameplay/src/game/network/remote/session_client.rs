@@ -199,6 +199,7 @@ impl crate::game::ClientGame<'_> {
         self.install_remote_session(opening, lan, realm)
     }
     /// Switch to a (possibly new) dimension: a fresh client level.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn enter_remote_dimension(
         &mut self,
         spawn: &play::SpawnInfo,

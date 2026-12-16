@@ -275,6 +275,7 @@ pub(in crate::game::client_side) fn save_pack_options(
 }
 #[cfg(feature = "client")]
 impl crate::game::ClientGame<'_> {
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn drop_pack_file(&mut self, path: &Path) {
         let size = self.gui_size();
         let handled = self.client.screen == super::Screen::Options
@@ -564,6 +565,7 @@ impl crate::game::ClientGame<'_> {
     }
     /// The render-thread half: the renderer on the new pack's textures, then
     /// the swap (`ReloadInstance`'s application listeners).
+    #[sunrise_mod_api_macros::replaceable]
     pub fn apply_staged_pack(&mut self, staged: StagedPack) -> sunrise_game_data::Result<()> {
         let StagedPack {
             root,

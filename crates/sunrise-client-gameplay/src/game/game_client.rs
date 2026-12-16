@@ -2395,6 +2395,7 @@ impl crate::game::ClientGame<'_> {
         }
         title_settled
     }
+    #[sunrise_mod_api_macros::replaceable]
     pub fn hud_layers(&mut self, size: [u32; 2]) -> HudBatch {
         let standalone = !sunrise_client::widgets::in_override_pass();
         let mut batch = self.with_screen_widget_overrides(|this| this.hud_layers_body(size));
@@ -2403,6 +2404,7 @@ impl crate::game::ClientGame<'_> {
         }
         batch
     }
+    #[sunrise_mod_api_macros::replaceable]
     fn hud_layers_body(&mut self, size: [u32; 2]) -> HudBatch {
         use sunrise_client::gui_layers::VanillaGuiLayer;
 

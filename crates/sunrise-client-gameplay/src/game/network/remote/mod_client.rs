@@ -996,6 +996,7 @@ impl crate::game::ClientGame<'_> {
     /// the next chunk packet on wait for the next frame, unless they have
     /// already waited `BACKLOG_LIMIT`. A chunk packet still decoding holds
     /// back what follows it.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn poll_remote(&mut self) -> Result<()> {
         self.poll_remote_with(false)
     }
@@ -1396,6 +1397,7 @@ impl crate::game::ClientGame<'_> {
         self.decode_remote_stack(s.as_ref()?)
     }
 
+    #[sunrise_mod_api_macros::replaceable]
     pub fn send(&self, packet: S) {
         if self.client.remote.is_some() {
             // MultiPlayerGameMode's attack, interact, useItem, releaseUsingItem, dropItem and

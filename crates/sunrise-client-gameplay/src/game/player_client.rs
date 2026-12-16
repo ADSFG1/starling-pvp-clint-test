@@ -311,6 +311,7 @@ impl crate::game::ClientGame<'_> {
         }
     }
 
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game) fn client_mob_hit(&self) -> Option<(usize, f64, [f64; 3])> {
         if let Some(hit) = self.cached_entity_pick() {
             let (entity, distance, point) = hit?;

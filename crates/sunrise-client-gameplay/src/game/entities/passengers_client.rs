@@ -518,6 +518,7 @@ impl ClientGame<'_> {
     }
 
     /// Armor stands riding the local player, on the top of its box.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn seat_own_stands(&mut self) {
         let (Some(me), Some(p)) = (
             self.client.remote.as_ref().map(|r| r.entity_id as u32),

@@ -1888,6 +1888,7 @@ impl crate::game::ClientGame<'_> {
     /// `ServerboundPlaceRecipePacket`: the server places the recipe
     /// (`ServerPlaceRecipe` on the menu engine) and answers with a ghost
     /// recipe when the items are missing.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game) fn place_book_recipe(
         &mut self,
         _book_type: BookType,

@@ -697,6 +697,7 @@ impl crate::game::ClientGame<'_> {
         self.chat_key_code(key, None)
     }
     /// A key (and the text it typed) while the chat screen is open.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn chat_key_code(&mut self, key: KeyCode, typed_text: Option<&str>) -> bool {
         // The live modifiers, not `self.keys`: every ModifiersChanged runs
         // sync_toggle, which drops ShiftLeft and ControlLeft from `self.keys`
@@ -841,6 +842,7 @@ impl crate::game::ClientGame<'_> {
     /// 256 UTF-16 units the packet holds), into history, then as a command or
     /// a chat line. The Chat option's restrictions stop the message here too,
     /// so a control-socket `chat` cannot send what the player's setting hides.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn handle_chat_input(&mut self, message: &str) {
         let message = normalize_chat_message(message);
         if message.is_empty() || !self.chat_abilities().allows(&message) {
@@ -878,6 +880,7 @@ impl crate::game::ClientGame<'_> {
             focused,
         );
     }
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn chat_scroll(&mut self, amount: f32) {
         let cursor = self.chat_pointer();
         let mouse = (cursor.0.floor() as i32, cursor.1.floor() as i32);
@@ -927,6 +930,7 @@ impl crate::game::ClientGame<'_> {
         }
     }
 
+    #[sunrise_mod_api_macros::replaceable]
     pub fn chat_click(&mut self) -> bool {
         let cursor = self.chat_pointer();
         let height = self.client.renderer.0.as_ref().map_or(720.0, |r| {
@@ -1522,6 +1526,7 @@ impl crate::game::ClientGame<'_> {
         split.into_iter().map(|row| (row, u32::MAX)).collect()
     }
     /// F1 hides the HUD (see `hud`); the screenshot key still works.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn toggle_hide_gui(&mut self) {
         self.client.chat_ui.toggle_hide_gui();
     }

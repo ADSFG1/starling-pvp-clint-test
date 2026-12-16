@@ -201,6 +201,7 @@ impl crate::game::ClientGame<'_> {
 
     /// ClientLevel.setServerVerifiedBlockState: a predicted block keeps its on-screen
     /// state until acknowledgement, but remembers the server's update for then.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn server_block(&mut self, pos: [i32; 3], state: i32, group: Option<ReceivedGroup>) {
         // An unknown state (a server with mods we lack) reads as air, as in its chunks.
         let state = state.max(0) as u32;

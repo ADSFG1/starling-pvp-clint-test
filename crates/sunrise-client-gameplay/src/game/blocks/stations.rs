@@ -2104,6 +2104,7 @@ impl crate::game::ClientGame<'_> {
         self.tooltip_image_shows_with_carried(stack)
     }
     /// Hovered-slot tooltip on the plain inventory, crafting and container screens.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn draw_slot_tooltip(&mut self, batch: &mut HudBatch) {
         // An item dragged off the item panel covers the slot under it.
         if self.mod_browser_dragging() {

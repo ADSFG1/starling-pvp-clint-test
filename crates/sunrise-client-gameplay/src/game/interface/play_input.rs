@@ -239,6 +239,7 @@ impl crate::game::ClientGame<'_> {
     /// `key`, the vanilla default the mapping translated to, may itself be
     /// another mapping's rebound key. `source` is the device the event came
     /// from: a key stays held while any device holds it.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn mapped_key(
         &mut self,
         key: KeyCode,
@@ -322,6 +323,7 @@ impl crate::game::ClientGame<'_> {
     }
     /// `KeyMapping.releaseAll` when a screen opens and
     /// `restoreToggleStatesOnScreenClosed` when it closes.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn track_toggle_screens(&mut self) {
         let playing = !self.mod_mappings_screen_open();
         if playing == self.client.was_playing {
@@ -469,6 +471,7 @@ impl crate::game::ClientGame<'_> {
         }
     }
     /// A translated mouse mapping (`Left` = attack, `Right` = use, `Middle` = middle pair) while playing.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn play_mouse(&mut self, button: MouseButton, pressed: bool) -> Result<()> {
         if self.mobile_holds_mouse(button, pressed) {
             return Ok(());
@@ -536,6 +539,7 @@ impl crate::game::ClientGame<'_> {
     /// press that is cancelled never happened, so `restore_held_keys` must not hold it (nor its
     /// repeats); a cancelled repeat only drops its own action and keeps the hold an accepted
     /// press made.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn key_press_canceled(&mut self, key: KeyCode, pressed: bool, repeat: bool) -> bool {
         if !repeat {
             self.client.rejected_keys.remove(&key);
@@ -573,6 +577,7 @@ impl crate::game::ClientGame<'_> {
 
     /// KeyboardInput.tick: classify the original stick first; a direct write changes only
     /// its own flag and analog component, never a different direction's classification.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn sample_movement_keys(&self, stick: Option<[f32; 2]>) -> sunrise_sim::sprint::Keys {
         use sunrise_sim::sprint::Keys;
         let mut keys = Keys {

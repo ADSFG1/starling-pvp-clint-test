@@ -609,6 +609,7 @@ impl ClientGame<'_> {
         }
     }
 
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn draw_dialog(&mut self, batch: &mut HudBatch) {
         if !self.dialog_open() {
             return;

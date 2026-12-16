@@ -54,6 +54,7 @@ impl ClientGame<'_> {
     /// `ClientPacketListener.handleExplosion`: the blast's particles (its
     /// block particles as the packet lists them) and its sound, when the
     /// packet carries it, then the player's push.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn remote_explode(&mut self, p: &play::Explode) {
         if p.play_sound {
             let pitch = (1.0

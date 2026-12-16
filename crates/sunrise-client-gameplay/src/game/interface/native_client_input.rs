@@ -223,6 +223,7 @@ impl ClientGame<'_> {
     }
 
     /// `ClientViewClientHost::turn_player` (`Entity.turn`).
+    #[sunrise_mod_api_macros::replaceable]
     pub fn turn_player(&mut self, dx: f64, dy: f64) -> bool {
         if !self.common.options.execution_role.is_client()
             || self.native_session().is_none()

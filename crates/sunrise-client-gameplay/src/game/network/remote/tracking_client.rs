@@ -322,6 +322,7 @@ impl crate::game::ClientGame<'_> {
         }
         None
     }
+    #[sunrise_mod_api_macros::replaceable]
     pub fn spawn_entity(&mut self, id: i32, kind: &str, position: [f64; 3], rotation: [f32; 3]) {
         self.detach_remote_tracking_entity(id);
         let [yaw, pitch, head] = rotation;

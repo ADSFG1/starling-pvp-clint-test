@@ -73,6 +73,7 @@ impl crate::game::ClientGame<'_> {
     /// Returns the sun and moon quads with what each is (`celestial_bodies`), and the stars'
     /// frame and brightness (the renderer keeps their geometry, built once). The bodies fade
     /// with the rain (`rainBrightness = 1 - rainLevel`, their colour's alpha).
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn celestial_geometry(
         &self,
         sky: &sunrise_level::environment::Sky,
@@ -100,6 +101,7 @@ impl crate::game::ClientGame<'_> {
         (out, bodies, stars)
     }
     /// `renderPlayerHand`: ask `RenderArmEvent` before submitting the default arm.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn first_person_arm(
         &self,
         left: bool,

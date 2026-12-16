@@ -167,6 +167,7 @@ impl crate::game::ClientGame<'_> {
     }
     /// A connection to `address` as `name` starts over the network (`Hooks::connecting`). One
     /// still open closes first, as the player leaving it.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn connection_starts(&mut self, address: &str, name: &str, lan: bool) {
         self.connection_left(Left::Disconnected);
         self.client.pending_retry = None;
@@ -181,6 +182,7 @@ impl crate::game::ClientGame<'_> {
     /// any more). Cancelled or left, the offer and its due connection go. An online-mode server
     /// gets the signed-in account again: `connect_server` takes it from `auth::current()`, held
     /// in memory for the whole run (the launcher's session file is gone after the first read).
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn follow_retry(&mut self) -> Result<()> {
         if retry_slot(&mut self.client.title.0).is_none_or(|slot| slot.is_none()) {
             self.client.retry_due = None;

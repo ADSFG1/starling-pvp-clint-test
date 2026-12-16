@@ -6,6 +6,7 @@ use sunrise_protocol::{packets::play::CommandSuggestions, text::Language};
 #[cfg(feature = "client")]
 impl crate::game::ClientGame<'_> {
     /// `ClientPacketListener.handleCommandSuggestions`: forward the reply to the command edit box.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game) fn handle_command_suggestions(&mut self, packet: CommandSuggestions) {
         let session = self.client.remote.as_ref().map(|r| r.lang.as_ref());
         let list: Vec<_> = if sunrise_game_data::lang::has_mod_entries() {

@@ -21,6 +21,7 @@ impl crate::game::ClientGame<'_> {
     /// `MouseHandler.handleAccumulatedMovement` and `Entity.turn`, once per frame.
     /// An agent moving the mouse (`mouse-move`) counts as a grabbed pointer in
     /// an active window, as it cannot grab the real one.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn apply_mouse_look(&mut self) {
         let mut look = self.look_options();
         let time = self.client.started.elapsed().as_secs_f64();

@@ -4,6 +4,7 @@ use sunrise_sim::mobs::Species;
 
 impl ClientGame<'_> {
     /// `LocalPlayer.jumpableVehicle`: controlled vehicle when it can jump now.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game) fn jumpable_mount(&self) -> Option<u32> {
         if !self
             .client

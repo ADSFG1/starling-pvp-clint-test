@@ -110,6 +110,7 @@ impl crate::game::ClientGame<'_> {
     }
     /// MultiPlayerGameMode.useItem for `hand`, if it holds something: whether
     /// the click ends there, as far as this client can tell (`use_ends_click`).
+    #[sunrise_mod_api_macros::replaceable]
     pub fn remote_use_item(&mut self, hand: Hand) -> bool {
         // MultiPlayerGameMode.useItem: spectators pass before sending or predicting.
         if self.common.spectator() {

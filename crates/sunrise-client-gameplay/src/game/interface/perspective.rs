@@ -180,6 +180,7 @@ pub(in crate::game::client_side) fn wrap(d: f32) -> f32 {
 #[cfg(feature = "client")]
 impl crate::game::ClientGame<'_> {
     /// `key.togglePerspective`: the next camera type, as a mod's `camera_type_cycle` leaves it.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn cycle_camera(&mut self) {
         self.apply_requested_camera_type();
         let previous = self.client.camera_type;
@@ -302,6 +303,7 @@ impl crate::game::ClientGame<'_> {
     /// front of) it, pulled in where visual shapes are in the way. Returns the
     /// position, yaw and pitch to render from (without `compute_camera_angles`
     /// or `camera_position` mod hooks).
+    #[sunrise_mod_api_macros::replaceable]
     pub fn camera_view(&mut self, partial: f32) -> Option<(glam::DVec3, f32, f32)> {
         let source = self.camera_alignment_source(partial)?;
         let view = self.align_view_with_angles(

@@ -13,6 +13,7 @@ impl crate::game::ClientGame<'_> {
 
     /// Once a frame, in a world or not, after Sunrise's extras and just
     /// before the frame is rendered (`RenderFrameEvent.Pre`).
+    #[sunrise_mod_api_macros::replaceable]
     pub fn native_render_frame_pre(
         &mut self,
         elapsed: Duration,

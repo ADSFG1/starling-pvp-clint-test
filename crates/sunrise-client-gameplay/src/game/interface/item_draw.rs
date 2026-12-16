@@ -701,6 +701,7 @@ impl crate::game::ClientGame<'_> {
         state
     }
     /// `GuiGraphics.renderItem(player, level, stack, x, y, seed)`.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn draw_item_model(
         &self,
         batch: &mut HudBatch,
@@ -942,6 +943,7 @@ impl crate::game::ClientGame<'_> {
     }
     /// Submit a resolved item under `pose` (camera-relative) at `light`
     /// (packed lightmap coordinates).
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game) fn submit_item_world(
         &self,
         state: &ItemRenderState,

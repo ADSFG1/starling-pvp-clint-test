@@ -133,6 +133,7 @@ impl ClientGame<'_> {
     }
     /// `ClientPacketListener.handleOpenSignEditor`: the editor on a sign this
     /// client has.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn remote_open_sign_editor(&mut self, p: play::OpenSignEditor) {
         let key = (p.pos[0], p.pos[1], p.pos[2]);
         if matches!(

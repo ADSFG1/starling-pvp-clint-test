@@ -291,6 +291,7 @@ impl crate::game::ClientGame<'_> {
     /// Leaving the game with a world open (window closed, Quit, `quit`):
     /// menu items go back (Player.closeContainer), then the world is saved,
     /// once.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn finish_perf(&mut self) {
         let s = &self.client.settings;
         let settings = sunrise_telemetry::payload::Settings {

@@ -220,6 +220,7 @@ impl crate::game::ClientGame<'_> {
         )
     }
     /// `FogRenderer.setupFog` for the frame's camera, and Sunrise's Fog option.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn frame_fog(
         &self,
         camera: glam::DVec3,
@@ -778,6 +779,7 @@ impl crate::game::ClientGame<'_> {
 
     /// Advance particle effects without advancing the client level.
     #[allow(dead_code)]
+    #[sunrise_mod_api_macros::replaceable]
     pub fn tick_particles(&mut self) {
         self.prepare_particle_sources();
         tick_client_weather_effects(self);

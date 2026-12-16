@@ -212,6 +212,7 @@ impl crate::game::ClientGame<'_> {
     /// after it; the server corrects anything it sees differently. A menu the
     /// engine doesn't model sends the clicks unpredicted. False when the batch
     /// cannot be submitted.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn remote_menu_ops(&mut self, ops: &[(Option<usize>, i32, Input)]) -> bool {
         // A displayed native screen whose server menu was already closed stays
         // visible until removed, but cannot submit clicks to window 0.
@@ -303,6 +304,7 @@ impl crate::game::ClientGame<'_> {
     }
     /// `AbstractContainerMenu.setItem`/`initializeContents`: the state id a
     /// click answers with is the open menu's, not another window's.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn remote_menu_state(&mut self, container: i32, state: i32) {
         if let Some(r) = self.client.remote.as_mut() {
             let open = r.menu.as_ref().map_or(0, |m| m.0);
@@ -633,6 +635,7 @@ impl crate::game::ClientGame<'_> {
     }
     /// A Shift double click on a server (`AbstractContainerScreen.mouseReleased`):
     /// a predicted QUICK_MOVE for every slot the engine moves, each sent.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn remote_quick_move_all(
         &mut self,
         slot: usize,
@@ -918,6 +921,7 @@ impl crate::game::ClientGame<'_> {
     /// A click outside a server's window (slot -999): predicted like
     /// `MultiPlayerGameMode.handleContainerInput` (the carried stack after
     /// `doClick`; the server drops the stack and swings the hand).
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn remote_throw(
         &mut self,
         right: bool,

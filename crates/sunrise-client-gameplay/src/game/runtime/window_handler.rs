@@ -908,6 +908,7 @@ mod tests {
 /// `caps:swapescape`. For the keys whose meaning the keymap may remap, take the code
 /// from the keysym the keymap resolved instead. This includes function keys on
 /// remapped media rows; ordinary character bindings still use their physical key.
+#[sunrise_mod_api_macros::replaceable]
 pub(in crate::game) fn follow_keymap(event: &mut WindowEvent) {
     if let WindowEvent::KeyboardInput { event, .. } = event {
         crate::game::client_side::key_codes::follow_named_keymap(

@@ -140,6 +140,7 @@ impl crate::game::ClientGame<'_> {
     /// The renderer made again on the same device from the resources loaded, keeping the
     /// pipelines that come out the same and the world the old one holds (`Renderer::take_world`):
     /// only what draws in the frame is made again, and no section is meshed again.
+    #[sunrise_mod_api_macros::replaceable]
     fn rebuild_renderer(&mut self) -> Result<()> {
         let Some(window) = self.client.window.0.clone() else {
             return Ok(());

@@ -27,6 +27,7 @@ impl crate::game::ClientGame<'_> {
         self.recipes_received_now();
     }
     /// The Sunrise hook layers (hidden with F1 by the caller).
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn draw_extras(&mut self, batch: &mut HudBatch) {
         let mut corners = Corners::new(batch.width, batch.height, self.effect_rows_height());
         // The layers crates registered (`sunrise_hooks::hud`): none, no canvas.

@@ -128,6 +128,7 @@ impl crate::game::ClientGame<'_> {
             self.draw_pending_widget_tooltip(batch);
         }
     }
+    #[sunrise_mod_api_macros::replaceable]
     pub fn draw_screen_phase(
         &self,
         batch: &mut HudBatch,
@@ -270,6 +271,7 @@ impl crate::game::ClientGame<'_> {
     /// `Screen.renderTransparentBackground`: draws the translucent dark background
     /// behind an in-game screen (inventory, containers, creative, books, signs, editors),
     /// giving native mods a chance to suppress it (`Flow::Cancel`) or apply menu blur / tiled background.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game) fn render_transparent_background(
         &self,
         screen: &str,

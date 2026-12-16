@@ -10,6 +10,7 @@ impl ClientGame<'_> {
 
     /// `ClientboundRemoveEntitiesPacket`: a packet's ids go together, the big
     /// entity lists filtered once (#13007), each id's own cleanup in order.
+    #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn remove_entities(&mut self, ids: &[i32]) {
         let removed: sunrise_level::fast_hash::FxHashSet<u32> =
             ids.iter().map(|&id| id as u32).collect();

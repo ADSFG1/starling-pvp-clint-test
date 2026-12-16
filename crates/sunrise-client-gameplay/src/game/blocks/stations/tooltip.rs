@@ -738,6 +738,7 @@ impl crate::game::ClientGame<'_> {
     /// [`Self::draw_stack_tooltip`] with `TooltipFlag.isCreative` set when
     /// `creative` (a creative tab's own slot), and `after_name` inserted from
     /// line 1, as the creative screen adds its tab names.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn draw_stack_tooltip_with(
         &mut self,
         batch: &mut HudBatch,
