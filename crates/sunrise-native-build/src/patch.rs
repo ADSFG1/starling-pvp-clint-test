@@ -767,12 +767,12 @@ fn game_cfg(cmd: &mut std::process::Command, features: &[String]) {
     }
 }
 
-/// The pinned compiler's `--print cfg` for the SDK's target under the game's features. Starling:
-/// `target` in place of the toolchain's, for the Android store's builds planned on a computer for
-/// the phone (`prepare_with`).
 /// The split game's client gameplay crate, as the function index names it.
 const CLIENT_GAMEPLAY: &str = "sunrise_client_gameplay";
 
+/// The pinned compiler's `--print cfg` for the SDK's target under the game's features. Starling:
+/// `target` in place of the toolchain's, for the Android store's builds planned on a computer for
+/// the phone (`prepare_with`).
 fn printed_cfg(
     rust: &dyn Toolchain,
     features: &[String],
