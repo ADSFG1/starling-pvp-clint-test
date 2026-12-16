@@ -439,6 +439,30 @@ impl Found<'_> {
     }
 }
 
+/// Whether the conditions `cfg` hold in every client build and in no other, tests aside:
+/// `feature = "client"` or `any(test, feature = "client")`, the gates of the client modules whose
+/// marked functions client builds give slots.
+pub(crate) fn client_only(cfg: &[String]) -> bool {
+    let holds = |client: bool| {
+        cfg.iter().map(move |condition| {
+            mod_source::modules::evaluate_cfg(condition, |atom| match atom {
+                "test" => Some(false),
+                "feature = \"client\"" => Some(client),
+                _ => None,
+            })
+        })
+    };
+    !cfg.is_empty()
+        && holds(true).all(|value| value == Some(true))
+        && holds(false).any(|value| value == Some(false))
+}
+
+/// Whether `attrs` gate an item on the client feature alone, as [`client_only`] reads it.
+pub(crate) fn client_gated(attrs: &[syn::Attribute]) -> bool {
+    !attrs.iter().any(|attr| attr.path().is_ident("cfg_attr"))
+        && client_only(&mod_source::modules::cfg_conditions(attrs))
+}
+
 /// The replaceable functions among `items`: free functions, inherent methods and methods of
 /// workspace traits (`workspace`) that every build compiles, inline modules included.
 fn functions<'a>(
@@ -481,12 +505,15 @@ fn functions<'a>(
                 });
             }
             Item::Impl(block)
-                if !mod_source::modules::gated(&block.attrs)
+                if (!mod_source::modules::gated(&block.attrs) || client_gated(&block.attrs))
                     && matches!(&*block.self_ty, Type::Path(ty) if ty.qself.is_none()) =>
             {
                 if !lifetimes_only(&block.generics) {
                     continue;
                 }
+                // Like a client-gated module, an impl gated on the client feature opts in by
+                // marking each method.
+                let opt_in = client_gated(&block.attrs);
                 let (trait_name, resolved_trait) = match &block.trait_ {
                     Some((_, path, _)) => {
                         let Ok(resolved) = resolve_trait_impl(module, block, types, workspace)
@@ -505,6 +532,7 @@ fn functions<'a>(
                 };
                 for member in &block.items {
                     if let ImplItem::Fn(method) = member
+                        && (!opt_in || source::marker(&method.attrs, "replaceable").is_some())
                         && candidate_exclusion(&method.attrs, &method.sig, Some(block), false)
                             .is_none()
                         && !block.trait_.as_ref().is_some_and(|(_, path, _)| {
@@ -581,8 +609,9 @@ fn inventory(
             }
             Item::Fn(function) => record(&function.attrs, &function.sig, inherited, counts),
             Item::Impl(block) => {
+                let opt_in = client_gated(&block.attrs);
                 let reason = inherited.or_else(|| {
-                    if mod_source::modules::gated(&block.attrs) {
+                    if mod_source::modules::gated(&block.attrs) && !opt_in {
                         Some("conditional impl")
                     } else if !lifetimes_only(&block.generics) {
                         Some("impl type/const generics")
@@ -596,15 +625,23 @@ fn inventory(
                 });
                 for member in &block.items {
                     if let ImplItem::Fn(method) = member {
-                        let reason = reason.or_else(|| {
-                            block
-                                .trait_
-                                .as_ref()
-                                .filter(|(_, path, _)| {
-                                    names_associated(&qualified(&method.sig, path))
-                                })
-                                .map(|_| "associated constant signature")
-                        });
+                        // An unmarked method of a client-gated impl stays out, as before.
+                        let unmarked = opt_in
+                            && inherited.is_none()
+                            && source::marker(&method.attrs, "replaceable").is_none();
+                        let reason =
+                            unmarked
+                                .then_some("conditional impl")
+                                .or(reason)
+                                .or_else(|| {
+                                    block
+                                        .trait_
+                                        .as_ref()
+                                        .filter(|(_, path, _)| {
+                                            names_associated(&qualified(&method.sig, path))
+                                        })
+                                        .map(|_| "associated constant signature")
+                                });
                         record(&method.attrs, &method.sig, reason, counts);
                     }
                 }
@@ -913,7 +950,7 @@ pub(crate) fn stage_with_context(
                 domain
                     .files(root, false)?
                     .into_iter()
-                    .filter(|file| file.cfg == ["feature = \"client\""] && !file.included),
+                    .filter(|file| client_only(&file.cfg) && !file.included),
             );
         }
         crates.push(Crate {
@@ -1499,7 +1536,12 @@ fn rewrite(
             Some(block) => {
                 let (generics, _, clause) = block.generics.split_for_impl();
                 let ty = &block.self_ty;
-                quote!(impl #generics #ty #clause { #items })
+                // An impl gated on the client feature keeps its gate on its installers.
+                let gates = block
+                    .attrs
+                    .iter()
+                    .filter(|attr| attr.path().is_ident("cfg"));
+                quote!(#(#gates)* impl #generics #ty #clause { #items })
             }
             None => items,
         };
@@ -1807,6 +1849,48 @@ mod tests {
         assert!(out.contains("crate :: __REPLACE [8usize]"), "{out}");
         assert!(
             out.contains("{ if let ::std::option::Option::Some(__fnr) = __fnr_read_slot_8() { ::core::hint::cold_path(); return __fnr(); } __fnr_read_slot_7().is_some() }"),
+            "{out}"
+        );
+        syn::parse_file(&out).unwrap();
+    }
+
+    #[test]
+    fn a_client_gated_impl_slots_only_its_marked_methods_and_keeps_its_gate() {
+        let source = "pub struct Game;\n#[cfg(feature = \"client\")]\nimpl Game {\n    #[sunrise_mod_api_macros::replaceable]\n    pub fn draw(&mut self) {}\n    pub fn hidden(&mut self) {}\n}\n#[cfg(feature = \"other\")]\nimpl Game {\n    #[sunrise_mod_api_macros::replaceable]\n    pub fn other(&mut self) {}\n}\n#[cfg(feature = \"client\")]\n#[cfg(unix)]\nimpl Game {\n    #[sunrise_mod_api_macros::replaceable]\n    pub fn twice(&mut self) {}\n}\n#[cfg(any(test, feature = \"client\"))]\nimpl Game {\n    #[sunrise_mod_api_macros::replaceable]\n    pub fn tested(&mut self) {}\n}\n";
+        let file = syn::parse_file(source).unwrap();
+        assert_eq!(
+            targets("k", &file, &OwnerTypes::default()),
+            ["k::Game::draw", "k::Game::tested"]
+        );
+        assert!(client_only(&["feature = \"client\"".into()]));
+        assert!(client_only(&["any (test , feature = \"client\")".into()]));
+        assert!(!client_only(&["feature = \"server\"".into()]));
+        assert!(!client_only(&["any (unix , feature = \"client\")".into()]));
+        assert!(!client_only(&[]));
+        let mut counts = BTreeMap::new();
+        inventory(
+            "k",
+            &file.items,
+            &OwnerTypes::default(),
+            &WorkspaceTraits::empty(),
+            None,
+            &mut counts,
+        );
+        assert_eq!(counts.get("eligible"), Some(&2));
+        assert_eq!(counts.get("conditional impl"), Some(&3));
+        let mut found = Vec::new();
+        functions(
+            "k",
+            &file.items,
+            &OwnerTypes::default(),
+            &WorkspaceTraits::empty(),
+            &mut found,
+        );
+        let out = rewrite(Path::new("k.rs"), source, &mut found, &mut 0)
+            .unwrap()
+            .unwrap();
+        assert!(
+            out.contains("# [cfg (feature = \"client\")] impl Game {"),
             "{out}"
         );
         syn::parse_file(&out).unwrap();
