@@ -448,7 +448,7 @@ impl BootRenderer {
                             .min(screen.height()),
                     );
                     let compact = screen.width() < 640.0;
-                    egui::Area::new(egui::Id::new("starling-beta-panel"))
+                    egui::Area::new(egui::Id::from("starling-beta-panel"))
                         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
                         .order(egui::Order::Middle)
                         .show(&ctx, |ui| {
@@ -702,7 +702,7 @@ impl BootRenderer {
 
                 // Draggable floating Starling orb. Use a stable ID so egui preserves its
                 // interaction state across frames (including Android touch press/release).
-                egui::Area::new(egui::Id::new("starling-floating-orb"))
+                egui::Area::new(egui::Id::from("starling-floating-orb"))
                     .fixed_pos(self.egui_orb_position)
                     .order(egui::Order::Foreground)
                     .show(&ctx, |ui| {
