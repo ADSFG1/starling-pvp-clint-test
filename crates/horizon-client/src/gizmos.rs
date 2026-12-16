@@ -332,14 +332,15 @@ impl Gizmos {
         view: (f32, f32),
         targeted: bool,
     ) {
-        self.cuboid(min, max, if targeted { RED } else { WHITE }, STROKE_WIDTH);
+        let box_color = if targeted { RED } else { WHITE };
+        self.cuboid(min, max, box_color, STROKE_WIDTH);
         if living {
             let eye = min[1] + f64::from(eye_height);
             let d = 0.009999999776482582;
             self.cuboid(
                 [min[0], eye - d, min[2]],
                 [max[0], eye + d, max[2]],
-                RED,
+                box_color,
                 STROKE_WIDTH,
             );
         }
