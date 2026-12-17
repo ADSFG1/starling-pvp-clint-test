@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gemini-migration-review-\${{ github.ref }}
+  group: gemini-migration-review-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,7 +40,7 @@ jobs:
           python-version: '3.12'
       - name: Ask Gemini to review migration batches
         env:
-          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-3.5-flash-lite
         run: |
           python3 tools/migration/gemini_migration_agent.py \
