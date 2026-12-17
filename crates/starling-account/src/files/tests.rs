@@ -104,7 +104,12 @@ fn fake() -> Fake {
     let hits = Arc::new(AtomicU64::new(0));
     let drops = Arc::new(AtomicU64::new(0));
     let range_hits = Arc::new(AtomicU64::new(0));
-    let base = serve(files.clone(), hits.clone(), drops.clone(), range_hits.clone());
+    let base = serve(
+        files.clone(),
+        hits.clone(),
+        drops.clone(),
+        range_hits.clone(),
+    );
     let put = |path: &str, body: Vec<u8>| -> String {
         let sha1 = sha1_hex(&body);
         files.lock().unwrap().insert(path.to_owned(), body);
