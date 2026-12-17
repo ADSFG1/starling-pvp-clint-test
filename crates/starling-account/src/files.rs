@@ -344,7 +344,8 @@ fn fetch_item(
                 Ok(count) => {
                     let expected = item.size - if append { offset } else { 0 };
                     if received + count as u64 > expected {
-                        file.sync_all().map_err(|e| format!("{}: {e}", part.display()))?;
+                        file.sync_all()
+                            .map_err(|e| format!("{}: {e}", part.display()))?;
                         drop(file);
                         let _ = std::fs::remove_file(&part);
                         return Err(format!("Mojang sent too many bytes for {name}."));
@@ -360,7 +361,8 @@ fn fetch_item(
                 }
             }
         }
-        file.sync_all().map_err(|e| format!("{}: {e}", part.display()))?;
+        file.sync_all()
+            .map_err(|e| format!("{}: {e}", part.display()))?;
         drop(file);
 
         if let Some(error) = read_error {
