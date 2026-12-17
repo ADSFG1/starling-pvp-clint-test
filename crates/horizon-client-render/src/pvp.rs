@@ -658,7 +658,7 @@ impl Default for Hud {
             background: true,
             opacity: HUD_OPACITY,
             text: Colour::White,
-            text_colours: [0xFFFF_FFFF; 13],
+            text_colours: [0; 13],
             shadow: true,
         }
     }
@@ -892,19 +892,97 @@ impl Pvp {
                     .unwrap_or(u.text);
                 u.text_colours.fill(u.text.argb());
             }
-            "hudColourArmour" => u.text_colours[0] = rgb(value, u.text_colours[0]),
-            "hudColourEffects" => u.text_colours[1] = rgb(value, u.text_colours[1]),
-            "hudColourHeld" => u.text_colours[2] = rgb(value, u.text_colours[2]),
-            "hudColourPing" => u.text_colours[3] = rgb(value, u.text_colours[3]),
-            "hudColourCoords" => u.text_colours[4] = rgb(value, u.text_colours[4]),
-            "hudColourServer" => u.text_colours[5] = rgb(value, u.text_colours[5]),
-            "hudColourCombo" => u.text_colours[6] = rgb(value, u.text_colours[6]),
-            "hudColourFps" => u.text_colours[7] = rgb(value, u.text_colours[7]),
-            "hudColourCps" => u.text_colours[8] = rgb(value, u.text_colours[8]),
-            "hudColourKeys" => u.text_colours[9] = rgb(value, u.text_colours[9]),
-            "hudColourClock" => u.text_colours[10] = rgb(value, u.text_colours[10]),
-            "hudColourReach" => u.text_colours[11] = rgb(value, u.text_colours[11]),
-            "hudColourSpeed" => u.text_colours[12] = rgb(value, u.text_colours[12]),
+            "hudColourArmour" => {
+                u.text_colours[0] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[0])
+                }
+            }
+            "hudColourEffects" => {
+                u.text_colours[1] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[1])
+                }
+            }
+            "hudColourHeld" => {
+                u.text_colours[2] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[2])
+                }
+            }
+            "hudColourPing" => {
+                u.text_colours[3] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[3])
+                }
+            }
+            "hudColourCoords" => {
+                u.text_colours[4] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[4])
+                }
+            }
+            "hudColourServer" => {
+                u.text_colours[5] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[5])
+                }
+            }
+            "hudColourCombo" => {
+                u.text_colours[6] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[6])
+                }
+            }
+            "hudColourFps" => {
+                u.text_colours[7] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[7])
+                }
+            }
+            "hudColourCps" => {
+                u.text_colours[8] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[8])
+                }
+            }
+            "hudColourKeys" => {
+                u.text_colours[9] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[9])
+                }
+            }
+            "hudColourClock" => {
+                u.text_colours[10] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[10])
+                }
+            }
+            "hudColourReach" => {
+                u.text_colours[11] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[11])
+                }
+            }
+            "hudColourSpeed" => {
+                u.text_colours[12] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[12])
+                }
+            }
             "hudShadow" => u.shadow = flag(value, u.shadow),
             "hudPlace" => self.layout.parse(value),
             "hudEditorKey" if value.starts_with("key.") => self.editor_key = value.to_owned(),
@@ -1059,7 +1137,9 @@ impl Pvp {
         for id in crate::pvp_hud::WidgetId::ALL {
             let mut name = id.name().to_owned();
             name.get_mut(..1).expect("widget names start with ASCII").make_ascii_uppercase();
-            let _ = writeln!(out, "hudColour{name}:{:06X}", u.text_colours[id.index()] & 0x00FF_FFFF);
+            let colour = u.text_colours[id.index()];
+            let value = if colour == 0 { "off".to_owned() } else { format!("{:06X}", colour & 0x00FF_FFFF) };
+            let _ = writeln!(out, "hudColour{name}:{value}");
         }
         self.layout.serialize(out);
         let _ = writeln!(out, "hudEditorKey:{}", self.editor_key);
@@ -1504,7 +1584,7 @@ impl Opt {
             Opt::HudOpacity => u.opacity = step_by(u.opacity, HUD_OPACITIES, 10, back),
             Opt::HudTextColour => {
                 u.text = u.text.step_solid(back);
-                u.text_colours.fill(u.text.argb());
+                u.text_colours.fill(0);
             }
             Opt::HudShadow => u.shadow = !u.shadow,
             // Bound through the controls' key capture (`Item::key_name`).
