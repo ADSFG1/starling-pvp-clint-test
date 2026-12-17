@@ -597,8 +597,10 @@ pub struct Hud {
     pub background: bool,
     /// The boxes' opacity, in percent.
     pub opacity: u8,
-    /// The widgets' text colour (durability keeps its own).
+    /// The widgets' legacy shared text colour (durability keeps its own).
     pub text: Colour,
+    /// Independent opaque ARGB text colours in `pvp_hud::WidgetId::ALL` order.
+    pub text_colours: [u32; 13],
     /// A shadow under the widgets' text, as vanilla's HUD text has.
     pub shadow: bool,
 }
@@ -656,6 +658,7 @@ impl Default for Hud {
             background: true,
             opacity: HUD_OPACITY,
             text: Colour::White,
+            text_colours: [0xFFFF_FFFF; 13],
             shadow: true,
         }
     }
@@ -886,8 +889,22 @@ impl Pvp {
             "hudTextColour" => {
                 u.text = Colour::parse(value)
                     .filter(|c| *c != Colour::Inverted)
-                    .unwrap_or(u.text)
+                    .unwrap_or(u.text);
+                u.text_colours.fill(u.text.argb());
             }
+            "hudColourArmour" => u.text_colours[0] = rgb(value, u.text_colours[0]),
+            "hudColourEffects" => u.text_colours[1] = rgb(value, u.text_colours[1]),
+            "hudColourHeld" => u.text_colours[2] = rgb(value, u.text_colours[2]),
+            "hudColourPing" => u.text_colours[3] = rgb(value, u.text_colours[3]),
+            "hudColourCoords" => u.text_colours[4] = rgb(value, u.text_colours[4]),
+            "hudColourServer" => u.text_colours[5] = rgb(value, u.text_colours[5]),
+            "hudColourCombo" => u.text_colours[6] = rgb(value, u.text_colours[6]),
+            "hudColourFps" => u.text_colours[7] = rgb(value, u.text_colours[7]),
+            "hudColourCps" => u.text_colours[8] = rgb(value, u.text_colours[8]),
+            "hudColourKeys" => u.text_colours[9] = rgb(value, u.text_colours[9]),
+            "hudColourClock" => u.text_colours[10] = rgb(value, u.text_colours[10]),
+            "hudColourReach" => u.text_colours[11] = rgb(value, u.text_colours[11]),
+            "hudColourSpeed" => u.text_colours[12] = rgb(value, u.text_colours[12]),
             "hudShadow" => u.shadow = flag(value, u.shadow),
             "hudPlace" => self.layout.parse(value),
             "hudEditorKey" if value.starts_with("key.") => self.editor_key = value.to_owned(),
@@ -1039,6 +1056,11 @@ impl Pvp {
             u.text.name(),
             u.shadow,
         );
+        for id in crate::pvp_hud::WidgetId::ALL {
+            let mut name = id.name().to_owned();
+            name.get_mut(..1).expect("widget names start with ASCII").make_ascii_uppercase();
+            let _ = writeln!(out, "hudColour{name}:{:06X}", u.text_colours[id.index()] & 0x00FF_FFFF);
+        }
         self.layout.serialize(out);
         let _ = writeln!(out, "hudEditorKey:{}", self.editor_key);
         let t = &self.tweaks;
