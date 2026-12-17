@@ -1054,9 +1054,9 @@ impl Game<'_> {
         }
         let lerp = |a: f64, b: f64| a + f64::from(alpha) * (b - a);
         let lerpf = |a: f32, b: f32| a + alpha * (b - a);
-        // Use the same entity ray result as gameplay, so only the current
-        // attack target is highlighted (and it returns to white immediately
-        // when the ray no longer selects it).
+        // Use the same entity ray result as gameplay: the selected attack
+        // target gets its custom colour and returns to the ordinary colour
+        // immediately when the ray no longer selects it.
         let targeted_mob = self.mob_hit().map(|(index, _, _)| index);
         for (index, m) in self.mobs.iter().enumerate() {
             if m.removed || m.is_invisible() {
