@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Review-only Gemini agent: proposes patches; never edits the checkout."""
+from __future__ import annotations
+import argparse, json, os, subprocess, sys, urllib.error, urllib.request
+from pathlib import Path
+
+OUT = Path("target/gemini-migration-review")
+MODEL = "gemini-3.5-flash-lite"
+API = "https://generativelanguage.googleapis.com/v1beta/models"
+ALLOW = (".github/workflows/", "crates/", "packaging/android/", "tools/", "docs/", "Cargo.toml", "Cargo.lock")
+SYSTEM = """Act as a senior Rust and Android migration reviewer. Compare BASE (fork baseline),
+PREVIEW (user changes) and UPSTREAM (official Starling 0.9.3). Adapt only intentional Preview
+changes onto UPSTREAM while preserving upstream behavior.
+
+Requirements: keep Preview package identity io.github.juanluci.starling.preview; preserve Classic UI
+and optional New UI Beta; preserve the persisted circular HSV color picker and independent saved
+HUD/PvP colors; preserve PvP hitbox white normally and red only for a nearby hittable entity within
+reach, never through walls; review PvP orb lifecycle; retain Fullbright naming and old-settings
+compatibility; retain downloader resume and hash verification where valid. Do not reintroduce
+removed features or discard user changes.
+
+Return JSON only with keys summary, findings, patches, manual_checks. Each patch has path, reason,
+unified_diff. Diffs must apply to the supplied UPSTREAM file exactly. If upstream file is absent,
+report a manual port task, do not invent a file. Do not modify workflows, secrets, signing files,
+package identity or version metadata unless evidence proves necessity. Never claim tests ran.
+No credentials are supplied. This is review-only: do not assume patches are applied.
+"""
+
+def git(*args):
+    p = subprocess.run(["git", *args], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if p.returncode:
+        raise RuntimeError(p.stderr.strip() or "git command failed")
+    return p.stdout
+
+def show(ref, path):
+    p = subprocess.run(["git", "show", f"{ref}:{path}"], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return p.stdout if p.returncode == 0 else None
+
+def request(model, prompt):
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY is missing.")
+    body = {"contents":[{"role":"user","parts":[{"text":SYSTEM + "\n\n" + prompt}]}],
+            "generationConfig":{"responseMimeType":"application/json","maxOutputTokens":32768}}
+    req = urllib.request.Request(f"{API}/{model}:generateContent", data=json.dumps(body).encode(),
+        headers={"Content-Type":"application/json","x-goog-api-key":key}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            payload = json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Gemini API HTTP {e.code}: {e.read(1200).decode(errors='replace')}") from None
+    except urllib.error.URLError as e:
+        raise RuntimeError(f"Gemini connection failed: {e.reason}") from None
+    try:
+        return json.loads(payload["candidates"][0]["content"]["parts"][0]["text"])
+    except (KeyError, IndexError, TypeError, json.JSONDecodeError):
+        raise RuntimeError("Gemini returned invalid JSON.") from None
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", default="origin/starling")
+    ap.add_argument("--preview", default="origin/integration/starling-preview-unification")
+    ap.add_argument("--upstream", default="upstream/v0.9.3")
+    ap.add_argument("--model", default=os.getenv("GEMINI_MODEL", MODEL))
+    a = ap.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    paths = [p for p in git("diff", "--name-only", f"{a.base}...{a.preview}").splitlines() if p.startswith(ALLOW)]
+    if not paths:
+        raise RuntimeError("No Preview changes found for the selected refs.")
+    files, skipped = [], []
+    for path in paths:
+        base, preview, upstream = show(a.base, path), show(a.preview, path), show(a.upstream, path)
+        if preview is None:
+            skipped.append(path + ": Preview source unavailable")
+            continue
+        if any(len(x or "") > 24000 for x in (base, preview, upstream)):
+            skipped.append(path + ": source exceeds 24000-character safety limit")
+            continue
+        files.append({"path":path,"base":base or "(absent)","preview":preview,
+                      "upstream":upstream if upstream is not None else "(absent in v0.9.3)"})
+    groups = {}
+    for item in files:
+        p = item["path"].lower()
+        group = "pvp-ui" if any(x in p for x in ("pvp","orb","gizmos","hitbox")) else \
+                "ui" if any(x in p for x in ("options_ui","boot.rs","lang/","debug_keys")) else \
+                "downloads" if ("starling-account/src/files" in p or "starling-account/src/java" in p) else \
+                "android-ci" if ("android" in p or p.startswith(".github/")) else "core"
+        groups.setdefault(group, []).append(item)
+    results, index = [], 0
+    for group, items in sorted(groups.items()):
+        batch, size = [], 0
+        batches = []
+        for item in items:
+            n = sum(len(item[k]) for k in ("base","preview","upstream")) + len(item["path"])
+            if batch and size + n > 90000:
+                batches.append(batch); batch, size = [], 0
+            batch.append(item); size += n
+        if batch: batches.append(batch)
+        for batch in batches:
+            index += 1
+            prompt = ("Category: " + group + ". Review batch " + str(index) + ".\n"
+                "Target official version: " + a.upstream + ". Return the required JSON schema.\n"
+                + json.dumps(batch, ensure_ascii=False))
+            result = request(a.model, prompt)
+            if not isinstance(result, dict): raise RuntimeError("Gemini result was not an object.")
+            result["batch"] = index
+            result["category"] = group
+            results.append(result)
+            (OUT / f"batch-{index:02d}-{group}.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
+    findings, patches, manual, summaries = [], [], [], []
+    for r in results:
+        if r.get("summary"): summaries.append(str(r["summary"]))
+        for k, dest in (("findings",findings),("patches",patches),("manual_checks",manual)):
+            if isinstance(r.get(k), list): dest.extend(r[k])
+    valid = []
+    for p in patches:
+        if isinstance(p,dict) and str(p.get("path","")).startswith(ALLOW) and str(p.get("unified_diff","")).startswith("--- "):
+            valid.append(p)
+        else: manual.append("Rejected malformed or out-of-scope patch.")
+    report = {"model":a.model,"base":a.base,"preview":a.preview,"upstream":a.upstream,
+        "files_reviewed":len(files),"batches":len(results),"summaries":summaries,
+        "findings":findings,"patches":valid,"manual_checks":manual,"skipped":skipped,
+        "note":"Review-only output. No source file was changed and no patch was applied."}
+    (OUT/"review-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2))
+    with (OUT/"proposed-patches.diff").open("w") as f:
+        for p in valid: f.write("\n# "+p["path"]+" — "+str(p.get("reason",""))+"\n"+p["unified_diff"]+"\n")
+    summary = os.getenv("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary,"a") as f:
+            f.write("# Gemini migration review\n\nFiles reviewed: "+str(len(files))+
+                    "\n\nBatches: "+str(len(results))+"\n\nFindings: "+str(len(findings))+
+                    "\n\nProposed patches: "+str(len(valid))+
+                    "\n\nReview-only; no repository source files were changed.\n")
+    print(json.dumps({"files_reviewed":len(files),"batches":len(results),
+                      "findings":len(findings),"patches":len(valid),"skipped":skipped},indent=2))
+    return 0
+
+if __name__ == "__main__":
+    try: sys.exit(main())
+    except Exception as e:
+        print("::error::"+str(e),file=sys.stderr); sys.exit(1)
