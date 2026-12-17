@@ -795,6 +795,10 @@ pub struct Pvp {
     /// The key that opens the HUD editor from the game (unbound at first).
     pub editor_key: String,
     pub combat: Combat,
+    /// Entity hitbox outline colours, as opaque ARGB.
+    pub hitbox_colour: u32,
+    /// The entity currently selected by the attack ray.
+    pub hitbox_target_colour: u32,
 }
 /// The HUD editor key's name for the controls (`Extras::set_key`).
 pub const HUD_EDITOR_KEY: &str = "horizon.hud_editor";
@@ -810,6 +814,8 @@ impl Default for Pvp {
             layout: crate::pvp_hud::Layout::default(),
             editor_key: "key.keyboard.unknown".into(),
             combat: Combat::default(),
+            hitbox_colour: 0xFFFF_FFFF,
+            hitbox_target_colour: 0xFFFF_0000,
         }
     }
 }
@@ -822,6 +828,13 @@ fn flag(value: &str, d: bool) -> bool {
 }
 fn num(value: &str, (lo, hi): (u8, u8), d: u8) -> u8 {
     value.parse::<u8>().map_or(d, |v| v.clamp(lo, hi))
+}
+fn rgb(value: &str, default: u32) -> u32 {
+    let value = value.strip_prefix('#').unwrap_or(value);
+    u32::from_str_radix(value, 16)
+        .ok()
+        .filter(|value| *value <= 0x00FF_FFFF)
+        .map_or(default, |value| 0xFF00_0000 | value)
 }
 impl Pvp {
     /// One `key:value` line of `horizon-extras.txt`; false when the key isn't a PvP one.
@@ -857,6 +870,10 @@ impl Pvp {
             "hit" => h.custom = flag(value, h.custom),
             "hitColour" => h.colour = Colour::parse(value).unwrap_or(h.colour),
             "hitOpacity" => h.opacity = num(value, HIT_OPACITIES, h.opacity),
+            "hitboxColour" => self.hitbox_colour = rgb(value, self.hitbox_colour),
+            "hitboxTargetColour" => {
+                self.hitbox_target_colour = rgb(value, self.hitbox_target_colour)
+            }
             "hudArmour" => u.armour = flag(value, u.armour),
             "hudArmourCorner" => u.armour_corner = Corner::parse(value, u.armour_corner),
             "hudArmourPercent" => u.armour_percent = flag(value, u.armour_percent),
@@ -963,6 +980,12 @@ impl Pvp {
             h.custom,
             h.colour.name(),
             h.opacity,
+        );
+        let _ = writeln!(
+            out,
+            "hitboxColour:{:06X}\nhitboxTargetColour:{:06X}",
+            self.hitbox_colour & 0x00FF_FFFF,
+            self.hitbox_target_colour & 0x00FF_FFFF,
         );
         let u = &self.hud;
         let _ = write!(
