@@ -64,6 +64,21 @@ impl Renderer {
             Arc::new(Faces::colour([0, 0, 0, 255])),
         )
     }
+    pub fn set_egui_enabled(&mut self, enabled: bool) {
+        self.boot.set_egui_enabled(enabled);
+    }
+    pub fn egui_pointer_moved(&mut self, x: f32, y: f32) {
+        self.boot.egui_pointer_moved(x, y);
+    }
+    pub fn egui_pointer_button(&mut self, x: f32, y: f32, pressed: bool) {
+        self.boot.egui_pointer_button(x, y, pressed);
+    }
+    pub fn egui_scroll(&mut self, y: f32) {
+        self.boot.egui_scroll(y);
+    }
+    pub fn take_egui_classic_request(&mut self) -> bool {
+        self.boot.take_egui_classic_request()
+    }
     /// One frame; false when none was drawn (the window is in the background).
     pub fn render(&mut self, batch: &HudBatch) -> Result<bool> {
         if self.suspended || self.boot.detached {

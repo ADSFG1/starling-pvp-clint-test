@@ -1046,7 +1046,13 @@ impl Game<'_> {
     }
     /// The debug renderers' gizmos for a frame (`DebugRenderer.emitGizmos`).
     pub(super) fn debug_gizmos(&self, alpha: f32, camera: [f64; 3]) -> Gizmos {
-        let mut g = Gizmos::default();
+        let mut g = Gizmos {
+            hitbox_colors: Some((
+                self.settings.extras.pvp.hitbox_colour,
+                self.settings.extras.pvp.hitbox_target_colour,
+            )),
+            ..Default::default()
+        };
         self.bounding_box_gizmos(camera, &mut g);
         self.debug_renderer_gizmos(&mut g);
         if self.debug_entry("chunk_borders")
@@ -1060,12 +1066,20 @@ impl Game<'_> {
             let min_y = self.world.bottom_y();
             g.chunk_borders(block, min_y, min_y + self.world.layout().height() - 1);
         }
-        if !self.debug_entry("entity_hitboxes") {
+        if !self.debug_entry("entity_hitboxes") && !self.settings.extras.pvp.hitboxes_enabled {
             return g;
         }
         let lerp = |a: f64, b: f64| a + f64::from(alpha) * (b - a);
         let lerpf = |a: f32, b: f32| a + alpha * (b - a);
-        for m in self.mobs.iter() {
+        // Use the same entity ray result as gameplay: the selected attack
+        // target gets its custom colour and returns to the ordinary colour
+        // immediately when the ray no longer selects it.
+        let targeted_mob = self
+            .entity_targeted()
+            .then(|| self.mob_hit())
+            .flatten()
+            .map(|(index, _, _)| index);
+        for (index, m) in self.mobs.iter().enumerate() {
             if m.removed || m.is_invisible() {
                 continue;
             }
@@ -1078,12 +1092,13 @@ impl Game<'_> {
                 lerpf(m.previous_head_pitch, m.head_pitch),
                 lerpf(m.previous_head_yaw, m.head_yaw),
             );
-            g.hitbox(
+            g.hitbox_with_target(
                 pos,
                 (m.width(), m.height()),
                 m.eye_height() as f32,
                 true,
                 view,
+                targeted_mob == Some(index),
             );
         }
         for item in &self.dropped {

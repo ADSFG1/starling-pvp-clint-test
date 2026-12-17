@@ -1,7 +1,6 @@
 name: android
 # All four Starling APKs, on GitHub's runners: branch pushes and pull requests build each ABI and keep it
-# as an artifact, signed with the debug key in STARLING_DEBUG_KEYSTORE_BASE64 so one installs over another (a
-# throwaway key where that secret is missing, as in a fork's pull request). A tag v* signs it with the release key held
+# as an artifact. Preview builds use a local debug key unless a persistent signing key is configured. A tag v* signs it with the release key held
 # in the secrets of the `release` environment (STARLING_KEYSTORE_BASE64, STARLING_KEY_ALIAS, STARLING_STORE_PASSWORD,
 # STARLING_KEY_PASSWORD) and publishes it as the latest release, with packaging/android/release-notes.md. The APK holds
 # no game files: players prepare those from their own copy.
@@ -9,8 +8,8 @@ name: android
 # The release key is starling-client/starling's, in its `release` environment, which only the protected `starling`
 # branch and v* tags reach (a ruleset lets only admins push those tags); JuanLuci/starling held it before. Every other
 # build, and every build elsewhere, is Starling Preview (io.github.juanluci.starling.preview, build_apk.py --preview),
-# installed beside the release and signed with the repository's own test key in STARLING_DEBUG_KEYSTORE_BASE64 (alias
-# horizon-debug, password android); a tag elsewhere publishes nothing.
+# installed beside the release and signed with a per-run debug key when no persistent Preview key is configured;
+# a tag elsewhere publishes nothing.
 on:
   push:
     branches: [android, starling, integration, feature/pvp-orb-menu]
@@ -175,6 +174,15 @@ jobs:
           for apk in "$RUNNER_TEMP"/native/starling-*.apk; do
             cp "$apk" "target/android/$(basename "${apk%.apk}")-$(echo $MODS | tr ' ' '-').apk"
           done
+      # Cargo resolves the workspace lockfile during the native build. Keep the resolved lockfile
+      # from one ABI so dependency changes can be reviewed and committed rather than guessed.
+      - uses: actions/upload-artifact@v4
+        if: matrix.abi == 'arm64-v8a'
+        with:
+          name: resolved-cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: starling-apk-${{ matrix.abi }}
