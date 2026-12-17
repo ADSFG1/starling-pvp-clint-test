@@ -106,7 +106,7 @@ jobs:
           fi
           changed="$(git diff --name-only "$RANGE")"
           printf '%s\n' "$changed"
-          if printf '%s\n' "$changed" | grep -Eq '^(Cargo\.toml|Cargo\.lock|crates/|packaging/android/|tools/|\.cargo/|rust-toolchain[^/]*$|\.github/scripts/android-emulator-smoke\.sh$|\.maestro/)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(Cargo\.toml|Cargo\.lock|crates/|packaging/android/|tools/|\.cargo/|rust-toolchain[^/]*$|\.github/scripts/android-emulator-smoke\.sh$|\.github/workflows/android\.yml$|\.maestro/)'; then
             echo "android_required=true" >> "$GITHUB_OUTPUT"
           else
             echo "android_required=false" >> "$GITHUB_OUTPUT"
