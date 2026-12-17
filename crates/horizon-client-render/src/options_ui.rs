@@ -2208,11 +2208,17 @@ impl ColorTarget {
             }
             Self::Hud(id) => {
                 let key = format!("horizon.pvp.hud_{}", id.name());
-                format!(
-                    "{} {}",
-                    crate::lang::get_or(&key, id.name()),
-                    crate::lang::get_or("horizon.pvp.colour_suffix", "colour"),
-                )
+                let name = crate::lang::get_or(&key, id.name());
+                let prefix = crate::lang::get_or("horizon.pvp.colour_prefix", "");
+                if prefix.is_empty() {
+                    format!(
+                        "{} {}",
+                        name,
+                        crate::lang::get_or("horizon.pvp.colour_suffix", "colour"),
+                    )
+                } else {
+                    format!("{prefix} {name}")
+                }
             }
         }
     }
