@@ -314,6 +314,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Python for Gemini UI testing
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Install Maestro CLI
         shell: bash
         run: |
@@ -321,8 +325,11 @@ jobs:
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           "$HOME/.maestro/bin/maestro" --version
-      - name: Launch Preview APK and run Maestro UI smoke flow
+      - name: Launch Preview APK and run Maestro and Gemini UI tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
         with:
           api-level: 36
           target: google_apis
@@ -336,6 +343,7 @@ jobs:
             set -euo pipefail
             bash .github/scripts/android-emulator-smoke.sh
             maestro test --format=JUNIT --output=target/maestro-results/maestro-report.xml --test-output-dir=target/maestro-results .maestro/android-smoke.yml
+            python3 tools/android/gemini_ui_tester.py
       - name: Upload emulator test results
         if: always()
         uses: actions/upload-artifact@v4
