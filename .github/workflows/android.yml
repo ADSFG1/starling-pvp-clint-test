@@ -69,7 +69,49 @@ concurrency:
   group: android-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  # For PR updates, only rebuild APKs when the newest commit changes launcher/build inputs.
+  # Earlier commits in the PR were already covered by the initial PR build; CI-only fixes must
+  # not restart the Android matrix.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      android_required: ${{ steps.filter.outputs.android_required }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Detect Android-relevant changes in this update
+        id: filter
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "pull_request" && "$ACTION" == "synchronize" ]]; then
+            # A PR's earlier commits were already built. Compare only the newly pushed commit.
+            RANGE="$(git rev-parse HEAD^)...HEAD"
+          elif [[ "$EVENT" == "pull_request" ]]; then
+            RANGE="$PR_BASE...HEAD"
+          elif [[ -n "$BEFORE" && "$BEFORE" != "0000000000000000000000000000000000000000" ]]; then
+            RANGE="$BEFORE...HEAD"
+          else
+            echo "android_required=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$RANGE")"
+          printf '%s\n' "$changed"
+          if printf '%s\n' "$changed" | grep -Eq '^(Cargo\.toml|Cargo\.lock|crates/|packaging/android/|tools/|\.cargo/|rust-toolchain[^/]*$|\.github/scripts/android-emulator-smoke\.sh$)'; then
+            echo "android_required=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "android_required=false" >> "$GITHUB_OUTPUT"
+          fi
   apk:
+    needs: changes
+    if: needs.changes.outputs.android_required == 'true'
     strategy:
       fail-fast: false
       # PR feedback covers the phone ABI and the emulator ABI. Full four-ABI builds remain
