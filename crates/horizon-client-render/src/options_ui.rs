@@ -2174,7 +2174,6 @@ pub(crate) enum Act {
     ImportGpuDriver,
     RestartGame,
 }
-#[derive(Clone, Debug, PartialEq)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ColorTarget {
     Hitbox,
@@ -2280,6 +2279,7 @@ fn colour_wheel_at(
     None
 }
 
+#[derive(Clone, Debug, PartialEq)]
 enum WKind {
     ColorWheel {
         target: ColorTarget,
