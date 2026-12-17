@@ -562,7 +562,16 @@ impl Game<'_> {
     }
     pub(in crate::game) fn mobile_draw(&self, b: &mut HudBatch) {
         use horizon_client::android_control_ui as ui;
-        if !self.has_touch()
+        // The PvP orb is an independent in-world overlay. Do not skip this draw pass
+        // merely because the device reports no touch input or the vanilla HUD is hidden.
+        let orb_visible = self.screen == Screen::Playing
+            && self.player.is_some()
+            && !self.pad_in_menu()
+            && self.mobile.controls.editor.is_none()
+            && !self.mobile.ui.floating_menu
+            && !mobile_platform::active();
+        if !orb_visible
+            && !self.has_touch()
             && !self.settings.keypad.enabled
             && self.mobile.controls.editor.is_none()
             && !self.mobile.ui.floating_menu
@@ -571,6 +580,7 @@ impl Game<'_> {
             return;
         }
         if self.ui.hide_gui
+            && !orb_visible
             && self.mobile.controls.editor.is_none()
             && !self.mobile.ui.floating_menu
             && !self.mobile.orb_menu.open
@@ -616,13 +626,7 @@ impl Game<'_> {
         }
         ui::draw_hud_editor(tc, b, &self.gui.atlas, &tc.settings.preset_id, None);
         self.mobile.ui.draw_keyboard(b, &self.gui.atlas);
-        if self.screen == Screen::Playing
-            && self.player.is_some()
-            && !self.pad_in_menu()
-            && tc.editor.is_none()
-            && !self.mobile.ui.floating_menu
-            && !mobile_platform::active()
-        {
+        if orb_visible {
             if !self.mobile.orb_menu.open {
                 self.mobile.orb.draw(b, &self.gui.atlas);
             }
