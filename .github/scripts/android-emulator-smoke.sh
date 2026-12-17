@@ -89,7 +89,7 @@ else
   fi
 fi
 
-if ! timeout --foreground 30s adb shell monkey -p io.github.juanluci.starling.preview2 -c android.intent.category.LAUNCHER 1; then
+if ! timeout --foreground 30s adb shell monkey -p io.github.juanluci.starling.preview -c android.intent.category.LAUNCHER 1; then
   echo "Could not launch the Preview package."
   collect_diagnostics
   exit 1
