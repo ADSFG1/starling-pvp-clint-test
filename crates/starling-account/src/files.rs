@@ -77,7 +77,7 @@ pub struct Progress {
     pub files_total: usize,
     pub bytes: u64,
     pub bytes_total: u64,
-    /// Verified bytes fetched in this attempt. Cached files count only toward `bytes`.
+    /// Bytes received from the network in this attempt. Cached files count only toward `bytes`.
     pub downloaded_bytes: u64,
     pub transfer_started: Option<Instant>,
     pub last_transfer: Option<Instant>,
