@@ -1032,6 +1032,10 @@ impl Game<'_> {
     /// The debug renderers' gizmos for a frame (`DebugRenderer.emitGizmos`).
     pub(super) fn debug_gizmos(&self, alpha: f32, camera: [f64; 3]) -> Gizmos {
         let mut g = Gizmos::default();
+        g.hitbox_colors = Some((
+            self.settings.extras.pvp.hitbox_colour,
+            self.settings.extras.pvp.hitbox_target_colour,
+        ));
         self.bounding_box_gizmos(camera, &mut g);
         self.debug_renderer_gizmos(&mut g);
         if self.debug_entry("chunk_borders")
