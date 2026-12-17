@@ -5,7 +5,7 @@ import base64, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 PACKAGE = "io.github.juanluci.starling.preview"
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
 OUT = Path("target/maestro-results/gemini")
 MAX_STEPS = 12
