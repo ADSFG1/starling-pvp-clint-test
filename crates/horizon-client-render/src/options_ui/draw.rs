@@ -449,7 +449,8 @@ impl OptionsUi {
                             if distance <= radius {
                                 let hue = dy.atan2(dx).rem_euclid(std::f32::consts::TAU)
                                     / std::f32::consts::TAU;
-                                let argb = colour_argb(hue, (distance / radius).clamp(0.0, 1.0), brightness);
+                                let argb =
+                                    colour_argb(hue, (distance / radius).clamp(0.0, 1.0), brightness);
                                 let [a, r, g, b] = argb.to_be_bytes();
                                 batch.fill(
                                     atlas,
@@ -467,8 +468,22 @@ impl OptionsUi {
                         centre.0 + (hue * std::f32::consts::TAU).cos() * saturation * radius,
                         centre.1 + (hue * std::f32::consts::TAU).sin() * saturation * radius,
                     );
-                    batch.fill(atlas, marker.0 - 4.0, marker.1 - 4.0, 8.0, 8.0, rgba(0, 0, 0, 255));
-                    batch.fill(atlas, marker.0 - 2.0, marker.1 - 2.0, 4.0, 4.0, rgba(255, 255, 255, 255));
+                    batch.fill(
+                        atlas,
+                        marker.0 - 4.0,
+                        marker.1 - 4.0,
+                        8.0,
+                        8.0,
+                        rgba(0, 0, 0, 255),
+                    );
+                    batch.fill(
+                        atlas,
+                        marker.0 - 2.0,
+                        marker.1 - 2.0,
+                        4.0,
+                        4.0,
+                        rgba(255, 255, 255, 255),
+                    );
                     let slider_x = wd.x + 90.0;
                     let slider_y = wd.y + 51.0;
                     let slider_w = (wd.w - 100.0).max(1.0);
@@ -486,7 +501,14 @@ impl OptionsUi {
                         );
                     }
                     let marker_x = slider_x + slider_w * brightness;
-                    batch.fill(atlas, marker_x - 2.0, slider_y - 8.0, 4.0, 16.0, rgba(255, 255, 255, 255));
+                    batch.fill(
+                        atlas,
+                        marker_x - 2.0,
+                        slider_y - 8.0,
+                        4.0,
+                        16.0,
+                        rgba(255, 255, 255, 255),
+                    );
                 }
                 WKind::Slider { label, value, opt } => {
                     let dragging = self.dragging == Some(*opt);
