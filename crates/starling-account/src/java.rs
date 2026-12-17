@@ -146,9 +146,8 @@ fn fetch_once(
     let append = match response.status() {
         200 => false,
         206 => {
-            let Some((start, end, total)) = response
-                .header("Content-Range")
-                .and_then(content_range)
+            let Some((start, end, total)) =
+                response.header("Content-Range").and_then(content_range)
             else {
                 return Err(Failure::Final(format!(
                     "GitHub returned an invalid byte range for {NAME}."
@@ -167,8 +166,8 @@ fn fetch_once(
     let start = if append { offset } else { 0 };
     let mut hasher = Sha256::new();
     if append {
-        let mut existing = std::fs::File::open(&part)
-            .map_err(|e| disk(format!("{}: {e}", part.display())))?;
+        let mut existing =
+            std::fs::File::open(&part).map_err(|e| disk(format!("{}: {e}", part.display())))?;
         let mut prefix = [0u8; 64 * 1024];
         loop {
             let n = existing
@@ -203,7 +202,9 @@ fn fetch_once(
             Err(_) => {
                 file.sync_all()
                     .map_err(|e| disk(format!("{}: {e}", part.display())))?;
-                return Err(Failure::Again(format!("The download of {NAME} was cut off.")));
+                return Err(Failure::Again(format!(
+                    "The download of {NAME} was cut off."
+                )));
             }
         };
         if n == 0 {
@@ -214,7 +215,9 @@ fn fetch_once(
                 .map_err(|e| disk(format!("{}: {e}", part.display())))?;
             drop(file);
             let _ = std::fs::remove_file(&part);
-            return Err(Failure::Final(format!("{NAME} is larger than the pinned archive.")));
+            return Err(Failure::Final(format!(
+                "{NAME} is larger than the pinned archive."
+            )));
         }
         hasher.update(&buffer[..n]);
         file.write_all(&buffer[..n])
