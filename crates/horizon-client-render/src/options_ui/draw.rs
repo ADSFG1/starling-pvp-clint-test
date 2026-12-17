@@ -428,6 +428,66 @@ impl OptionsUi {
                         narrate_widget(n, s, wd, hover, list_key, framebuffer);
                     });
                 }
+                WKind::ColorWheel { target, colour } => {
+                    let label = Text::literal(target.label());
+                    batch.text_styled(
+                        atlas,
+                        &label,
+                        wd.x + 90.0,
+                        wd.y + 20.0,
+                        rgba(245, 245, 245, 255),
+                        true,
+                    );
+                    let centre = (wd.x + 42.0, wd.y + 51.0);
+                    let radius = 32.0;
+                    let brightness = colour_hsv(*colour).2;
+                    for gy in 0..22 {
+                        for gx in 0..22 {
+                            let dx = (gx as f32 + 0.5 - 11.0) * 3.0;
+                            let dy = (gy as f32 + 0.5 - 11.0) * 3.0;
+                            let distance = (dx * dx + dy * dy).sqrt();
+                            if distance <= radius {
+                                let hue = dy.atan2(dx).rem_euclid(std::f32::consts::TAU)
+                                    / std::f32::consts::TAU;
+                                let argb = colour_argb(hue, (distance / radius).clamp(0.0, 1.0), brightness);
+                                let [a, r, g, b] = argb.to_be_bytes();
+                                batch.fill(
+                                    atlas,
+                                    centre.0 + dx - 1.5,
+                                    centre.1 + dy - 1.5,
+                                    3.0,
+                                    3.0,
+                                    rgba(r, g, b, a),
+                                );
+                            }
+                        }
+                    }
+                    let (hue, saturation, brightness) = colour_hsv(*colour);
+                    let marker = (
+                        centre.0 + (hue * std::f32::consts::TAU).cos() * saturation * radius,
+                        centre.1 + (hue * std::f32::consts::TAU).sin() * saturation * radius,
+                    );
+                    batch.fill(atlas, marker.0 - 4.0, marker.1 - 4.0, 8.0, 8.0, rgba(0, 0, 0, 255));
+                    batch.fill(atlas, marker.0 - 2.0, marker.1 - 2.0, 4.0, 4.0, rgba(255, 255, 255, 255));
+                    let slider_x = wd.x + 90.0;
+                    let slider_y = wd.y + 51.0;
+                    let slider_w = (wd.w - 100.0).max(1.0);
+                    for i in 0..40 {
+                        let v = (i as f32 + 0.5) / 40.0;
+                        let argb = colour_argb(hue, saturation, v);
+                        let [a, r, g, b] = argb.to_be_bytes();
+                        batch.fill(
+                            atlas,
+                            slider_x + slider_w * i as f32 / 40.0,
+                            slider_y - 5.0,
+                            slider_w / 40.0 + 0.5,
+                            10.0,
+                            rgba(r, g, b, a),
+                        );
+                    }
+                    let marker_x = slider_x + slider_w * brightness;
+                    batch.fill(atlas, marker_x - 2.0, slider_y - 8.0, 4.0, 16.0, rgba(255, 255, 255, 255));
+                }
                 WKind::Slider { label, value, opt } => {
                     let dragging = self.dragging == Some(*opt);
                     let shown = self.slider_shown(*opt, *value);
