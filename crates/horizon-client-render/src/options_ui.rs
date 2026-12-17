@@ -4601,12 +4601,8 @@ impl OptionsUi {
                                     crate::pvp::Opt::HudCombo => {
                                         Some(crate::pvp_hud::WidgetId::Combo)
                                     }
-                                    crate::pvp::Opt::HudFps => {
-                                        Some(crate::pvp_hud::WidgetId::Fps)
-                                    }
-                                    crate::pvp::Opt::HudCps => {
-                                        Some(crate::pvp_hud::WidgetId::Cps)
-                                    }
+                                    crate::pvp::Opt::HudFps => Some(crate::pvp_hud::WidgetId::Fps),
+                                    crate::pvp::Opt::HudCps => Some(crate::pvp_hud::WidgetId::Cps),
                                     crate::pvp::Opt::HudKeys => {
                                         Some(crate::pvp_hud::WidgetId::Keys)
                                     }
