@@ -65,11 +65,11 @@ fn serve(
                 None => (404, Vec::new(), None),
             };
             let range_header = content_range.map_or_else(String::new, |(start, end, total)| {
-                format!("Content-Range: bytes {start}-{end}/{total}\\r\\n")
+                format!("Content-Range: bytes {start}-{end}/{total}\r\n")
             });
             let _ = write!(
                 stream,
-                "HTTP/1.1 {status} X\\r\\n{range_header}Content-Length: {}\\r\\nConnection: close\\r\\n\\r\\n",
+                "HTTP/1.1 {status} X\r\n{range_header}Content-Length: {}\r\nConnection: close\r\n\r\n",
                 body.len()
             );
             let _ = stream.write_all(&body);
