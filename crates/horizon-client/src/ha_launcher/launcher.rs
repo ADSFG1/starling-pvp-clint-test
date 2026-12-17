@@ -630,7 +630,9 @@ impl ApplicationHandler for Launcher {
                 {
                     if let Some(renderer) = &mut self.renderer {
                         if event.physical_key
-                            == winit::keyboard::PhysicalKey::Code(winit::keyboard::KeyCode::Backspace)
+                            == winit::keyboard::PhysicalKey::Code(
+                                winit::keyboard::KeyCode::Backspace,
+                            )
                         {
                             renderer.egui_backspace();
                         } else if let Some(text) = event.text.as_deref() {
