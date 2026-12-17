@@ -2275,7 +2275,11 @@ fn colour_wheel_at(
     if distance <= radius {
         let hue =
             dy.atan2(dx).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
-        return Some(colour_argb(hue, (distance / radius).clamp(0.0, 1.0), brightness));
+        return Some(colour_argb(
+            hue,
+            (distance / radius).clamp(0.0, 1.0),
+            brightness.max(0.05),
+        ));
     }
     let slider_x = wd.x + 90.0;
     let slider_w = (wd.w - 100.0).max(1.0);
