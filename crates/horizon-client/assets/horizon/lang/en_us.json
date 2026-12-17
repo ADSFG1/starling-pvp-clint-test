@@ -1082,6 +1082,8 @@
   "horizon.pvp.combat_feel.modern": "Modern",
   "horizon.pvp.combat_feel.legacy": "Legacy (1.8.9)",
   "horizon.pvp.header.combat": "Combat feel",
+  "horizon.pvp.hitboxes": "Entity hitboxes",
+  "horizon.pvp.hitboxes.tooltip": "Draws entity hitboxes; the current attack target uses its own colour.",
   "horizon.pvp.hitbox_colour": "Hitbox colour",
   "horizon.pvp.hitbox_target_colour": "Target colour",
   "horizon.pvp.colour_suffix": "colour",
