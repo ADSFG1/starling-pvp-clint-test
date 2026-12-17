@@ -230,7 +230,9 @@ fn fetch_once(
     drop(file);
 
     if fetched < runtime.size {
-        return Err(Failure::Again(format!("The download of {NAME} was cut off.")));
+        return Err(Failure::Again(format!(
+            "The download of {NAME} was cut off."
+        )));
     }
     let digest: String = hasher
         .finalize()
