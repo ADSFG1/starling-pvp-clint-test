@@ -146,6 +146,7 @@ fn sha1_file(path: &Path) -> Option<String> {
 
 /// How a try at a download failed: worth another (the network dropped for a moment, as a
 /// phone's does when it changes networks, or the server was busy), or not.
+#[derive(Debug)]
 pub(crate) enum Failure {
     Again(String),
     Final(String),
