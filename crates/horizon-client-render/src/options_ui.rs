@@ -5708,7 +5708,7 @@ impl OptionsUi {
                 && let Some(colour) = colour_wheel_at(target, s, wd, x, y)
             {
                 target.set(s, colour);
-                events.push(Event::Changed);
+                events.push(Event::SliderDrag);
                 return events;
             }
             if let Some(previous_y) = self.scrollbar_drag_y {
@@ -6049,7 +6049,7 @@ impl OptionsUi {
                         self.dragging = None;
                         self.color_dragging = Some(*target);
                         target.set(s, colour);
-                        events.push(Event::Changed);
+                        events.push(Event::SliderDrag);
                     }
                 }
                 WKind::Slider { opt, .. } => {
