@@ -12,7 +12,13 @@ const PLAYER: [&str; 1] = ["Fullbright"];
 const MOVEMENT: [&str; 0] = [];
 const VISUALS: [&str; 1] = ["Clear"];
 const HUD: [&str; 6] = ["FPS", "Ping", "Coordinates", "Keystrokes", "Reach", "CPS"];
-const SETTINGS: [&str; 5] = ["Orb Size", "Opacity", "Position", "Diagnostics", "Export Report"];
+const SETTINGS: [&str; 5] = [
+    "Orb Size",
+    "Opacity",
+    "Position",
+    "Diagnostics",
+    "Export Report",
+];
 
 fn options(section: usize) -> &'static [&'static str] {
     match section {
@@ -128,7 +134,8 @@ impl Menu {
 
     pub(super) fn append_search_text(&mut self, text: &str) {
         let remaining = 64usize.saturating_sub(self.search_query.chars().count());
-        self.search_query.extend(text.chars().filter(|c| !c.is_control()).take(remaining));
+        self.search_query
+            .extend(text.chars().filter(|c| !c.is_control()).take(remaining));
         let query = self.search_query.to_lowercase();
         self.option = visible_option_at(self.section, &query, 0).unwrap_or(0);
     }
@@ -346,7 +353,11 @@ impl Menu {
                 middle_x + inset,
                 body_y + 76.0,
                 0xFF9EACBF,
-                if query.is_empty() { "No active options yet" } else { "No matching options" },
+                if query.is_empty() {
+                    "No active options yet"
+                } else {
+                    "No matching options"
+                },
             );
         }
 
@@ -408,14 +419,16 @@ impl Menu {
                 if self.fullbright_enabled { "ON" } else { "OFF" },
                 Some(self.fullbright_enabled),
             ),
-            (2, 0) => ui.text(
-                Face::Regular,
-                body_size,
-                detail_x + 4.0,
-                detail_y + 30.0,
-                0xFF9EACBF,
-                "No movement modules are active in this build.",
-            ),
+            (2, 0) => {
+                ui.text(
+                    Face::Regular,
+                    body_size,
+                    detail_x + 4.0,
+                    detail_y + 30.0,
+                    0xFF9EACBF,
+                    "No movement modules are active in this build.",
+                );
+            }
             (3, 0) => {
                 draw_row!(
                     0,
@@ -429,7 +442,12 @@ impl Menu {
                     if pvp.tweaks.clear_lava { "ON" } else { "OFF" },
                     Some(pvp.tweaks.clear_lava),
                 );
-                draw_row!(2, "Lower Fire", &format!("{}%", pvp.tweaks.fire_lower), None);
+                draw_row!(
+                    2,
+                    "Lower Fire",
+                    &format!("{}%", pvp.tweaks.fire_lower),
+                    None
+                );
             }
             (4, 0) => {
                 draw_row!(
@@ -441,7 +459,9 @@ impl Menu {
                 draw_row!(
                     1,
                     "Text colour",
-                    &pvp.hud.fps_text_colour.map_or_else(|| "Global".into(), Colour::label),
+                    &pvp.hud
+                        .fps_text_colour
+                        .map_or_else(|| "Global".into(), Colour::label),
                     None,
                 );
                 draw_row!(
@@ -460,7 +480,10 @@ impl Menu {
                 draw_row!(
                     5,
                     "Widget size",
-                    &format!("{}%", pvp.layout.get(horizon_client::pvp_hud::WidgetId::Fps).scale),
+                    &format!(
+                        "{}%",
+                        pvp.layout.get(horizon_client::pvp_hud::WidgetId::Fps).scale
+                    ),
                     None,
                 );
             }
@@ -499,7 +522,9 @@ impl Menu {
                 draw_row!(
                     2,
                     "Text colour",
-                    &pvp.hud.cps_text_colour.map_or_else(|| "Global".into(), Colour::label),
+                    &pvp.hud
+                        .cps_text_colour
+                        .map_or_else(|| "Global".into(), Colour::label),
                     None,
                 );
                 draw_row!(
@@ -518,7 +543,10 @@ impl Menu {
                 draw_row!(
                     6,
                     "Widget size",
-                    &format!("{}%", pvp.layout.get(horizon_client::pvp_hud::WidgetId::Cps).scale),
+                    &format!(
+                        "{}%",
+                        pvp.layout.get(horizon_client::pvp_hud::WidgetId::Cps).scale
+                    ),
                     None,
                 );
             }
@@ -539,7 +567,11 @@ impl Menu {
             (5, 3) | (5, 4) => {
                 draw_row!(
                     0,
-                    if self.option == 3 { "Diagnostics" } else { "Export Report" },
+                    if self.option == 3 {
+                        "Diagnostics"
+                    } else {
+                        "Export Report"
+                    },
                     "Tap here to create a diagnostic report",
                     None,
                 );
@@ -672,9 +704,7 @@ impl Menu {
         let search_x = middle_x + 10.0;
         let search_y = body_y + 27.0;
         let search_w = (middle_w - 20.0).max(40.0);
-        if px >= search_x && px <= search_x + search_w
-            && py >= search_y && py <= search_y + 30.0
-        {
+        if px >= search_x && px <= search_x + search_w && py >= search_y && py <= search_y + 30.0 {
             self.search_active = true;
             self.queue(Action::FocusSearch);
             return;
@@ -701,11 +731,9 @@ impl Menu {
                 option_row_h - 5.0,
                 visible_option_count(self.section, &self.search_query.to_lowercase()),
             ) {
-                if let Some(option) = visible_option_at(
-                    self.section,
-                    &self.search_query.to_lowercase(),
-                    row,
-                ) {
+                if let Some(option) =
+                    visible_option_at(self.section, &self.search_query.to_lowercase(), row)
+                {
                     self.option = option;
                 }
             }
