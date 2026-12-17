@@ -580,7 +580,7 @@ mod tests {
         // EntityDimensions.makeBoundingBox: the float half width.
         let corner = 0.5 - f64::from(0.6f32 / 2.0);
         assert_eq!(g.lines[0].start, [corner, 64.0, corner]);
-        assert_eq!(g.lines[12].color, RED);
+        assert_eq!(g.lines[12].color, WHITE);
         // Looking south (yRot 0): the arrow points +z.
         let arrow = g.lines[24];
         assert_eq!(arrow.color, BLUE);
