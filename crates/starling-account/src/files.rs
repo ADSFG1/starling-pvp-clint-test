@@ -292,10 +292,6 @@ fn fetch_item(
                 return Err(format!("Mojang's server refused {name} ({code})."));
             }
             Err(ureq::Error::Transport(error)) if attempt + 1 < TRIES => {
-                log::debug!(
-                    "Starling: retrying {name} after a network error: {}",
-                    transport_detail(&error)
-                );
                 std::thread::sleep(Duration::from_secs(1u64 << attempt.min(4)));
                 continue;
             }
@@ -316,7 +312,7 @@ fn fetch_item(
                 else {
                     return Err(format!("Mojang returned an invalid byte range for {name}."));
                 };
-                if start != offset || total != item.size || end + 1 != total {
+                if start != offset || total != item.size || end.checked_add(1) != Some(total) {
                     return Err(format!("Mojang returned an inconsistent byte range for {name}."));
                 }
                 offset > 0
@@ -366,7 +362,6 @@ fn fetch_item(
 
         if let Some(error) = read_error {
             if attempt + 1 < TRIES {
-                log::debug!("Starling: resuming {name} after a shortened response: {error}");
                 std::thread::sleep(Duration::from_secs(1u64 << attempt.min(4)));
                 continue;
             }
