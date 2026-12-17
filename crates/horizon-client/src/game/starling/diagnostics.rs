@@ -188,6 +188,8 @@ pub(super) fn status() -> Vec<String> {
         lines.push(lang::get("starling.diagnostics.exporting"));
     } else if let Some(key) = *NOTICE.lock().unwrap_or_else(|e| e.into_inner()) {
         lines.push(lang::get(key));
+    } else {
+        lines.push("No report exported yet".into());
     }
     lines
 }

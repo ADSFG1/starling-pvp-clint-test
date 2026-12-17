@@ -179,10 +179,8 @@ pub(crate) mod client {
             pub total: u64,
         }
         /// Whether the game's prepared files are in place (their manifest, as the game checks).
-        pub fn ready(_home: &Path) -> bool {
-            horizon_client::logging::private_home()
-                .join("resources/horizon-resources.json")
-                .is_file()
+        pub fn ready(home: &Path) -> bool {
+            home.join("resources/horizon-resources.json").is_file()
         }
         pub fn cleanup_completed_downloads(_home: &Path) -> horizon_client::Result<()> {
             Ok(())

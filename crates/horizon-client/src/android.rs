@@ -23,7 +23,9 @@ static SHARED_FOLDER: OnceLock<PathBuf> = OnceLock::new();
 
 /// `StarlingActivity.onStorage`, called on the UI thread before the game's thread starts.
 pub fn set_shared_folder(folder: PathBuf) {
+    let files_root = folder.join(".starling-data").join("minecraft");
     let _ = SHARED_FOLDER.set(folder);
+    crate::accounts::set_shared_files_root(files_root);
 }
 
 /// The native mods this start opened from their own libraries (Compile v2's folder, android_lib.rs),

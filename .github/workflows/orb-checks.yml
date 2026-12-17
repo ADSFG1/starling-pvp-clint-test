@@ -1,0 +1,46 @@
+name: Starling PvP Orb checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/orb-first-pass]
+  pull_request:
+    branches: [feature/pvp-orb-menu]
+
+permissions:
+  contents: read
+
+jobs:
+  orb-unit-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev
+
+      - name: Install the pinned Rust toolchain and rustfmt
+        run: bash tools/ci/rustup_install.sh --profile minimal
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: orb-unit-checks
+
+      - name: Check formatting
+        run: |
+          rustfmt --edition 2024 --config skip_children=true --check crates/horizon-client/src/game/starling/mobile_controls/orb.rs
+          rustfmt --edition 2024 --config skip_children=true --check crates/horizon-client/src/game/starling/mobile_controls/orb_menu.rs
+          rustfmt --edition 2024 --config skip_children=true --check crates/horizon-client/src/game/starling/mobile_controls/mod.rs
+
+      - name: Test orb gesture logic
+        run: cargo test -p horizon-client --lib starling_orb::tests
+
+      - name: Test orb menu touch logic
+        run: cargo test -p horizon-client --lib starling_orb_menu::tests
+
+      - name: Test orb-to-menu integration flow
+        run: cargo test -p horizon-client --lib starling_orb_menu::tests::orb_tap_opens_menu_and_menu_touch_selects_section

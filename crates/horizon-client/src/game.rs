@@ -9052,7 +9052,9 @@ impl Game<'_> {
             }),
             ticks: self.texture_clock(),
             darkness: self.darkness_lighting(alpha as f32),
-            night_vision: self.night_vision_intensity(alpha as f32),
+            night_vision: self
+                .night_vision_intensity(alpha as f32)
+                .max(self.fog_night_vision()),
             block_flicker: self.fog.block_light_flicker,
             boss_darken: self
                 .boss_overlay

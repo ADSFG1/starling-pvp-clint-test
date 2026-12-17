@@ -655,6 +655,21 @@ impl Game<'_> {
         self.settings.save(&Self::options_path());
         on
     }
+    /// The orb's visual hitbox toggle; it uses the same renderer status as F3+B.
+    #[cfg(target_os = "android")]
+    pub(in crate::game) fn toggle_entity_hitboxes_from_orb(&mut self) {
+        if self.player.is_none() || self.reduced_debug_info() {
+            return;
+        }
+        let on = self
+            .debug_entries
+            .toggle_status("entity_hitboxes", self.debug);
+        self.debug_translated(if on {
+            "debug.show_hitboxes.on"
+        } else {
+            "debug.show_hitboxes.off"
+        });
+    }
     /// One matching mapping of `handleDebugKeys`; whether it counts.
     fn run_debug_action(&mut self, action: DebugAction, shift: bool) -> bool {
         let player = self.player.is_some() && !self.reduced_debug_info();
