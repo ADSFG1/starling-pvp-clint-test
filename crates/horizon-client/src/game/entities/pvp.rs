@@ -635,7 +635,15 @@ impl Game<'_> {
             };
             let place = layout.get(id);
             if let Some(rect) = self.widget_rect(corners, place, corner, size, screen) {
-                self.paint_widget(batch, rect, lines, size, &style);
+                let widget_style = Style {
+                    text: hud.text_colours[id.index()],
+                    ..Style {
+                        background: style.background,
+                        text: style.text,
+                        shadow: style.shadow,
+                    }
+                };
+                self.paint_widget(batch, rect, lines, size, &widget_style);
                 boxes.push((id, rect));
             }
         }
