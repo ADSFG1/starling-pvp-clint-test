@@ -307,14 +307,15 @@ fn fetch_item(
         let append = match response.status() {
             200 => false, // The server may not support Range; safely restart this file.
             206 => {
-                let Some((start, end, total)) = response
-                    .header("Content-Range")
-                    .and_then(content_range)
+                let Some((start, end, total)) =
+                    response.header("Content-Range").and_then(content_range)
                 else {
                     return Err(format!("Mojang returned an invalid byte range for {name}."));
                 };
                 if start != offset || total != item.size || end.checked_add(1) != Some(total) {
-                    return Err(format!("Mojang returned an inconsistent byte range for {name}."));
+                    return Err(format!(
+                        "Mojang returned an inconsistent byte range for {name}."
+                    ));
                 }
                 offset > 0
             }
@@ -334,7 +335,8 @@ fn fetch_item(
         let mut read_error = None;
         loop {
             if cancelled() {
-                file.sync_all().map_err(|e| format!("{}: {e}", part.display()))?;
+                file.sync_all()
+                    .map_err(|e| format!("{}: {e}", part.display()))?;
                 return Err("The download was cancelled.".into());
             }
             match reader.read(&mut buffer) {
@@ -369,7 +371,11 @@ fn fetch_item(
             return Err(format!("The download of {name} was cut off: {error}"));
         }
 
-        let expected = if append { item.size - offset } else { item.size };
+        let expected = if append {
+            item.size - offset
+        } else {
+            item.size
+        };
         if received != expected {
             if attempt + 1 < TRIES {
                 std::thread::sleep(Duration::from_secs(1u64 << attempt.min(4)));
@@ -384,11 +390,12 @@ fn fetch_item(
                 std::thread::sleep(Duration::from_secs(1u64 << attempt.min(4)));
                 continue;
             }
-            return Err(format!("{name} is not the file Mojang lists (its hash differs)."));
+            return Err(format!(
+                "{name} is not the file Mojang lists (its hash differs)."
+            ));
         }
 
-        std::fs::rename(&part, &item.path)
-            .map_err(|e| format!("{}: {e}", item.path.display()))?;
+        std::fs::rename(&part, &item.path).map_err(|e| format!("{}: {e}", item.path.display()))?;
         return Ok(downloaded);
     }
 
