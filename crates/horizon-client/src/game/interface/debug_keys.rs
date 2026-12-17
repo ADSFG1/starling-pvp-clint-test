@@ -1057,7 +1057,11 @@ impl Game<'_> {
         // Use the same entity ray result as gameplay: the selected attack
         // target gets its custom colour and returns to the ordinary colour
         // immediately when the ray no longer selects it.
-        let targeted_mob = self.mob_hit().map(|(index, _, _)| index);
+        let targeted_mob = self
+            .entity_targeted()
+            .then(|| self.mob_hit())
+            .flatten()
+            .map(|(index, _, _)| index);
         for (index, m) in self.mobs.iter().enumerate() {
             if m.removed || m.is_invisible() {
                 continue;
