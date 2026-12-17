@@ -1,7 +1,6 @@
 name: android
 # All four Starling APKs, on GitHub's runners: branch pushes and pull requests build each ABI and keep it
-# as an artifact. Preview builds require a persistent signing key in STARLING_DEBUG_KEYSTORE_BASE64 and its two
-# password secrets; they fail closed if any are missing. A tag v* signs it with the release key held
+# as an artifact. Preview builds use a local debug key unless a persistent signing key is configured. A tag v* signs it with the release key held
 # in the secrets of the `release` environment (STARLING_KEYSTORE_BASE64, STARLING_KEY_ALIAS, STARLING_STORE_PASSWORD,
 # STARLING_KEY_PASSWORD) and publishes it as the latest release, with packaging/android/release-notes.md. The APK holds
 # no game files: players prepare those from their own copy.
@@ -36,7 +35,7 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: write
+  contents: read
 env:
   RELEASE_BUILD: ${{ (github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'true' || 'false' }}
   PREVIEW: ${{ !(github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'true' || 'false' }}
@@ -149,26 +148,6 @@ jobs:
           path: Cargo.lock
           if-no-files-found: error
           retention-days: 7
-      # Commit the lockfile resolved by the arm64 build back to an internal PR branch.
-      # Fork PRs never receive write access or run this step.
-      - name: Commit resolved Cargo.lock to the PR branch
-        if: matrix.abi == 'arm64-v8a' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp Cargo.lock "$RUNNER_TEMP/resolved-Cargo.lock"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin "$GITHUB_HEAD_REF"
-          git checkout -B lockfile-update "origin/$GITHUB_HEAD_REF"
-          cp "$RUNNER_TEMP/resolved-Cargo.lock" Cargo.lock
-          git add Cargo.lock
-          if git diff --cached --quiet; then
-            echo "Cargo.lock is already up to date."
-          else
-            git commit -m "chore: update resolved Cargo.lock"
-            git push origin HEAD:"$GITHUB_HEAD_REF"
-          fi
       - uses: actions/upload-artifact@v4
         with:
           name: starling-apk-${{ matrix.abi }}
