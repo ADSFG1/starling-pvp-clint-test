@@ -291,7 +291,7 @@ fn fetch_item(
             Err(ureq::Error::Status(code, _)) => {
                 return Err(format!("Mojang's server refused {name} ({code})."));
             }
-            Err(ureq::Error::Transport(error)) if attempt + 1 < TRIES => {
+            Err(ureq::Error::Transport(_)) if attempt + 1 < TRIES => {
                 std::thread::sleep(Duration::from_secs(1u64 << attempt.min(4)));
                 continue;
             }
