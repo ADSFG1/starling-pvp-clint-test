@@ -1141,9 +1141,15 @@ impl Pvp {
         );
         for id in crate::pvp_hud::WidgetId::ALL {
             let mut name = id.name().to_owned();
-            name.get_mut(..1).expect("widget names start with ASCII").make_ascii_uppercase();
+            name.get_mut(..1)
+                .expect("widget names start with ASCII")
+                .make_ascii_uppercase();
             let colour = u.text_colours[id.index()];
-            let value = if colour == 0 { "off".to_owned() } else { format!("{:06X}", colour & 0x00FF_FFFF) };
+            let value = if colour == 0 {
+                "off".to_owned()
+            } else {
+                format!("{:06X}", colour & 0x00FF_FFFF)
+            };
             let _ = writeln!(out, "hudColour{name}:{value}");
         }
         self.layout.serialize(out);
@@ -1407,7 +1413,16 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
     rows.push(Err("horizon.pvp.header.chat"));
     rows.extend([ChatTimestamps, ChatCompact, ChatCopy, ChatSearch].map(Ok));
     rows.push(Err("horizon.pvp.header.combat"));
-    rows.extend([Hitboxes, CombatFeel, CombatIndicator, CombatSounds, CombatRules].map(Ok));
+    rows.extend(
+        [
+            Hitboxes,
+            CombatFeel,
+            CombatIndicator,
+            CombatSounds,
+            CombatRules,
+        ]
+        .map(Ok),
+    );
     rows
 }
 impl Opt {
