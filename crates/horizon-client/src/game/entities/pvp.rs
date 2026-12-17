@@ -358,7 +358,11 @@ impl Game<'_> {
                     };
                     let text = pvp_hud::durability(*damage, *max, mode).unwrap_or_default();
                     let mut line = Line::new(Icon::Armour(i as u8), text, &width);
-                    line.colour = pvp_hud::durability_colour(*damage, *max);
+                    line.colour = if hud.text_colours[pvp_hud::WidgetId::Armour.index()] == 0 {
+                        pvp_hud::durability_colour(*damage, *max)
+                    } else {
+                        hud.text_colours[pvp_hud::WidgetId::Armour.index()]
+                    };
                     lines.push(line);
                 }
             });
@@ -635,7 +639,16 @@ impl Game<'_> {
             };
             let place = layout.get(id);
             if let Some(rect) = self.widget_rect(corners, place, corner, size, screen) {
-                self.paint_widget(batch, rect, lines, size, &style);
+                let widget_style = Style {
+                    background: style.background,
+                    text: if hud.text_colours[id.index()] == 0 {
+                        style.text
+                    } else {
+                        hud.text_colours[id.index()]
+                    },
+                    shadow: style.shadow,
+                };
+                self.paint_widget(batch, rect, lines, size, &widget_style);
                 boxes.push((id, rect));
             }
         }
@@ -643,7 +656,16 @@ impl Game<'_> {
             let place = layout.get(W::Keys);
             let size = pvp_hud::keys_size();
             if let Some(rect) = self.widget_rect(corners, place, hud.keys_corner, size, screen) {
-                self.paint_keys(batch, rect, &style);
+                let keys_style = Style {
+                    background: style.background,
+                    text: if hud.text_colours[W::Keys.index()] == 0 {
+                        style.text
+                    } else {
+                        hud.text_colours[W::Keys.index()]
+                    },
+                    shadow: style.shadow,
+                };
+                self.paint_keys(batch, rect, &keys_style);
                 boxes.push((W::Keys, rect));
             }
         }

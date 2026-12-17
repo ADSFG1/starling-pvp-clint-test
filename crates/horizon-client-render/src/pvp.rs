@@ -597,8 +597,10 @@ pub struct Hud {
     pub background: bool,
     /// The boxes' opacity, in percent.
     pub opacity: u8,
-    /// The widgets' text colour (durability keeps its own).
+    /// The widgets' legacy shared text colour (durability keeps its own).
     pub text: Colour,
+    /// Independent opaque ARGB text colours in `pvp_hud::WidgetId::ALL` order.
+    pub text_colours: [u32; 13],
     /// A shadow under the widgets' text, as vanilla's HUD text has.
     pub shadow: bool,
 }
@@ -656,6 +658,7 @@ impl Default for Hud {
             background: true,
             opacity: HUD_OPACITY,
             text: Colour::White,
+            text_colours: [0; 13],
             shadow: true,
         }
     }
@@ -795,6 +798,12 @@ pub struct Pvp {
     /// The key that opens the HUD editor from the game (unbound at first).
     pub editor_key: String,
     pub combat: Combat,
+    /// Whether the PvP settings page enables entity hitboxes.
+    pub hitboxes_enabled: bool,
+    /// The ordinary entity hitbox colour, as opaque ARGB.
+    pub hitbox_colour: u32,
+    /// The entity currently selected by the attack ray.
+    pub hitbox_target_colour: u32,
 }
 /// The HUD editor key's name for the controls (`Extras::set_key`).
 pub const HUD_EDITOR_KEY: &str = "horizon.hud_editor";
@@ -810,6 +819,9 @@ impl Default for Pvp {
             layout: crate::pvp_hud::Layout::default(),
             editor_key: "key.keyboard.unknown".into(),
             combat: Combat::default(),
+            hitboxes_enabled: false,
+            hitbox_colour: 0xFFFF_FFFF,
+            hitbox_target_colour: 0xFFFF_0000,
         }
     }
 }
@@ -822,6 +834,13 @@ fn flag(value: &str, d: bool) -> bool {
 }
 fn num(value: &str, (lo, hi): (u8, u8), d: u8) -> u8 {
     value.parse::<u8>().map_or(d, |v| v.clamp(lo, hi))
+}
+fn rgb(value: &str, default: u32) -> u32 {
+    let value = value.strip_prefix('#').unwrap_or(value);
+    u32::from_str_radix(value, 16)
+        .ok()
+        .filter(|value| *value <= 0x00FF_FFFF)
+        .map_or(default, |value| 0xFF00_0000 | value)
 }
 impl Pvp {
     /// One `key:value` line of `horizon-extras.txt`; false when the key isn't a PvP one.
@@ -857,6 +876,11 @@ impl Pvp {
             "hit" => h.custom = flag(value, h.custom),
             "hitColour" => h.colour = Colour::parse(value).unwrap_or(h.colour),
             "hitOpacity" => h.opacity = num(value, HIT_OPACITIES, h.opacity),
+            "hitboxesEnabled" => self.hitboxes_enabled = flag(value, self.hitboxes_enabled),
+            "hitboxColour" => self.hitbox_colour = rgb(value, self.hitbox_colour),
+            "hitboxTargetColour" => {
+                self.hitbox_target_colour = rgb(value, self.hitbox_target_colour)
+            }
             "hudArmour" => u.armour = flag(value, u.armour),
             "hudArmourCorner" => u.armour_corner = Corner::parse(value, u.armour_corner),
             "hudArmourPercent" => u.armour_percent = flag(value, u.armour_percent),
@@ -869,7 +893,99 @@ impl Pvp {
             "hudTextColour" => {
                 u.text = Colour::parse(value)
                     .filter(|c| *c != Colour::Inverted)
-                    .unwrap_or(u.text)
+                    .unwrap_or(u.text);
+                u.text_colours.fill(u.text.argb());
+            }
+            "hudColourArmour" => {
+                u.text_colours[0] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[0])
+                }
+            }
+            "hudColourEffects" => {
+                u.text_colours[1] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[1])
+                }
+            }
+            "hudColourHeld" => {
+                u.text_colours[2] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[2])
+                }
+            }
+            "hudColourPing" => {
+                u.text_colours[3] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[3])
+                }
+            }
+            "hudColourCoords" => {
+                u.text_colours[4] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[4])
+                }
+            }
+            "hudColourServer" => {
+                u.text_colours[5] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[5])
+                }
+            }
+            "hudColourCombo" => {
+                u.text_colours[6] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[6])
+                }
+            }
+            "hudColourFps" => {
+                u.text_colours[7] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[7])
+                }
+            }
+            "hudColourCps" => {
+                u.text_colours[8] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[8])
+                }
+            }
+            "hudColourKeys" => {
+                u.text_colours[9] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[9])
+                }
+            }
+            "hudColourClock" => {
+                u.text_colours[10] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[10])
+                }
+            }
+            "hudColourReach" => {
+                u.text_colours[11] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[11])
+                }
+            }
+            "hudColourSpeed" => {
+                u.text_colours[12] = if value == "off" {
+                    0
+                } else {
+                    rgb(value, u.text_colours[12])
+                }
             }
             "hudShadow" => u.shadow = flag(value, u.shadow),
             "hudPlace" => self.layout.parse(value),
@@ -964,6 +1080,13 @@ impl Pvp {
             h.colour.name(),
             h.opacity,
         );
+        let _ = writeln!(
+            out,
+            "hitboxesEnabled:{}\nhitboxColour:{:06X}\nhitboxTargetColour:{:06X}",
+            self.hitboxes_enabled,
+            self.hitbox_colour & 0x00FF_FFFF,
+            self.hitbox_target_colour & 0x00FF_FFFF,
+        );
         let u = &self.hud;
         let _ = write!(
             out,
@@ -1016,6 +1139,19 @@ impl Pvp {
             u.text.name(),
             u.shadow,
         );
+        for id in crate::pvp_hud::WidgetId::ALL {
+            let mut name = id.name().to_owned();
+            name.get_mut(..1)
+                .expect("widget names start with ASCII")
+                .make_ascii_uppercase();
+            let colour = u.text_colours[id.index()];
+            let value = if colour == 0 {
+                "off".to_owned()
+            } else {
+                format!("{:06X}", colour & 0x00FF_FFFF)
+            };
+            let _ = writeln!(out, "hudColour{name}:{value}");
+        }
         self.layout.serialize(out);
         let _ = writeln!(out, "hudEditorKey:{}", self.editor_key);
         let t = &self.tweaks;
@@ -1187,6 +1323,8 @@ opts! {
         "Clicking a message in the open chat copies its text, unless the click does something else.";
     ChatSearch, "chat_search", "Chat search",
         "Ctrl+F in the open chat: what you type shows only the messages holding it. Enter or Ctrl+F again stops.";
+    Hitboxes, "hitboxes", "Entity hitboxes",
+        "Draws entity hitboxes; the current attack target uses its own colour.";
     CombatFeel, "combat_feel", "Combat feel",
         "Legacy draws fights as 1.8.9 did: the item in your hand, its swing, eating, the bow and a sword held up while you hold use, without the dip after each hit or the attack indicator. Only the look: what you send a server stays the same.";
     CombatIndicator, "combat_indicator", "Attack indicator in Legacy",
@@ -1275,7 +1413,16 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
     rows.push(Err("horizon.pvp.header.chat"));
     rows.extend([ChatTimestamps, ChatCompact, ChatCopy, ChatSearch].map(Ok));
     rows.push(Err("horizon.pvp.header.combat"));
-    rows.extend([CombatFeel, CombatIndicator, CombatSounds, CombatRules].map(Ok));
+    rows.extend(
+        [
+            Hitboxes,
+            CombatFeel,
+            CombatIndicator,
+            CombatSounds,
+            CombatRules,
+        ]
+        .map(Ok),
+    );
     rows
 }
 impl Opt {
@@ -1283,7 +1430,7 @@ impl Opt {
     pub fn parent(self) -> Option<Opt> {
         use Opt::*;
         match self {
-            Crosshair | Outline | Hit => None,
+            Crosshair | Outline | Hit | Hitboxes => None,
             OutlineColour | OutlineOpacity | OutlineThickness | OutlineFill => Some(Outline),
             HitColour | HitOpacity => Some(Hit),
             HudArmour | HudEffects | HudHeld | HudPing | HudCoords | HudServer | HudCombo
@@ -1318,6 +1465,7 @@ impl Opt {
             Opt::CrosshairDot => c.dot,
             Opt::Outline => p.outline.custom,
             Opt::Hit => p.hit.custom,
+            Opt::Hitboxes => p.hitboxes_enabled,
             Opt::HudArmour => p.hud.armour,
             Opt::HudArmourPercent => p.hud.armour_percent,
             Opt::HudEffects => p.hud.effects,
@@ -1457,7 +1605,10 @@ impl Opt {
             Opt::HudHeldCorner => u.held_corner = corner(u.held_corner),
             Opt::HudBackground => u.background = !u.background,
             Opt::HudOpacity => u.opacity = step_by(u.opacity, HUD_OPACITIES, 10, back),
-            Opt::HudTextColour => u.text = u.text.step_solid(back),
+            Opt::HudTextColour => {
+                u.text = u.text.step_solid(back);
+                u.text_colours.fill(0);
+            }
             Opt::HudShadow => u.shadow = !u.shadow,
             // Bound through the controls' key capture (`Item::key_name`).
             Opt::HudEditorKey => {}
@@ -1498,6 +1649,7 @@ impl Opt {
             Opt::ChatCompact => p.chat.compact = !p.chat.compact,
             Opt::ChatCopy => p.chat.copy = !p.chat.copy,
             Opt::ChatSearch => p.chat.search = !p.chat.search,
+            Opt::Hitboxes => p.hitboxes_enabled = !p.hitboxes_enabled,
             Opt::CombatFeel => p.combat.legacy = !p.combat.legacy,
             Opt::CombatIndicator => p.combat.indicator = !p.combat.indicator,
             Opt::CombatSounds => p.combat.sounds = !p.combat.sounds,

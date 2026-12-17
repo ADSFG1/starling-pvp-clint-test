@@ -519,9 +519,31 @@ impl ApplicationHandler for Launcher {
                 self.focus = None;
                 self.pending_focus = None;
                 self.cursor = (position.x, position.y);
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.egui_pointer_moved(position.x as f32, position.y as f32);
+                }
                 Ok(())
             }
-            WindowEvent::Touch(touch) => self.touch_event(events, touch),
+            WindowEvent::Touch(touch) => {
+                if self.catalog.config.launcher_ui_mode
+                    == crate::ha_launcher::catalog::LauncherUiMode::NewBeta
+                {
+                    if let Some(renderer) = &mut self.renderer {
+                        let (x, y) = (touch.location.x as f32, touch.location.y as f32);
+                        renderer.egui_pointer_moved(x, y);
+                        match touch.phase {
+                            TouchPhase::Started => renderer.egui_pointer_button(x, y, true),
+                            TouchPhase::Ended | TouchPhase::Cancelled => {
+                                renderer.egui_pointer_button(x, y, false)
+                            }
+                            TouchPhase::Moved => {}
+                        }
+                    }
+                    Ok(())
+                } else {
+                    self.touch_event(events, touch)
+                }
+            }
             WindowEvent::Focused(false) => {
                 crate::ha_launcher::diagnostics::heartbeat("launcher_background", || {
                     serde_json::json!({})
@@ -537,7 +559,18 @@ impl ApplicationHandler for Launcher {
                 button: MouseButton::Left,
                 ..
             } => {
-                if state == ElementState::Pressed {
+                if self.catalog.config.launcher_ui_mode
+                    == crate::ha_launcher::catalog::LauncherUiMode::NewBeta
+                {
+                    if let Some(renderer) = &mut self.renderer {
+                        renderer.egui_pointer_button(
+                            self.cursor.0 as f32,
+                            self.cursor.1 as f32,
+                            state == ElementState::Pressed,
+                        );
+                    }
+                    Ok(())
+                } else if state == ElementState::Pressed {
                     self.mouse_down = true;
                     Ok(())
                 } else if std::mem::take(&mut self.mouse_down) {
@@ -547,23 +580,52 @@ impl ApplicationHandler for Launcher {
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                if self.exit_confirmation {
-                    return;
-                }
-                let y = match delta {
-                    winit::event::MouseScrollDelta::LineDelta(_, y) => y * 42.0,
-                    winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32 / self.ui_density(),
+                let (amount, line_delta) = match delta {
+                    winit::event::MouseScrollDelta::LineDelta(_, y) => (y * 42.0, true),
+                    winit::event::MouseScrollDelta::PixelDelta(p) => (p.y as f32, false),
                 };
-                if let Some(chooser) = &mut self.chooser {
-                    chooser.scroll = (chooser.scroll - y).max(0.0);
-                } else {
-                    self.catalog.scroll = (self.catalog.scroll - y).max(0.0);
+                if self.catalog.config.launcher_ui_mode
+                    == crate::ha_launcher::catalog::LauncherUiMode::NewBeta
+                {
+                    let y = if line_delta {
+                        amount * self.ui_density()
+                    } else {
+                        amount
+                    };
+                    if let Some(renderer) = &mut self.renderer {
+                        renderer.egui_scroll(y);
+                    }
+                } else if !self.exit_confirmation {
+                    let y = if line_delta {
+                        amount
+                    } else {
+                        amount / self.ui_density()
+                    };
+                    if let Some(chooser) = &mut self.chooser {
+                        chooser.scroll = (chooser.scroll - y).max(0.0);
+                    } else {
+                        self.catalog.scroll = (self.catalog.scroll - y).max(0.0);
+                    }
                 }
                 Ok(())
             }
             WindowEvent::RedrawRequested => self.draw_pages(),
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-                if event.physical_key
+                if self.catalog.config.launcher_ui_mode
+                    == crate::ha_launcher::catalog::LauncherUiMode::NewBeta
+                    && event.physical_key
+                        == winit::keyboard::PhysicalKey::Code(winit::keyboard::KeyCode::Escape)
+                {
+                    self.catalog.config.launcher_ui_mode =
+                        crate::ha_launcher::catalog::LauncherUiMode::Classic;
+                    self.catalog
+                        .config
+                        .save(&self.home)
+                        .unwrap_or_else(|error| {
+                            log::warn!("Could not save Classic UI selection: {error}");
+                        });
+                    Ok(())
+                } else if event.physical_key
                     == winit::keyboard::PhysicalKey::Code(winit::keyboard::KeyCode::Escape)
                     || event.logical_key
                         == winit::keyboard::Key::Named(winit::keyboard::NamedKey::BrowserBack)

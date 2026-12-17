@@ -872,6 +872,21 @@ impl OptionsUi {
                             (field.width, field.height) = (310.0, 20.0);
                             y += 25.0;
                         }
+                        Row::ColorWheel(target) => {
+                            out.push(Widget {
+                                x: list_left,
+                                y: y + 2.0,
+                                w: list_w,
+                                h: 96.0,
+                                kind: WKind::ColorWheel {
+                                    target,
+                                    colour: target.colour(s),
+                                },
+                                list: true,
+                                row: 0,
+                            });
+                            y += 100.0;
+                        }
                         Row::Icons(icons) => {
                             let mut x = cx - 155.0;
                             for mut icon in icons {

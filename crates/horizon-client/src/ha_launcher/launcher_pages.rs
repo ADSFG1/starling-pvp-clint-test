@@ -349,6 +349,7 @@ pub(super) enum Action {
     ToggleFastChunkUpload,
     ToggleExperimentalLeaves,
     // Controls & Control Editor actions
+    ToggleLauncherUiMode,
     OpenControlEditor,
     CloseControlEditor,
     ControlProfileChooser,
@@ -1104,6 +1105,9 @@ impl Launcher {
         if r.suspended {
             return Ok(());
         }
+        let new_beta = self.catalog.config.launcher_ui_mode
+            == crate::ha_launcher::catalog::LauncherUiMode::NewBeta;
+        r.set_egui_enabled(new_beta);
         self.targets.clear();
         SLIDER_TRACK_TARGETS.with(|t| t.borrow_mut().clear());
         self.list_targets.clear();
@@ -1129,6 +1133,11 @@ impl Launcher {
             }
             if !r.render(&game::loading_frame(&b))? && !b.patches.is_empty() {
                 crate::ha_launcher::client::ui_theme::reset_atlas();
+            }
+            if r.take_egui_classic_request() {
+                self.catalog.config.launcher_ui_mode =
+                    crate::ha_launcher::catalog::LauncherUiMode::Classic;
+                self.catalog.config.save(&self.home)?;
             }
             return Ok(());
         }
@@ -1160,6 +1169,15 @@ impl Launcher {
         let pill_y = 11.0;
         let pill_h = 36.0;
 
+        button(
+            &mut ui,
+            &mut self.targets,
+            [pill_x - 90.0, pill_y, 40.0, pill_h],
+            "UI",
+            Action::ToggleLauncherUiMode,
+            self.catalog.config.launcher_ui_mode
+                == crate::ha_launcher::catalog::LauncherUiMode::NewBeta,
+        );
         let eq_btn_rect = [pill_x - 44.0, pill_y, 36.0, pill_h];
         ui.rounded(
             eq_btn_rect[0],
@@ -2194,6 +2212,11 @@ impl Launcher {
             // A suspended/lost surface skips the frame, including its glyph
             // uploads. Rebuild them next time instead of caching invisible text.
             crate::ha_launcher::client::ui_theme::reset_atlas();
+        }
+        if r.take_egui_classic_request() {
+            self.catalog.config.launcher_ui_mode =
+                crate::ha_launcher::catalog::LauncherUiMode::Classic;
+            self.catalog.config.save(&self.home)?;
         }
         Ok(())
     }
@@ -5717,6 +5740,17 @@ impl Launcher {
                     style.label(),
                     touch.preset_name
                 );
+            }
+            Some(Action::ToggleLauncherUiMode) => {
+                self.catalog.config.launcher_ui_mode = match self.catalog.config.launcher_ui_mode {
+                    crate::ha_launcher::catalog::LauncherUiMode::Classic => {
+                        crate::ha_launcher::catalog::LauncherUiMode::NewBeta
+                    }
+                    crate::ha_launcher::catalog::LauncherUiMode::NewBeta => {
+                        crate::ha_launcher::catalog::LauncherUiMode::Classic
+                    }
+                };
+                self.catalog.config.save(&self.home)?;
             }
             Some(Action::OpenControlEditor) => {
                 let game_home = self.catalog.config.game_home(&self.home);
