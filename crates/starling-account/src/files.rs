@@ -298,7 +298,7 @@ fn fetch_item(
             Err(ureq::Error::Transport(error)) => {
                 return Err(format!(
                     "Could not download {name} ({}). Check your internet connection.",
-                    transport_detail(&error)
+                    crate::transport_detail(&error)
                 ));
             }
         };
