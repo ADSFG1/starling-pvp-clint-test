@@ -536,6 +536,21 @@ pub fn download(
     })
 }
 
+/// Keep at least the established four workers on small devices, and use up to six on
+/// devices with more available parallelism. The shared HTTP agent keeps eight idle connections.
+const MIN_DOWNLOAD_WORKERS: usize = 4;
+const MAX_DOWNLOAD_WORKERS: usize = 6;
+
+fn bounded_download_workers(available: Option<usize>) -> usize {
+    available
+        .unwrap_or(MIN_DOWNLOAD_WORKERS)
+        .clamp(MIN_DOWNLOAD_WORKERS, MAX_DOWNLOAD_WORKERS)
+}
+
+fn download_workers() -> usize {
+    bounded_download_workers(std::thread::available_parallelism().ok().map(|n| n.get()))
+}
+
 /// Every item, a few at a time; what is already there with its hash counts as done.
 fn fetch_all(
     items: Vec<Item>,
@@ -564,7 +579,7 @@ fn fetch_all(
     let failed: Mutex<Option<String>> = Mutex::new(None);
     let stop = AtomicBool::new(false);
     std::thread::scope(|scope| {
-        for _ in 0..4 {
+        for _ in 0..download_workers() {
             scope.spawn(|| {
                 loop {
                     if stop.load(Ordering::Relaxed) || cancelled() {
