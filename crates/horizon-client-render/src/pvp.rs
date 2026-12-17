@@ -1502,7 +1502,10 @@ impl Opt {
             Opt::HudHeldCorner => u.held_corner = corner(u.held_corner),
             Opt::HudBackground => u.background = !u.background,
             Opt::HudOpacity => u.opacity = step_by(u.opacity, HUD_OPACITIES, 10, back),
-            Opt::HudTextColour => u.text = u.text.step_solid(back),
+            Opt::HudTextColour => {
+                u.text = u.text.step_solid(back);
+                u.text_colours.fill(u.text.argb());
+            }
             Opt::HudShadow => u.shadow = !u.shadow,
             // Bound through the controls' key capture (`Item::key_name`).
             Opt::HudEditorKey => {}
