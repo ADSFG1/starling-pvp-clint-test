@@ -75,11 +75,13 @@ jobs:
           # The Rust Horizon pins (tools/ci/rust-version), as its CI and the launcher's native mods build with.
           # rust-src: build_apk.py builds the std with the game (its TLS_FLAGS).
           bash tools/ci/rustup_install.sh --profile minimal --component rust-src --target ${{ matrix.target }}
-          cargo install cargo-ndk --version 3.5.4 --locked
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: android-${{ matrix.abi }}
           save-if: ${{ github.ref == 'refs/heads/android' || github.ref == 'refs/heads/starling' }}
+      # Restore Cargo's registry/build cache before compiling cargo-ndk, so repeat PR runs can reuse downloads.
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 3.5.4 --locked
       - name: Unpack the release key
         if: env.RELEASE_BUILD == 'true'
         env:
