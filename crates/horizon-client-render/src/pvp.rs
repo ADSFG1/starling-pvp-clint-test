@@ -799,6 +799,7 @@ pub struct Pvp {
     pub editor_key: String,
     pub combat: Combat,
     /// Entity hitbox outline colours, as opaque ARGB.
+    pub hitboxes_enabled: bool,
     pub hitbox_colour: u32,
     /// The entity currently selected by the attack ray.
     pub hitbox_target_colour: u32,
@@ -817,6 +818,7 @@ impl Default for Pvp {
             layout: crate::pvp_hud::Layout::default(),
             editor_key: "key.keyboard.unknown".into(),
             combat: Combat::default(),
+            hitboxes_enabled: false,
             hitbox_colour: 0xFFFF_FFFF,
             hitbox_target_colour: 0xFFFF_0000,
         }
@@ -873,6 +875,7 @@ impl Pvp {
             "hit" => h.custom = flag(value, h.custom),
             "hitColour" => h.colour = Colour::parse(value).unwrap_or(h.colour),
             "hitOpacity" => h.opacity = num(value, HIT_OPACITIES, h.opacity),
+            "hitboxesEnabled" => self.hitboxes_enabled = flag(value, self.hitboxes_enabled),
             "hitboxColour" => self.hitbox_colour = rgb(value, self.hitbox_colour),
             "hitboxTargetColour" => {
                 self.hitbox_target_colour = rgb(value, self.hitbox_target_colour)
@@ -1078,7 +1081,8 @@ impl Pvp {
         );
         let _ = writeln!(
             out,
-            "hitboxColour:{:06X}\nhitboxTargetColour:{:06X}",
+            "hitboxesEnabled:{}\nhitboxColour:{:06X}\nhitboxTargetColour:{:06X}",
+            self.hitboxes_enabled,
             self.hitbox_colour & 0x00FF_FFFF,
             self.hitbox_target_colour & 0x00FF_FFFF,
         );
@@ -1312,6 +1316,8 @@ opts! {
         "Clicking a message in the open chat copies its text, unless the click does something else.";
     ChatSearch, "chat_search", "Chat search",
         "Ctrl+F in the open chat: what you type shows only the messages holding it. Enter or Ctrl+F again stops.";
+    Hitboxes, "hitboxes", "Entity hitboxes",
+        "Draws entity hitboxes; the current attack target uses its own colour.";
     CombatFeel, "combat_feel", "Combat feel",
         "Legacy draws fights as 1.8.9 did: the item in your hand, its swing, eating, the bow and a sword held up while you hold use, without the dip after each hit or the attack indicator. Only the look: what you send a server stays the same.";
     CombatIndicator, "combat_indicator", "Attack indicator in Legacy",
@@ -1400,7 +1406,7 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
     rows.push(Err("horizon.pvp.header.chat"));
     rows.extend([ChatTimestamps, ChatCompact, ChatCopy, ChatSearch].map(Ok));
     rows.push(Err("horizon.pvp.header.combat"));
-    rows.extend([CombatFeel, CombatIndicator, CombatSounds, CombatRules].map(Ok));
+    rows.extend([Hitboxes, CombatFeel, CombatIndicator, CombatSounds, CombatRules].map(Ok));
     rows
 }
 impl Opt {
@@ -1408,7 +1414,7 @@ impl Opt {
     pub fn parent(self) -> Option<Opt> {
         use Opt::*;
         match self {
-            Crosshair | Outline | Hit => None,
+            Crosshair | Outline | Hit | Hitboxes => None,
             OutlineColour | OutlineOpacity | OutlineThickness | OutlineFill => Some(Outline),
             HitColour | HitOpacity => Some(Hit),
             HudArmour | HudEffects | HudHeld | HudPing | HudCoords | HudServer | HudCombo
@@ -1443,6 +1449,7 @@ impl Opt {
             Opt::CrosshairDot => c.dot,
             Opt::Outline => p.outline.custom,
             Opt::Hit => p.hit.custom,
+            Opt::Hitboxes => p.hitboxes_enabled,
             Opt::HudArmour => p.hud.armour,
             Opt::HudArmourPercent => p.hud.armour_percent,
             Opt::HudEffects => p.hud.effects,
@@ -1626,6 +1633,7 @@ impl Opt {
             Opt::ChatCompact => p.chat.compact = !p.chat.compact,
             Opt::ChatCopy => p.chat.copy = !p.chat.copy,
             Opt::ChatSearch => p.chat.search = !p.chat.search,
+            Opt::Hitboxes => p.hitboxes_enabled = !p.hitboxes_enabled,
             Opt::CombatFeel => p.combat.legacy = !p.combat.legacy,
             Opt::CombatIndicator => p.combat.indicator = !p.combat.indicator,
             Opt::CombatSounds => p.combat.sounds = !p.combat.sounds,
