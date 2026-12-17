@@ -2201,9 +2201,16 @@ impl ColorTarget {
     }
     fn label(self) -> String {
         match self {
-            Self::Hitbox => "Hitbox colour".into(),
-            Self::HitboxTarget => "Target colour".into(),
-            Self::Hud(id) => format!("{} colour", id.name()),
+            Self::Hitbox => crate::lang::get_or("horizon.pvp.hitbox_colour", "Hitbox colour"),
+            Self::HitboxTarget => crate::lang::get_or("horizon.pvp.hitbox_target_colour", "Target colour"),
+            Self::Hud(id) => {
+                let key = format!("horizon.pvp.hud_{}", id.name());
+                format!(
+                    "{} {}",
+                    crate::lang::get_or(&key, id.name()),
+                    crate::lang::get_or("horizon.pvp.colour_suffix", "colour"),
+                )
+            }
         }
     }
 }
