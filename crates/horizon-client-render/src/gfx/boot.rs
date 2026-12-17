@@ -124,7 +124,6 @@ impl Drawing {
     }
 }
 
-
 /// Draw an interactive HSV color wheel. Angle selects hue; distance from the
 /// centre selects saturation, while the slider controls brightness.
 fn feature_color_wheel(ui: &mut egui::Ui, color: &mut egui::Color32) {
@@ -139,8 +138,7 @@ fn feature_color_wheel(ui: &mut egui::Ui, color: &mut egui::Color32) {
     {
         let delta = pointer - center;
         let distance = delta.length().min(radius);
-        hsv.h = delta.y.atan2(delta.x).rem_euclid(std::f32::consts::TAU)
-            / std::f32::consts::TAU;
+        hsv.h = delta.y.atan2(delta.x).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
         hsv.s = (distance / radius).clamp(0.0, 1.0);
         *color = hsv.into();
     }
@@ -156,13 +154,15 @@ fn feature_color_wheel(ui: &mut egui::Ui, color: &mut egui::Color32) {
             let a1 = std::f32::consts::TAU * (sector + 1) as f32 / SECTORS as f32;
             let hue = (a0 + a1) * 0.5 / std::f32::consts::TAU;
             let saturation = ((inner + outer) * 0.5 / radius).clamp(0.0, 1.0);
-            let fill: egui::Color32 =
-                egui::ecolor::Hsva::new(hue, saturation, hsv.v, 1.0).into();
-            let point = |r: f32, a: f32| {
-                center + egui::vec2(a.cos() * r, a.sin() * r)
-            };
+            let fill: egui::Color32 = egui::ecolor::Hsva::new(hue, saturation, hsv.v, 1.0).into();
+            let point = |r: f32, a: f32| center + egui::vec2(a.cos() * r, a.sin() * r);
             painter.add(egui::Shape::convex_polygon(
-                vec![point(inner, a0), point(outer, a0), point(outer, a1), point(inner, a1)],
+                vec![
+                    point(inner, a0),
+                    point(outer, a0),
+                    point(outer, a1),
+                    point(inner, a1),
+                ],
                 fill,
                 egui::Stroke::NONE,
             ));
@@ -170,8 +170,7 @@ fn feature_color_wheel(ui: &mut egui::Ui, color: &mut egui::Color32) {
     }
     painter.circle_stroke(center, radius, egui::Stroke::new(1.0, egui::Color32::WHITE));
     let marker_angle = hsv.h * std::f32::consts::TAU;
-    let marker = center
-        + egui::vec2(marker_angle.cos(), marker_angle.sin()) * hsv.s * radius;
+    let marker = center + egui::vec2(marker_angle.cos(), marker_angle.sin()) * hsv.s * radius;
     painter.circle_filled(marker, 5.0, egui::Color32::WHITE);
     painter.circle_stroke(marker, 6.5, egui::Stroke::new(1.5, egui::Color32::BLACK));
 
@@ -634,7 +633,8 @@ impl BootRenderer {
                                                 ui.label("Default hitbox color");
                                                 feature_color_wheel(
                                                     ui,
-                                                    &mut self.egui_feature_colors[category][selected_index],
+                                                    &mut self.egui_feature_colors[category]
+                                                        [selected_index],
                                                 );
                                                 ui.label("Target highlight color");
                                                 feature_color_wheel(
@@ -645,7 +645,8 @@ impl BootRenderer {
                                                 ui.label("Feature color");
                                                 feature_color_wheel(
                                                     ui,
-                                                    &mut self.egui_feature_colors[category][selected_index],
+                                                    &mut self.egui_feature_colors[category]
+                                                        [selected_index],
                                                 );
                                             }
                                             if selected_feature == "CPS Counter" {
@@ -754,7 +755,8 @@ impl BootRenderer {
                                                             ui.label("Default hitbox color");
                                                             feature_color_wheel(
                                                                 ui,
-                                                                &mut self.egui_feature_colors[category][selected_index],
+                                                                &mut self.egui_feature_colors
+                                                                    [category][selected_index],
                                                             );
                                                             ui.label("Target highlight color");
                                                             feature_color_wheel(
@@ -765,7 +767,8 @@ impl BootRenderer {
                                                             ui.label("Feature color");
                                                             feature_color_wheel(
                                                                 ui,
-                                                                &mut self.egui_feature_colors[category][selected_index],
+                                                                &mut self.egui_feature_colors
+                                                                    [category][selected_index],
                                                             );
                                                         }
                                                         if selected_feature == "CPS Counter" {
