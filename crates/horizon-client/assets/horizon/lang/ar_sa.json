@@ -730,6 +730,8 @@
   "horizon.pvp.glint_colour.tooltip": "لون اللمعان على العناصر والعتاد المسحور. إيقاف هو أرجواني الفانيليا.",
   "horizon.pvp.header.chat": "الدردشة",
   "horizon.pvp.header.combat": "إحساس القتال",
+  "horizon.pvp.hitboxes": "صناديق تصادم الكيانات",
+  "horizon.pvp.hitboxes.tooltip": "يعرض صناديق تصادم الكيانات، ويتغير لون الهدف الحالي إلى اللون المحدد له.",
   "horizon.pvp.hitbox_colour": "لون صناديق التصادم",
   "horizon.pvp.hitbox_target_colour": "لون الهدف المحدد",
   "horizon.pvp.colour_suffix": "لون",
