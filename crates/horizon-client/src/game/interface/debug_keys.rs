@@ -1076,8 +1076,7 @@ impl Game<'_> {
                 closest[1] - eye[1],
                 closest[2] - eye[2],
             ];
-            let distance_squared =
-                delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2];
+            let distance_squared = delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2];
             if distance_squared > self.entity_reach * self.entity_reach {
                 return false;
             }
@@ -1090,18 +1089,17 @@ impl Game<'_> {
                 delta[1] / distance,
                 delta[2] / distance,
             ];
-            self.clip_ray(eye, direction, distance)
-                .is_none_or(|hit| {
-                    let block_delta = [
-                        hit.point[0] - eye[0],
-                        hit.point[1] - eye[1],
-                        hit.point[2] - eye[2],
-                    ];
-                    let block_distance_squared = block_delta[0] * block_delta[0]
-                        + block_delta[1] * block_delta[1]
-                        + block_delta[2] * block_delta[2];
-                    block_distance_squared >= (distance - 0.05).max(0.0).powi(2)
-                })
+            self.clip_ray(eye, direction, distance).is_none_or(|hit| {
+                let block_delta = [
+                    hit.point[0] - eye[0],
+                    hit.point[1] - eye[1],
+                    hit.point[2] - eye[2],
+                ];
+                let block_distance_squared = block_delta[0] * block_delta[0]
+                    + block_delta[1] * block_delta[1]
+                    + block_delta[2] * block_delta[2];
+                block_distance_squared >= (distance - 0.05).max(0.0).powi(2)
+            })
         };
         for m in self.mobs.iter() {
             if m.removed || m.is_invisible() {
