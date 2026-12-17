@@ -354,6 +354,77 @@ mod tests {
     }
 
     #[test]
+    fn an_interrupted_runtime_download_resumes_its_existing_bytes() {
+        use std::io::{BufRead, BufReader};
+        use std::net::TcpListener;
+
+        let dir = temp("resume");
+        let bytes = b"the remaining Java runtime archive bytes".to_vec();
+        let sha256: String = Sha256::digest(&bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        let sha256: &'static str = Box::leak(sha256.into_boxed_str());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url: &'static str = Box::leak(
+            format!("http://{}/runtime.tar.xz", listener.local_addr().unwrap()).into_boxed_str(),
+        );
+        let split = 11usize;
+        let path = dir.join("runtime.tar.xz");
+        let mut part = path.as_os_str().to_owned();
+        part.push(".part");
+        let part = PathBuf::from(part);
+        std::fs::write(&part, &bytes[..split]).unwrap();
+
+        let expected = bytes.clone();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            let mut range = None;
+            loop {
+                let mut header = String::new();
+                reader.read_line(&mut header).unwrap();
+                if header.trim_end().is_empty() {
+                    break;
+                }
+                if let Some((name, value)) = header.trim_end().split_once(':')
+                    && name.eq_ignore_ascii_case("range")
+                {
+                    range = value
+                        .trim()
+                        .strip_prefix("bytes=")
+                        .and_then(|value| value.strip_suffix('-'))
+                        .and_then(|value| value.parse::<usize>().ok());
+                }
+            }
+            let start = range.unwrap();
+            let end = expected.len() - 1;
+            write!(
+                stream,
+                "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{end}/{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                expected.len(),
+                expected.len() - start
+            )
+            .unwrap();
+            stream.write_all(&expected[start..]).unwrap();
+            start
+        });
+
+        let runtime = Runtime {
+            url,
+            sha256,
+            size: bytes.len() as u64,
+        };
+        fetch_once(&runtime, &path, &|_, _| {}, &|| false).unwrap();
+        assert_eq!(server.join().unwrap(), split);
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        assert!(!part.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_runtime_unpacks_whole_into_its_folder() {
         let dir = temp("unpack");
         let archive = archive(
