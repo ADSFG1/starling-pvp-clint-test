@@ -24,6 +24,7 @@ on:
       - 'rust-toolchain*'
       - '.github/workflows/android.yml'
       - '.github/scripts/android-emulator-smoke.sh'
+      - '.maestro/**'
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
@@ -36,6 +37,7 @@ on:
       - 'rust-toolchain*'
       - '.github/workflows/android.yml'
       - '.github/scripts/android-emulator-smoke.sh'
+      - '.maestro/**'
   workflow_dispatch:
     inputs:
       keep_symbols:
@@ -104,7 +106,7 @@ jobs:
           fi
           changed="$(git diff --name-only "$RANGE")"
           printf '%s\n' "$changed"
-          if printf '%s\n' "$changed" | grep -Eq '^(Cargo\.toml|Cargo\.lock|crates/|packaging/android/|tools/|\.cargo/|rust-toolchain[^/]*$|\.github/scripts/android-emulator-smoke\.sh$)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(Cargo\.toml|Cargo\.lock|crates/|packaging/android/|tools/|\.cargo/|rust-toolchain[^/]*$|\.github/scripts/android-emulator-smoke\.sh$|\.maestro/)'; then
             echo "android_required=true" >> "$GITHUB_OUTPUT"
           else
             echo "android_required=false" >> "$GITHUB_OUTPUT"
@@ -307,7 +309,19 @@ jobs:
             ls -l /dev/kvm || true
             echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
           fi
-      - name: Launch Preview APK and capture emulator screen
+      - name: Set up Java for Maestro
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Maestro CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+      - name: Launch Preview APK and run Maestro UI smoke flow
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 36
@@ -318,7 +332,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           disable-linux-hw-accel: auto
-          script: bash .github/scripts/android-emulator-smoke.sh
+          script: |
+            set -euo pipefail
+            bash .github/scripts/android-emulator-smoke.sh
+            maestro test --format=JUNIT \
+              --output=target/maestro-results/maestro-report.xml \
+              --test-output-dir=target/maestro-results \
+              .maestro/android-smoke.yml
       - name: Upload emulator test results
         if: always()
         uses: actions/upload-artifact@v4
