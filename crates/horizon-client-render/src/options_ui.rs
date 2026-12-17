@@ -4568,12 +4568,12 @@ impl OptionsUi {
                         Err(header) => {
                             flush(&mut rows, &mut section);
                             rows.push(Row::Header(header));
-                            if header == "horizon.pvp.header.combat" {
-                                rows.push(Row::ColorWheel(ColorTarget::Hitbox));
-                                rows.push(Row::ColorWheel(ColorTarget::HitboxTarget));
-                            }
                         }
                         Ok(item) => {
+                            let hitbox_toggle = matches!(
+                                &item,
+                                crate::extras::Item::Pvp(crate::pvp::Opt::Hitboxes)
+                            );
                             let target = match &item {
                                 crate::extras::Item::Pvp(opt) => match opt {
                                     crate::pvp::Opt::HudArmour => {
@@ -4620,7 +4620,11 @@ impl OptionsUi {
                                 _ => None,
                             };
                             section.push(item);
-                            if let Some(id) = target {
+                            if hitbox_toggle {
+                                flush(&mut rows, &mut section);
+                                rows.push(Row::ColorWheel(ColorTarget::Hitbox));
+                                rows.push(Row::ColorWheel(ColorTarget::HitboxTarget));
+                            } else if let Some(id) = target {
                                 flush(&mut rows, &mut section);
                                 rows.push(Row::ColorWheel(ColorTarget::Hud(id)));
                             }
