@@ -734,6 +734,7 @@
   "horizon.pvp.hitboxes.tooltip": "يعرض صناديق تصادم الكيانات، ويتغير لون الهدف الحالي إلى اللون المحدد له.",
   "horizon.pvp.hitbox_colour": "لون صناديق التصادم",
   "horizon.pvp.hitbox_target_colour": "لون الهدف المحدد",
+  "horizon.pvp.colour_prefix": "لون",
   "horizon.pvp.colour_suffix": "لون",
   "horizon.pvp.header.crosshair": "التصويب",
   "horizon.pvp.header.hit": "لون الإصابة",
