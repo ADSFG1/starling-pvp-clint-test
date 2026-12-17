@@ -901,7 +901,7 @@ mod tests {
         };
         let viewport = [410.0, 900.0];
         let h = viewport[1];
-        let row_h = detail_row_height(h, 2, 5);
+        let row_h = detail_row_height(h, 4, 5);
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let row_start = 0.075 * h + header_h + 42.0 + 58.0;
 
@@ -918,13 +918,13 @@ mod tests {
     fn second_detail_row_uses_its_own_visible_card() {
         let mut menu = Menu {
             open: true,
-            section: 2,
+            section: 4,
             option: 5,
             ..Menu::default()
         };
         let viewport = [410.0, 900.0];
         let h = viewport[1];
-        let row_h = detail_row_height(h, 2, 5);
+        let row_h = detail_row_height(h, 4, 5);
         let header_h = (h * 0.14).clamp(48.0, 68.0);
         let row_start = 0.075 * h + header_h + 42.0 + 58.0;
 
