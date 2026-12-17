@@ -722,21 +722,22 @@ impl Menu {
             }
             return;
         }
-        if px >= middle_left && px <= middle_left + middle_hit_w {
-            if let Some(row) = hit_row(
+        if px >= middle_left
+            && px <= middle_left + middle_hit_w
+            && let Some(row) = hit_row(
                 py,
                 body_y + 64.0,
                 option_row_h,
                 0.0,
                 option_row_h - 5.0,
                 visible_option_count(self.section, &self.search_query.to_lowercase()),
-            ) {
-                if let Some(option) =
-                    visible_option_at(self.section, &self.search_query.to_lowercase(), row)
-                {
-                    self.option = option;
-                }
-            }
+            )
+            && let Some(option) =
+                visible_option_at(self.section, &self.search_query.to_lowercase(), row)
+        {
+            self.option = option;
+        }
+        if px >= middle_left && px <= middle_left + middle_hit_w {
             return;
         }
         if px < right_x || px > right_x + right_w {
@@ -873,17 +874,18 @@ mod tests {
         tap(
             &mut menu,
             1,
-            [0.15, nav_start + nav_row_h / h * 1.5],
+            [0.15, nav_start + nav_row_h / h * 4.5],
             viewport,
         );
-        assert_eq!(menu.section, 1);
+        assert_eq!(menu.section, 4);
         assert_eq!(menu.option, 0);
 
-        let option_row_h = ((body_h - 42.0) / 6.0).clamp(34.0, 52.0);
+        let option_row_h = ((body_h - 74.0) / 6.0).clamp(32.0, 49.0);
+        let option_start = 0.075 * h + header_h + 64.0;
         tap(
             &mut menu,
             2,
-            [0.40, nav_start + option_row_h / h * 1.5],
+            [0.40, (option_start + option_row_h * 1.5) / h],
             viewport,
         );
         assert_eq!(menu.option, 1);
@@ -893,7 +895,7 @@ mod tests {
     fn taps_in_visual_gaps_do_not_activate_the_next_row() {
         let mut menu = Menu {
             open: true,
-            section: 2,
+            section: 4,
             option: 5,
             ..Menu::default()
         };
@@ -939,8 +941,8 @@ mod tests {
     fn selecting_clear_suboption_queues_a_real_game_setting() {
         let mut menu = Menu {
             open: true,
-            section: 1,
-            option: 1,
+            section: 3,
+            option: 0,
             ..Menu::default()
         };
         let viewport = [410.0, 900.0];
