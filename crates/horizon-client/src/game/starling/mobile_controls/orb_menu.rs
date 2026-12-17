@@ -144,7 +144,7 @@ impl Menu {
             x + 18.0,
             y + 11.0,
             0xFF79D8F2,
-            "STARLING PVP",
+            "STARLING PVP • BETA",
         );
         ui.text(
             Face::Regular,
