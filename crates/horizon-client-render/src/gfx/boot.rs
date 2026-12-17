@@ -514,7 +514,7 @@ impl BootRenderer {
                                                 if ui
                                                     .selectable_label(
                                                         self.egui_feature == index,
-                                                        *label,
+                                                        format!("{label} • BETA"),
                                                     )
                                                     .clicked()
                                                 {
@@ -524,7 +524,7 @@ impl BootRenderer {
                                         });
                                         ui.separator();
                                         ui.heading("Feature settings");
-                                        ui.label(selected_feature);
+                                        ui.label(format!("{selected_feature} • BETA"));
                                         if category == 3 {
                                             if selected_index == 0 {
                                                 ui.label("Interface scale");
@@ -611,7 +611,7 @@ impl BootRenderer {
                                                         if ui
                                                             .selectable_label(
                                                                 self.egui_feature == index,
-                                                                *label,
+                                                                format!("{label} • BETA"),
                                                             )
                                                             .clicked()
                                                         {
@@ -625,7 +625,7 @@ impl BootRenderer {
                                             egui::ScrollArea::vertical().show(
                                                 &mut columns[2],
                                                 |ui| {
-                                                    ui.label(selected_feature);
+                                                    ui.label(format!("{selected_feature} • BETA"));
                                                     if category == 3 {
                                                         if selected_index == 0 {
                                                             ui.label("Interface scale");
