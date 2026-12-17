@@ -290,8 +290,8 @@ impl Gizmos {
     ) {
         self.hitbox_with_target(position, size, eye_height, living, view, false);
     }
-    /// The same hitbox, with its whole outline red when this is the entity
-    /// the player's current entity ray selects for an attack.
+    /// The same hitbox, with its whole outline in the configured target
+    /// colour when the player's current entity ray selects it for an attack.
     pub fn hitbox_with_target(
         &mut self,
         position: [f64; 3],
