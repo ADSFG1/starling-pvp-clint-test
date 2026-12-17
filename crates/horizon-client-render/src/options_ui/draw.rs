@@ -449,8 +449,11 @@ impl OptionsUi {
                             if distance <= radius {
                                 let hue = dy.atan2(dx).rem_euclid(std::f32::consts::TAU)
                                     / std::f32::consts::TAU;
-                                let argb =
-                                    colour_argb(hue, (distance / radius).clamp(0.0, 1.0), wheel_brightness);
+                                let argb = colour_argb(
+                                    hue,
+                                    (distance / radius).clamp(0.0, 1.0),
+                                    wheel_brightness,
+                                );
                                 let [a, r, g, b] = argb.to_be_bytes();
                                 batch.fill(
                                     atlas,
