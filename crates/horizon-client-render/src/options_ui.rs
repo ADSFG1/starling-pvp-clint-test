@@ -2201,8 +2201,12 @@ impl ColorTarget {
     }
     fn label(self) -> String {
         match self {
-            Self::Hitbox => crate::lang::get_or("horizon.pvp.hitbox_colour", "Hitbox colour"),
-            Self::HitboxTarget => crate::lang::get_or("horizon.pvp.hitbox_target_colour", "Target colour"),
+            Self::Hitbox => {
+                crate::lang::get_or("horizon.pvp.hitbox_colour", "Hitbox colour")
+            }
+            Self::HitboxTarget => {
+                crate::lang::get_or("horizon.pvp.hitbox_target_colour", "Target colour")
+            }
             Self::Hud(id) => {
                 let key = format!("horizon.pvp.hud_{}", id.name());
                 format!(
@@ -2251,15 +2255,21 @@ fn colour_argb(h: f32, s: f32, v: f32) -> u32 {
         | ((g * 255.0).round() as u32) << 8
         | (b * 255.0).round() as u32
 }
-fn colour_wheel_at(target: ColorTarget, s: &Settings, wd: &Widget, x: f32, y: f32) -> Option<u32> {
+fn colour_wheel_at(
+    target: ColorTarget,
+    s: &Settings,
+    wd: &Widget,
+    x: f32,
+    y: f32,
+) -> Option<u32> {
     let (h, saturation, brightness) = colour_hsv(target.colour(s));
     let centre = (wd.x + 42.0, wd.y + 51.0);
     let radius = 32.0;
     let (dx, dy) = (x - centre.0, y - centre.1);
     let distance = (dx * dx + dy * dy).sqrt();
     if distance <= radius {
-        let hue = dy.atan2(dx).rem_euclid(std::f32::consts::TAU)
-            / std::f32::consts::TAU;
+        let hue =
+            dy.atan2(dx).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
         return Some(colour_argb(hue, (distance / radius).clamp(0.0, 1.0), brightness));
     }
     let slider_x = wd.x + 90.0;
@@ -4560,19 +4570,45 @@ impl OptionsUi {
                         Ok(item) => {
                             let target = match &item {
                                 crate::extras::Item::Pvp(opt) => match opt {
-                                    crate::pvp::Opt::HudArmour => Some(crate::pvp_hud::WidgetId::Armour),
-                                    crate::pvp::Opt::HudEffects => Some(crate::pvp_hud::WidgetId::Effects),
-                                    crate::pvp::Opt::HudHeld => Some(crate::pvp_hud::WidgetId::Held),
-                                    crate::pvp::Opt::HudPing => Some(crate::pvp_hud::WidgetId::Ping),
-                                    crate::pvp::Opt::HudCoords => Some(crate::pvp_hud::WidgetId::Coords),
-                                    crate::pvp::Opt::HudServer => Some(crate::pvp_hud::WidgetId::Server),
-                                    crate::pvp::Opt::HudCombo => Some(crate::pvp_hud::WidgetId::Combo),
-                                    crate::pvp::Opt::HudFps => Some(crate::pvp_hud::WidgetId::Fps),
-                                    crate::pvp::Opt::HudCps => Some(crate::pvp_hud::WidgetId::Cps),
-                                    crate::pvp::Opt::HudKeys => Some(crate::pvp_hud::WidgetId::Keys),
-                                    crate::pvp::Opt::HudClock => Some(crate::pvp_hud::WidgetId::Clock),
-                                    crate::pvp::Opt::HudReach => Some(crate::pvp_hud::WidgetId::Reach),
-                                    crate::pvp::Opt::HudSpeed => Some(crate::pvp_hud::WidgetId::Speed),
+                                    crate::pvp::Opt::HudArmour => {
+                                        Some(crate::pvp_hud::WidgetId::Armour)
+                                    },
+                                    crate::pvp::Opt::HudEffects => {
+                                        Some(crate::pvp_hud::WidgetId::Effects)
+                                    },
+                                    crate::pvp::Opt::HudHeld => {
+                                        Some(crate::pvp_hud::WidgetId::Held)
+                                    },
+                                    crate::pvp::Opt::HudPing => {
+                                        Some(crate::pvp_hud::WidgetId::Ping)
+                                    },
+                                    crate::pvp::Opt::HudCoords => {
+                                        Some(crate::pvp_hud::WidgetId::Coords)
+                                    },
+                                    crate::pvp::Opt::HudServer => {
+                                        Some(crate::pvp_hud::WidgetId::Server)
+                                    },
+                                    crate::pvp::Opt::HudCombo => {
+                                        Some(crate::pvp_hud::WidgetId::Combo)
+                                    },
+                                    crate::pvp::Opt::HudFps => {
+                                        Some(crate::pvp_hud::WidgetId::Fps)
+                                    },
+                                    crate::pvp::Opt::HudCps => {
+                                        Some(crate::pvp_hud::WidgetId::Cps)
+                                    },
+                                    crate::pvp::Opt::HudKeys => {
+                                        Some(crate::pvp_hud::WidgetId::Keys)
+                                    },
+                                    crate::pvp::Opt::HudClock => {
+                                        Some(crate::pvp_hud::WidgetId::Clock)
+                                    },
+                                    crate::pvp::Opt::HudReach => {
+                                        Some(crate::pvp_hud::WidgetId::Reach)
+                                    },
+                                    crate::pvp::Opt::HudSpeed => {
+                                        Some(crate::pvp_hud::WidgetId::Speed)
+                                    },
                                     _ => None,
                                 },
                                 _ => None,
@@ -5652,7 +5688,9 @@ impl OptionsUi {
         }
         if drag {
             if let Some(target) = self.color_dragging
-                && let Some(wd) = widgets.iter().find(|wd| matches!(&wd.kind, WKind::ColorWheel { target: t, .. } if *t == target))
+                && let Some(wd) = widgets.iter().find(
+                    |wd| matches!(&wd.kind, WKind::ColorWheel { target: t, .. } if *t == target)
+                )
                 && let Some(colour) = colour_wheel_at(target, s, wd, x, y)
             {
                 target.set(s, colour);
