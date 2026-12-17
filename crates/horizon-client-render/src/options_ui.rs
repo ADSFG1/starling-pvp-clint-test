@@ -5993,6 +5993,8 @@ impl OptionsUi {
                 }
                 WKind::ColorWheel { target, .. } => {
                     if let Some(colour) = colour_wheel_at(*target, s, wd, x, y) {
+                        self.can_change_value = false;
+                        self.dragging = None;
                         self.color_dragging = Some(*target);
                         target.set(s, colour);
                         events.push(Event::Changed);
