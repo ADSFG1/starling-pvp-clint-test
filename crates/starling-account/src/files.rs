@@ -235,7 +235,7 @@ fn content_range(value: &str) -> Option<(u64, u64, u64)> {
     Some((start.parse().ok()?, end.parse().ok()?, total.parse().ok()?))
 }
 
-/// Download one manifest item to a sibling .part file. A cut-off stream leaves its verified
+/// Download one manifest item to a sibling .part file. A cut-off stream leaves its downloaded
 /// prefix there; the next attempt asks the server for only the remaining byte range. The final
 /// whole-file SHA-1 is still authoritative before the file takes its official name.
 fn fetch_item(
