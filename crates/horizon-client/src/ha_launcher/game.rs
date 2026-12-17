@@ -76,6 +76,12 @@ impl Renderer {
     pub fn egui_scroll(&mut self, y: f32) {
         self.boot.egui_scroll(y);
     }
+    pub fn egui_text(&mut self, text: &str) {
+        self.boot.egui_text(text);
+    }
+    pub fn egui_backspace(&mut self) {
+        self.boot.egui_backspace();
+    }
     pub fn take_egui_classic_request(&mut self) -> bool {
         self.boot.take_egui_classic_request()
     }

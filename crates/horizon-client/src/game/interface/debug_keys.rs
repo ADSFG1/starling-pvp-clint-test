@@ -655,21 +655,6 @@ impl Game<'_> {
         self.settings.save(&Self::options_path());
         on
     }
-    /// The orb's visual hitbox toggle; it uses the same renderer status as F3+B.
-    #[cfg(target_os = "android")]
-    pub(in crate::game) fn toggle_entity_hitboxes_from_orb(&mut self) {
-        if self.player.is_none() || self.reduced_debug_info() {
-            return;
-        }
-        let on = self
-            .debug_entries
-            .toggle_status("entity_hitboxes", self.debug);
-        self.debug_translated(if on {
-            "debug.show_hitboxes.on"
-        } else {
-            "debug.show_hitboxes.off"
-        });
-    }
     /// One matching mapping of `handleDebugKeys`; whether it counts.
     fn run_debug_action(&mut self, action: DebugAction, shift: bool) -> bool {
         let player = self.player.is_some() && !self.reduced_debug_info();
@@ -1071,15 +1056,54 @@ impl Game<'_> {
         }
         let lerp = |a: f64, b: f64| a + f64::from(alpha) * (b - a);
         let lerpf = |a: f32, b: f32| a + alpha * (b - a);
-        // Use the same entity ray result as gameplay: the selected attack
-        // target gets its custom colour and returns to the ordinary colour
-        // immediately when the ray no longer selects it.
-        let targeted_mob = self
-            .entity_targeted()
-            .then(|| self.mob_hit())
-            .flatten()
-            .map(|(index, _, _)| index);
-        for (index, m) in self.mobs.iter().enumerate() {
+        // Highlight every mob/player whose bounds are within entity reach.
+        // This is a distance test, not a view-ray selection test. The block ray
+        // preserves occlusion so nearby entities cannot be highlighted through walls.
+        let eye = self.aim().map(|(eye, _)| eye);
+        let in_attack_reach = |bounds: horizon_core::geometry::Aabb| {
+            let Some(eye) = eye else {
+                return false;
+            };
+            let min = bounds.min_position();
+            let max = bounds.max_position();
+            let closest = [
+                eye[0].clamp(min.x, max.x),
+                eye[1].clamp(min.y, max.y),
+                eye[2].clamp(min.z, max.z),
+            ];
+            let delta = [
+                closest[0] - eye[0],
+                closest[1] - eye[1],
+                closest[2] - eye[2],
+            ];
+            let distance_squared =
+                delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2];
+            if distance_squared > self.entity_reach * self.entity_reach {
+                return false;
+            }
+            if distance_squared <= 1.0e-8 {
+                return true;
+            }
+            let distance = distance_squared.sqrt();
+            let direction = [
+                delta[0] / distance,
+                delta[1] / distance,
+                delta[2] / distance,
+            ];
+            self.clip_ray(eye, direction, distance)
+                .is_none_or(|hit| {
+                    let block_delta = [
+                        hit.point[0] - eye[0],
+                        hit.point[1] - eye[1],
+                        hit.point[2] - eye[2],
+                    ];
+                    let block_distance_squared = block_delta[0] * block_delta[0]
+                        + block_delta[1] * block_delta[1]
+                        + block_delta[2] * block_delta[2];
+                    block_distance_squared >= (distance - 0.05).max(0.0).powi(2)
+                })
+        };
+        for m in self.mobs.iter() {
             if m.removed || m.is_invisible() {
                 continue;
             }
@@ -1098,7 +1122,7 @@ impl Game<'_> {
                 m.eye_height() as f32,
                 true,
                 view,
-                targeted_mob == Some(index),
+                in_attack_reach(m.bounds()),
             );
         }
         for item in &self.dropped {

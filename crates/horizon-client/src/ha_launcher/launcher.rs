@@ -625,6 +625,19 @@ impl ApplicationHandler for Launcher {
                             log::warn!("Could not save Classic UI selection: {error}");
                         });
                     Ok(())
+                } else if self.catalog.config.launcher_ui_mode
+                    == crate::ha_launcher::catalog::LauncherUiMode::NewBeta
+                {
+                    if let Some(renderer) = &mut self.renderer {
+                        if event.physical_key
+                            == winit::keyboard::PhysicalKey::Code(winit::keyboard::KeyCode::Backspace)
+                        {
+                            renderer.egui_backspace();
+                        } else if let Some(text) = event.text.as_deref() {
+                            renderer.egui_text(text);
+                        }
+                    }
+                    Ok(())
                 } else if event.physical_key
                     == winit::keyboard::PhysicalKey::Code(winit::keyboard::KeyCode::Escape)
                     || event.logical_key
@@ -648,7 +661,15 @@ impl ApplicationHandler for Launcher {
                 }
             }
             WindowEvent::Ime(winit::event::Ime::Commit(text)) => {
-                self.edit_text(crate::ha_launcher::client::osk::Output::Text(text));
+                if self.catalog.config.launcher_ui_mode
+                    == crate::ha_launcher::catalog::LauncherUiMode::NewBeta
+                {
+                    if let Some(renderer) = &mut self.renderer {
+                        renderer.egui_text(&text);
+                    }
+                } else {
+                    self.edit_text(crate::ha_launcher::client::osk::Output::Text(text));
+                }
                 Ok(())
             }
             _ => Ok(()),

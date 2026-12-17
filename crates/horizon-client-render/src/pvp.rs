@@ -860,7 +860,7 @@ pub struct Pvp {
     /// Player-editable labels for the FPS and CPS widgets.
     pub hud_fps_label: String,
     pub hud_cps_label: String,
-    /// Client-side lighting boost used by the Android orb menu.
+    /// Client-side Fullbright lighting boost (legacy key: nightVision).
     pub night_vision: bool,
     pub combat: Combat,
     /// Whether the PvP settings page enables entity hitboxes.
@@ -1150,7 +1150,7 @@ impl Pvp {
             "hudSpeedCorner" => u.speed_corner = Corner::parse(value, u.speed_corner),
             "numericEnchants" => t.numeric_enchants = flag(value, t.numeric_enchants),
             "lowFire" => t.fire_lower = num(value, FIRE_LOWER, t.fire_lower),
-            "nightVision" => self.night_vision = flag(value, self.night_vision),
+            "fullbright" | "nightVision" => self.night_vision = flag(value, self.night_vision),
             "hudFpsLabel" => self.hud_fps_label = clean_hud_label(value, "FPS"),
             "hudCpsLabel" => self.hud_cps_label = clean_hud_label(value, "CPS"),
             "shieldSize" => t.shield_size = num(value, SHIELD_SIZES, t.shield_size),
@@ -1311,7 +1311,7 @@ impl Pvp {
         let _ = writeln!(out, "hudCpsShadow:{}", cps_shadow);
         let _ = writeln!(out, "hudFpsLabel:{}", self.hud_fps_label);
         let _ = writeln!(out, "hudCpsLabel:{}", self.hud_cps_label);
-        let _ = writeln!(out, "nightVision:{}", self.night_vision);
+        let _ = writeln!(out, "fullbright:{}", self.night_vision);
         for id in crate::pvp_hud::WidgetId::ALL {
             let mut name = id.name().to_owned();
             name.get_mut(..1)
@@ -1997,7 +1997,8 @@ mod tests {
         assert_eq!(p.crosshair.hover, None);
         assert!(p.parse_line("crosshairSize", "99") && p.crosshair.size == SIZES.1);
         assert!(p.parse_line("crosshairColour", "plaid") && p.crosshair.colour == Colour::White);
-        assert!(!p.parse_line("fullbright", "true"));
+        assert!(p.parse_line("fullbright", "true") && p.night_vision);
+        assert!(p.parse_line("nightVision", "false") && !p.night_vision);
         assert!(p.parse_line("totemSize", "5") && p.tweaks.totem_size == TOTEM_SIZES.0);
     }
 
