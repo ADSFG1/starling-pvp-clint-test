@@ -440,7 +440,7 @@ impl OptionsUi {
                     );
                     let centre = (wd.x + 42.0, wd.y + 51.0);
                     let radius = 32.0;
-                    let brightness = colour_hsv(*colour).2;
+                    let wheel_brightness = colour_hsv(*colour).2.max(0.65);
                     for gy in 0..22 {
                         for gx in 0..22 {
                             let dx = (gx as f32 + 0.5 - 11.0) * 3.0;
@@ -450,7 +450,7 @@ impl OptionsUi {
                                 let hue = dy.atan2(dx).rem_euclid(std::f32::consts::TAU)
                                     / std::f32::consts::TAU;
                                 let argb =
-                                    colour_argb(hue, (distance / radius).clamp(0.0, 1.0), brightness);
+                                    colour_argb(hue, (distance / radius).clamp(0.0, 1.0), wheel_brightness);
                                 let [a, r, g, b] = argb.to_be_bytes();
                                 batch.fill(
                                     atlas,
