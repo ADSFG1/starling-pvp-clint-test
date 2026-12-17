@@ -798,8 +798,9 @@ pub struct Pvp {
     /// The key that opens the HUD editor from the game (unbound at first).
     pub editor_key: String,
     pub combat: Combat,
-    /// Entity hitbox outline colours, as opaque ARGB.
+    /// Whether the PvP settings page enables entity hitboxes.
     pub hitboxes_enabled: bool,
+    /// The ordinary entity hitbox colour, as opaque ARGB.
     pub hitbox_colour: u32,
     /// The entity currently selected by the attack ray.
     pub hitbox_target_colour: u32,
