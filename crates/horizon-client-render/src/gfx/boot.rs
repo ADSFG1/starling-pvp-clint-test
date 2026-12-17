@@ -479,7 +479,7 @@ impl BootRenderer {
                                     ui.separator();
                                     let categories = ["Combat", "Visuals", "HUD", "Settings"];
                                     let feature_sets: [&[&str]; 4] = [
-                                        &["Auto Totem"],
+                                        &["Hitboxes"],
                                         &["Night Vision"],
                                         &["CPS Counter", "Coordinates", "FPS Monitor"],
                                         &["UI Scale", "Language"],
