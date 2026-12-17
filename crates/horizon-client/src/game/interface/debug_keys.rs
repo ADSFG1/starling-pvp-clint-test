@@ -1050,7 +1050,11 @@ impl Game<'_> {
         }
         let lerp = |a: f64, b: f64| a + f64::from(alpha) * (b - a);
         let lerpf = |a: f32, b: f32| a + alpha * (b - a);
-        for m in self.mobs.iter() {
+        // Use the same entity ray result as gameplay, so only the current
+        // attack target is highlighted (and it returns to white immediately
+        // when the ray no longer selects it).
+        let targeted_mob = self.mob_hit().map(|(index, _, _)| index);
+        for (index, m) in self.mobs.iter().enumerate() {
             if m.removed || m.is_invisible() {
                 continue;
             }
@@ -1063,12 +1067,13 @@ impl Game<'_> {
                 lerpf(m.previous_head_pitch, m.head_pitch),
                 lerpf(m.previous_head_yaw, m.head_yaw),
             );
-            g.hitbox(
+            g.hitbox_with_target(
                 pos,
                 (m.width(), m.height()),
                 m.eye_height() as f32,
                 true,
                 view,
+                targeted_mob == Some(index),
             );
         }
         for item in &self.dropped {

@@ -286,6 +286,19 @@ impl Gizmos {
         living: bool,
         view: (f32, f32),
     ) {
+        self.hitbox_with_target(position, size, eye_height, living, view, false);
+    }
+    /// The same hitbox, with its whole outline red when this is the entity
+    /// the player's current entity ray selects for an attack.
+    pub fn hitbox_with_target(
+        &mut self,
+        position: [f64; 3],
+        size: (f32, f32),
+        eye_height: f32,
+        living: bool,
+        view: (f32, f32),
+        targeted: bool,
+    ) {
         let half = f64::from(size.0) / 2.0;
         let min = [position[0] - half, position[1], position[2] - half];
         let max = [
@@ -293,7 +306,7 @@ impl Gizmos {
             position[1] + f64::from(size.1),
             position[2] + half,
         ];
-        self.entity_box(min, max, position, eye_height, living, view);
+        self.entity_box_with_target(min, max, position, eye_height, living, view, targeted);
     }
     /// The same for an entity whose box is not centred on its position
     /// (a painting or an item frame): `min` and `max` are the box.
@@ -306,14 +319,28 @@ impl Gizmos {
         living: bool,
         view: (f32, f32),
     ) {
-        self.cuboid(min, max, WHITE, STROKE_WIDTH);
+        self.entity_box_with_target(min, max, position, eye_height, living, view, false);
+    }
+    /// The same as `entity_box`, optionally highlighting the whole target box.
+    pub fn entity_box_with_target(
+        &mut self,
+        min: [f64; 3],
+        max: [f64; 3],
+        position: [f64; 3],
+        eye_height: f32,
+        living: bool,
+        view: (f32, f32),
+        targeted: bool,
+    ) {
+        let box_color = if targeted { RED } else { WHITE };
+        self.cuboid(min, max, box_color, STROKE_WIDTH);
         if living {
             let eye = min[1] + f64::from(eye_height);
             let d = 0.009999999776482582;
             self.cuboid(
                 [min[0], eye - d, min[2]],
                 [max[0], eye + d, max[2]],
-                RED,
+                box_color,
                 STROKE_WIDTH,
             );
         }
@@ -553,7 +580,7 @@ mod tests {
         // EntityDimensions.makeBoundingBox: the float half width.
         let corner = 0.5 - f64::from(0.6f32 / 2.0);
         assert_eq!(g.lines[0].start, [corner, 64.0, corner]);
-        assert_eq!(g.lines[12].color, RED);
+        assert_eq!(g.lines[12].color, WHITE);
         // Looking south (yRot 0): the arrow points +z.
         let arrow = g.lines[24];
         assert_eq!(arrow.color, BLUE);
@@ -561,6 +588,18 @@ mod tests {
         let mut g = Gizmos::default();
         g.hitbox([0.0, 0.0, 0.0], (0.25, 0.25), 0.2125, false, (0.0, 0.0));
         assert_eq!(g.lines.len(), 12 + 5);
+    }
+
+    #[test]
+    fn targeted_hitbox_uses_red_for_the_full_outline() {
+        let mut g = Gizmos::default();
+        g.hitbox_with_target([0.5, 64.0, 0.5], (0.6, 1.8), 1.62, true, (0.0, 0.0), true);
+        assert!(g.lines[..24].iter().all(|line| line.color == RED));
+        assert_eq!(g.lines[24].color, BLUE);
+
+        let mut g = Gizmos::default();
+        g.hitbox_with_target([0.5, 64.0, 0.5], (0.6, 1.8), 1.62, true, (0.0, 0.0), false);
+        assert!(g.lines[..24].iter().all(|line| line.color == WHITE));
     }
 
     #[test]
