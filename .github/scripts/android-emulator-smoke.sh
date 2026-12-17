@@ -95,7 +95,7 @@ if ! timeout --foreground 30s adb shell monkey -p io.github.juanluci.starling.pr
   exit 1
 fi
 sleep 15
-if ! timeout --foreground 30s adb shell dumpsys activity activities | grep -F 'io.github.juanluci.starling.preview2'; then
+if ! timeout --foreground 30s adb shell dumpsys activity activities | grep -F 'io.github.juanluci.starling.preview'; then
   echo "Preview activity was not found in the activity dump."
   collect_diagnostics
   exit 1
