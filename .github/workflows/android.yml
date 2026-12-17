@@ -342,8 +342,10 @@ jobs:
           script: |
             set -euo pipefail
             bash .github/scripts/android-emulator-smoke.sh
-            maestro test --format=JUNIT --output=target/maestro-results/maestro-report.xml --test-output-dir=target/maestro-results .maestro/android-smoke.yml
+            maestro_status=0
+            maestro test --format=JUNIT --output=target/maestro-results/maestro-report.xml --test-output-dir=target/maestro-results .maestro/android-smoke.yml || maestro_status=$?
             python3 tools/android/gemini_ui_tester.py
+            exit "$maestro_status"
       - name: Upload emulator test results
         if: always()
         uses: actions/upload-artifact@v4
