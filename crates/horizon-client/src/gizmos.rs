@@ -18,6 +18,8 @@ pub struct Line {
 pub struct Gizmos {
     pub lines: Vec<Line>,
     pub on_top: Vec<Line>,
+    /// Optional (ordinary, targeted) entity hitbox colours for this frame.
+    pub hitbox_colors: Option<(u32, u32)>,
 }
 
 /// `CommonColors`.
@@ -332,7 +334,10 @@ impl Gizmos {
         view: (f32, f32),
         targeted: bool,
     ) {
-        let box_color = if targeted { RED } else { WHITE };
+        let box_color = self.hitbox_colors.map_or_else(
+            || if targeted { RED } else { WHITE },
+            |(ordinary, target)| if targeted { target } else { ordinary },
+        );
         self.cuboid(min, max, box_color, STROKE_WIDTH);
         if living {
             let eye = min[1] + f64::from(eye_height);
