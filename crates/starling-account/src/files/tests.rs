@@ -1,6 +1,16 @@
 //! Downloads from a local mock of piston-meta and the resources server, with made-up files
 //! (no game data): the layout, the hash checks and resuming.
 use super::*;
+
+#[test]
+fn download_workers_scale_with_device_capacity_and_stay_bounded() {
+    assert_eq!(bounded_download_workers(None), 4);
+    assert_eq!(bounded_download_workers(Some(1)), 4);
+    assert_eq!(bounded_download_workers(Some(4)), 4);
+    assert_eq!(bounded_download_workers(Some(5)), 5);
+    assert_eq!(bounded_download_workers(Some(6)), 6);
+    assert_eq!(bounded_download_workers(Some(8)), 6);
+}
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::net::TcpListener;
