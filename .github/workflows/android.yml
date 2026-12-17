@@ -1,7 +1,7 @@
 name: android
 # All four Starling APKs, on GitHub's runners: branch pushes and pull requests build each ABI and keep it
-# as an artifact, signed with the debug key in STARLING_DEBUG_KEYSTORE_BASE64 so one installs over another (a
-# throwaway key where that secret is missing, as in a fork's pull request). A tag v* signs it with the release key held
+# as an artifact. Preview builds require a persistent signing key in STARLING_DEBUG_KEYSTORE_BASE64 and its two
+# password secrets; they fail closed if any are missing. A tag v* signs it with the release key held
 # in the secrets of the `release` environment (STARLING_KEYSTORE_BASE64, STARLING_KEY_ALIAS, STARLING_STORE_PASSWORD,
 # STARLING_KEY_PASSWORD) and publishes it as the latest release, with packaging/android/release-notes.md. The APK holds
 # no game files: players prepare those from their own copy.
@@ -9,8 +9,8 @@ name: android
 # The release key is starling-client/starling's, in its `release` environment, which only the protected `starling`
 # branch and v* tags reach (a ruleset lets only admins push those tags); JuanLuci/starling held it before. Every other
 # build, and every build elsewhere, is Starling Preview (io.github.juanluci.starling.preview, build_apk.py --preview),
-# installed beside the release and signed with the repository's own test key in STARLING_DEBUG_KEYSTORE_BASE64 (alias
-# horizon-debug, password android); a tag elsewhere publishes nothing.
+# installed beside the release and signed with the repository's persistent Preview key in STARLING_DEBUG_KEYSTORE_BASE64
+# (alias horizon-debug; passwords supplied through STARLING_DEBUG_STORE_PASSWORD and STARLING_DEBUG_KEY_PASSWORD); a tag elsewhere publishes nothing.
 on:
   push:
     branches: [android, starling, integration]
@@ -105,15 +105,23 @@ jobs:
           sudo swapon "$where/release.swap"
           free -h
           echo "CARGO_BUILD_JOBS=3" >> "$GITHUB_ENV"
-      # Where build_apk.py keeps its debug key (alias horizon-debug, password android).
-      - name: Unpack the debug key
-        if: env.RELEASE_BUILD != 'true'
+      # The stable Preview key is unpacked above and its password variables are exported to GITHUB_ENV.
+      - name: Unpack the stable Preview signing key
+        if: env.PREVIEW == 'true'
         env:
           KEYSTORE: ${{ secrets.STARLING_DEBUG_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STARLING_DEBUG_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.STARLING_DEBUG_KEY_PASSWORD }}
         run: |
-          test -n "$KEYSTORE" || exit 0
+          test -n "$KEYSTORE" || { echo "STARLING_DEBUG_KEYSTORE_BASE64 is required for Preview builds"; exit 1; }
+          test -n "$STORE_PASSWORD" || { echo "STARLING_DEBUG_STORE_PASSWORD is required for Preview builds"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "STARLING_DEBUG_KEY_PASSWORD is required for Preview builds"; exit 1; }
           mkdir -p target/android
-          echo "$KEYSTORE" | base64 -d > target/android/debug.keystore
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/starling-preview.jks"
+          echo "HORIZON_ANDROID_KEYSTORE=$RUNNER_TEMP/starling-preview.jks" >> "$GITHUB_ENV"
+          echo "HORIZON_ANDROID_KEY_ALIAS=horizon-debug" >> "$GITHUB_ENV"
+          echo "HORIZON_ANDROID_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "HORIZON_ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
       # Compile v2: the arm64 APK's game is a set of Rust libraries (the mod API's crates and the mod host among
       # them), so a native mod plays from a small library of its own beside them, which mod-builds' store builds
       # for this commit and profile (its store-base.yml runs this same build). The other ABIs have no store.
@@ -125,8 +133,8 @@ jobs:
           RUSTFLAGS: ${{ matrix.abi == 'arm64-v8a' && !inputs.native_mods && '-C prefer-dynamic' || '' }}
           ABI: ${{ matrix.abi }}
           HORIZON_ANDROID_KEY_ALIAS: ${{ env.RELEASE_BUILD == 'true' && secrets.STARLING_KEY_ALIAS || 'horizon-debug' }}
-          HORIZON_ANDROID_STORE_PASSWORD: ${{ secrets.STARLING_STORE_PASSWORD }}
-          HORIZON_ANDROID_KEY_PASSWORD: ${{ secrets.STARLING_KEY_PASSWORD }}
+          HORIZON_ANDROID_STORE_PASSWORD: ${{ env.RELEASE_BUILD == 'true' && secrets.STARLING_STORE_PASSWORD || secrets.STARLING_DEBUG_STORE_PASSWORD }}
+          HORIZON_ANDROID_KEY_PASSWORD: ${{ env.RELEASE_BUILD == 'true' && secrets.STARLING_KEY_PASSWORD || secrets.STARLING_DEBUG_KEY_PASSWORD }}
           MODS: ${{ inputs.native_mods }}
           PROFILE: ${{ env.RELEASE_BUILD == 'true' && 'fast' || 'quick' }}
           VARIANT: ${{ env.PREVIEW == 'true' && '--preview' || '' }}
