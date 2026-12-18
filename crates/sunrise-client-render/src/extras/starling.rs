@@ -111,10 +111,18 @@ impl Extras {
     /// Sets one widget's independent text colour; zero restores the shared HUD text colour.
     pub fn set_pvp_hud_colour(&mut self, widget: usize, colour: u32) -> bool {
         const KEYS: [&str; 13] = [
-            "pvpHudColourArmour", "pvpHudColourEffects", "pvpHudColourHeld",
-            "pvpHudColourPing", "pvpHudColourCoords", "pvpHudColourServer",
-            "pvpHudColourCombo", "pvpHudColourFps", "pvpHudColourCps",
-            "pvpHudColourKeys", "pvpHudColourClock", "pvpHudColourReach",
+            "pvpHudColourArmour",
+            "pvpHudColourEffects",
+            "pvpHudColourHeld",
+            "pvpHudColourPing",
+            "pvpHudColourCoords",
+            "pvpHudColourServer",
+            "pvpHudColourCombo",
+            "pvpHudColourFps",
+            "pvpHudColourCps",
+            "pvpHudColourKeys",
+            "pvpHudColourClock",
+            "pvpHudColourReach",
             "pvpHudColourSpeed",
         ];
         let Some(key) = KEYS.get(widget) else {
