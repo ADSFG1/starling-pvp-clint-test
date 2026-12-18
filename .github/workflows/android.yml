@@ -328,7 +328,7 @@ jobs:
       - name: Launch Preview APK and run Maestro and Gemini UI tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY2 }}
           GEMINI_MODEL: gemini-3.5-flash-lite
         with:
           api-level: 36
