@@ -6,7 +6,7 @@ from pathlib import Path
 
 OUT = Path("target/gemini-migration-review")
 MODEL = "gemini-3.5-flash-lite"
-FALLBACK_MODEL = "gemini-2.5-flash-lite"
+FALLBACK_MODEL = "gemini-3.1-flash-lite"
 API = "https://generativelanguage.googleapis.com/v1beta/models"
 ALLOW = (".github/workflows/", ".github/scripts/", ".maestro/", "crates/", "packaging/android/", "tools/", "docs/", "Cargo.toml", "Cargo.lock")
 SYSTEM = """Act as a senior Rust and Android migration reviewer. Compare BASE (fork baseline),
