@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Review-only Gemini migration agent. It proposes patches; it never edits the checkout."""
 from __future__ import annotations
-import argparse, json, os, subprocess, sys, time, urllib.error, urllib.request
+import argparse, hashlib, json, os, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 OUT = Path("target/gemini-migration-review")
+CACHE = Path("target/gemini-migration-cache")
+CACHE_VERSION = "v2"
 MODEL = "gemini-3.5-flash-lite"
 FALLBACK_MODEL = "gemini-3.1-flash-lite"
 API = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -114,6 +116,30 @@ def request(prompt, primary, fallback):
             errors.append(str(e))
             print(f"Model {model} unavailable for this batch: {e}", flush=True)
     raise RuntimeError("All configured Gemini models failed: " + " | ".join(errors))
+
+def request_cached(prompt, primary, fallback):
+    """Reuse an identical successful review across workflow reruns without another API call."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    models = list(dict.fromkeys((primary, fallback)))
+    digest = hashlib.sha256(
+        (CACHE_VERSION + "\\0" + SYSTEM + "\\0" + "\\0".join(models) + "\\0" + prompt).encode("utf-8")
+    ).hexdigest()
+    entry = CACHE / (digest + ".json")
+    if entry.is_file():
+        try:
+            cached = json.loads(entry.read_text(encoding="utf-8"))
+            if cached.get("cache_version") == CACHE_VERSION and isinstance(cached.get("result"), dict):
+                print("Gemini cache hit; skipped API request.", flush=True)
+                return cached["result"], cached.get("model", models[0]), cached.get("usage", {}), True
+        except (OSError, json.JSONDecodeError):
+            pass
+    result, model, usage = request(prompt, primary, fallback)
+    temporary = entry.with_suffix(".tmp")
+    temporary.write_text(json.dumps({
+        "cache_version": CACHE_VERSION, "result": result, "model": model, "usage": usage
+    }, ensure_ascii=False), encoding="utf-8")
+    temporary.replace(entry)
+    return result, model, usage, False
 
 def main():
     ap = argparse.ArgumentParser()
@@ -250,9 +276,10 @@ def main():
                 json.dumps(batch, ensure_ascii=False)
             )
             try:
-                result, model_used, usage = request(prompt, a.model, a.fallback_model)
-                for key in token_usage:
-                    token_usage[key] += int(usage.get(key, 0) or 0)
+                result, model_used, usage, cache_hit = request_cached(prompt, a.model, a.fallback_model)
+                if not cache_hit:
+                    for key in token_usage:
+                        token_usage[key] += int(usage.get(key, 0) or 0)
                 if not isinstance(result, dict):
                     raise RuntimeError("Gemini result was not an object.")
                 used_models.append(model_used)
