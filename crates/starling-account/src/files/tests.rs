@@ -87,7 +87,6 @@ struct Fake {
     pins: Pins,
 }
 
-
 /// A made-up version "T": its JSON, two jars, a library for Linux and one for Windows, and an
 /// asset index of two objects.
 fn fake() -> Fake {
