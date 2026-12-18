@@ -476,7 +476,9 @@ impl Item {
                 "A new chat line slides in from the left while it fades in, instead of appearing whole."
             }
             Item::ChatIndicator => "The coloured bar at the left of a chat line.",
-            Item::PvpHitboxes => "Shows entity hitboxes in white and highlights mobs or players in red when they are within attack reach and unobstructed.",
+            Item::PvpHitboxes => {
+                "Shows entity hitboxes in white and highlights mobs or players in red when they are within attack reach and unobstructed."
+            },
             Item::NoAi => {
                 "Hides and turns off every AI feature: agent control, sunrise-ctl and the MCP servers. The launcher's switch too."
             }
