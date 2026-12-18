@@ -41,7 +41,7 @@ def main():
             cached = json.loads(target.read_text())
             if cached.get('head_sha') == head: print('Independent review cache hit.'); return 0
         except (OSError, json.JSONDecodeError): pass
-    diff = git('diff','--no-ext-diff','--unified=10',base + ' ' + head,'--','*.rs')
+    diff = git('diff','--no-ext-diff','--unified=10',base,head,'--','*.rs')
     if not diff.strip(): report = {'summary':'No Rust source changes in this PR.','findings':[],'usage':{}}
     elif len(diff) > 42000: report = {'summary':'Diff exceeds safe review context; manual review required.','findings':[],'manual_review_required':True,'usage':{}}
     else:
