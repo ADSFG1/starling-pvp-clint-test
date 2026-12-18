@@ -52,7 +52,7 @@ impl Extras {
     }
 }
 
-
+impl Extras {
     fn starling_text(&self, key: &str) -> Option<&str> {
         let (_, raw) = self.unknown.iter().rev().find(|(k, _)| k == key)?;
         Some(raw.split_once(':')?.1.trim())
@@ -112,6 +112,7 @@ impl Extras {
     pub fn set_hitbox_target_colour(&mut self, colour: u32) {
         self.set_starling_text("pvpHitboxTargetColour", &format!("{colour:08X}"));
     }
+}
 
 #[cfg(test)]
 mod tests {
