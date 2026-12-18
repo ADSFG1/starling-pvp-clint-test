@@ -42,7 +42,7 @@ def diff_refs(left_ref, left_path, right_ref, right_path, context=14):
         ["git", "diff", f"--unified={context}", f"{left_ref}:{left_path}", f"{right_ref}:{right_path}"],
         text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
     )
-    return p.stdout if p.returncode == 0 else ""
+    return p.stdout if p.returncode in (0, 1) else ""
 
 def upstream_candidates(path):
     candidates = [path]
@@ -152,7 +152,10 @@ def main():
             upstream_delta = diff_refs(a.upstream, upstream_path, a.preview, path, 10)
             if len(upstream_delta) > 60000:
                 upstream_delta = diff_refs(a.upstream, upstream_path, a.preview, path, 4)
-            if not upstream_delta or len(upstream_delta) > 60000:
+            if not upstream_delta:
+                skipped.append(path + ": no content delta against the mapped upstream file.")
+                continue
+            if len(upstream_delta) > 60000:
                 manual_port.append({
                     "preview_path": path, "upstream_path": upstream_path,
                     "reason": "The upstream-to-preview diff is too large or unavailable for a safe patch review; port by focused semantic changes."
