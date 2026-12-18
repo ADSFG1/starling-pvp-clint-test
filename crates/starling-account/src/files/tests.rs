@@ -78,7 +78,6 @@ fn serve(
     base
 }
 
-
 struct Fake {
     base: String,
     files: Arc<Mutex<HashMap<String, Vec<u8>>>>,
@@ -155,7 +154,6 @@ fn fake() -> Fake {
         range_hits,
     }
 }
-
 
 #[test]
 fn a_network_that_drops_for_a_moment_is_tried_again() {
@@ -263,7 +261,6 @@ fn the_official_layout_is_checked_and_resumable() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-
 #[test]
 fn a_file_that_is_not_the_listed_one_is_refused() {
     let f = fake();
@@ -272,7 +269,7 @@ fn a_file_that_is_not_the_listed_one_is_refused() {
     f.files
         .lock()
         .unwrap()
-        .insert("/libs/a.jar".into(), b"something else".to_vec());
+        .insert("/libs/a.jar".into(), b"bad bytes".to_vec());
     let err = download(&sources(&f), &f.pins, &root, ALL, &|_| {}, &|| false).unwrap_err();
     assert_eq!(
         err,
