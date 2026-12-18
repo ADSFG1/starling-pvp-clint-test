@@ -82,15 +82,22 @@ impl Extras {
         }
     }
 
-
     /// Independent text colours for the thirteen PvP HUD widgets, in stable widget order.
     /// A stored zero means inherit the shared HUD text colour.
     pub fn pvp_hud_colour(&self, widget: usize) -> Option<u32> {
         const KEYS: [&str; 13] = [
-            "pvpHudColourArmour", "pvpHudColourEffects", "pvpHudColourHeld",
-            "pvpHudColourPing", "pvpHudColourCoords", "pvpHudColourServer",
-            "pvpHudColourCombo", "pvpHudColourFps", "pvpHudColourCps",
-            "pvpHudColourKeys", "pvpHudColourClock", "pvpHudColourReach",
+            "pvpHudColourArmour",
+            "pvpHudColourEffects",
+            "pvpHudColourHeld",
+            "pvpHudColourPing",
+            "pvpHudColourCoords",
+            "pvpHudColourServer",
+            "pvpHudColourCombo",
+            "pvpHudColourFps",
+            "pvpHudColourCps",
+            "pvpHudColourKeys",
+            "pvpHudColourClock",
+            "pvpHudColourReach",
             "pvpHudColourSpeed",
         ];
         let key = *KEYS.get(widget)?;
@@ -113,7 +120,11 @@ impl Extras {
         let Some(key) = KEYS.get(widget) else {
             return false;
         };
-        let value = if colour == 0 { "off".to_owned() } else { format!("{colour:08X}") };
+        let value = if colour == 0 {
+            "off".to_owned()
+        } else {
+            format!("{colour:08X}")
+        };
         self.set_starling_text(key, &value);
         true
     }
@@ -172,14 +183,23 @@ mod tests {
         assert_eq!(loaded.hitbox_target_colour(), 0xFF00_FF80);
     }
 
-
     #[test]
     fn all_pvp_hud_colours_round_trip_independently() {
         let mut extras = Extras::default();
         let colours = [
-            0xFF11_2233, 0xFF22_3344, 0xFF33_4455, 0xFF44_5566, 0xFF55_6677,
-            0xFF66_7788, 0xFF77_8899, 0xFF88_99AA, 0xFF99_AABB, 0xFFAA_BBCC,
-            0xFFBB_CCDD, 0xFFCC_DDEE, 0xFFDD_EEFF,
+            0xFF11_2233,
+            0xFF22_3344,
+            0xFF33_4455,
+            0xFF44_5566,
+            0xFF55_6677,
+            0xFF66_7788,
+            0xFF77_8899,
+            0xFF88_99AA,
+            0xFF99_AABB,
+            0xFFAA_BBCC,
+            0xFFBB_CCDD,
+            0xFFCC_DDEE,
+            0xFFDD_EEFF,
         ];
         for (index, colour) in colours.into_iter().enumerate() {
             assert!(extras.set_pvp_hud_colour(index, colour));
