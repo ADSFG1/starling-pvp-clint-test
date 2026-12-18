@@ -346,7 +346,6 @@ jobs:
             maestro test --format=JUNIT --output=target/maestro-results/maestro-report.xml --test-output-dir=target/maestro-results .maestro/android-smoke.yml || maestro_status=$?
             if [ -f target/maestro-results/maestro-report.xml ]; then
               if python3 -c 'import sys,xml.etree.ElementTree as ET; r=ET.parse("target/maestro-results/maestro-report.xml").getroot(); suites=[r] if r.tag=="testsuite" else list(r.iter("testsuite")); tests=sum(int(s.attrib.get("tests","0")) for s in suites); failures=sum(int(s.attrib.get("failures","0")) for s in suites); errors=sum(int(s.attrib.get("errors","0")) for s in suites); sys.exit(0 if tests>0 and failures==0 and errors==0 else 1)'; then
-              then
                 if [ "$maestro_status" -ne 0 ]; then
                   echo "::warning::Maestro returned $maestro_status, but its JUnit report confirms every flow passed."
                 fi
