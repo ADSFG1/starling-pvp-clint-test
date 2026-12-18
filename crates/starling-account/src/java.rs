@@ -77,8 +77,16 @@ pub fn install(
     std::fs::write(dir.join(INSTALLED), runtime.sha256).map_err(|e| e.to_string())
 }
 
-/// The archive into `path`, through a `.part` file, checked as it streams; tried again from the
-/// start when the network drops ([`crate::files::retrying`]).
+/// Parse a byte Content-Range header, as (start, end, total).
+fn content_range(value: &str) -> Option<(u64, u64, u64)> {
+    let value = value.strip_prefix("bytes ")?;
+    let (range, total) = value.split_once('/')?;
+    let (start, end) = range.split_once('-')?;
+    Some((start.parse().ok()?, end.parse().ok()?, total.parse().ok()?))
+}
+
+/// The runtime archive is streamed to a .part file. If a previous request stopped partway
+/// through, continue with an HTTP byte range and verify the complete SHA-256 before publishing.
 fn fetch(
     runtime: &Runtime,
     path: &Path,
@@ -95,59 +103,133 @@ fn fetch_once(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), Failure> {
     const NAME: &str = "the Java runtime";
-    let response = crate::files::agent()
-        .get(runtime.url)
-        .call()
-        .map_err(|e| match e {
-            ureq::Error::Status(code, _) => {
-                if crate::files::may_pass(code) {
-                    Failure::Again(format!(
-                        "GitHub refused {NAME} ({code}). Try again in a few minutes."
-                    ))
-                } else {
-                    Failure::Final(format!("GitHub refused {NAME} ({code})."))
-                }
-            }
-            ureq::Error::Transport(t) => Failure::Again(format!(
-                "Could not download {NAME} ({}). Check your internet connection.",
-                crate::transport_detail(&t)
-            )),
-        })?;
     let disk = |e: String| Failure::Final(e);
     let mut part = path.as_os_str().to_owned();
     part.push(".part");
     let part = PathBuf::from(part);
-    let mut file =
-        std::fs::File::create(&part).map_err(|e| disk(format!("{}: {e}", part.display())))?;
-    let mut reader = response.into_reader();
+
+    let mut offset = std::fs::metadata(&part).map_or(0, |metadata| metadata.len());
+    if offset > runtime.size {
+        let _ = std::fs::remove_file(&part);
+        offset = 0;
+    }
+    if offset == runtime.size {
+        if sha256_file(&part).as_deref() == Some(runtime.sha256) {
+            std::fs::rename(&part, path).map_err(|e| disk(format!("{}: {e}", path.display())))?;
+            progress(runtime.size, runtime.size);
+            return Ok(());
+        }
+        let _ = std::fs::remove_file(&part);
+        offset = 0;
+    }
+
+    let mut request = crate::files::agent().get(runtime.url);
+    if offset > 0 {
+        request = request.set("Range", &format!("bytes={offset}-"));
+    }
+    let response = request.call().map_err(|e| match e {
+        ureq::Error::Status(code, _) => {
+            if crate::files::may_pass(code) {
+                Failure::Again(format!(
+                    "GitHub refused {NAME} ({code}). Try again in a few minutes."
+                ))
+            } else {
+                Failure::Final(format!("GitHub refused {NAME} ({code})."))
+            }
+        }
+        ureq::Error::Transport(t) => Failure::Again(format!(
+            "Could not download {NAME} ({}). Check your internet connection.",
+            crate::transport_detail(&t)
+        )),
+    })?;
+
+    let append = match response.status() {
+        200 => false,
+        206 => {
+            let Some((start, end, total)) =
+                response.header("Content-Range").and_then(content_range)
+            else {
+                return Err(Failure::Final(format!(
+                    "GitHub returned an invalid byte range for {NAME}."
+                )));
+            };
+            if start != offset || total != runtime.size || end.checked_add(1) != Some(total) {
+                return Err(Failure::Final(format!(
+                    "GitHub returned an inconsistent byte range for {NAME}."
+                )));
+            }
+            offset > 0
+        }
+        status => return Err(Failure::Final(format!("GitHub refused {NAME} ({status})."))),
+    };
+
+    let start = if append { offset } else { 0 };
     let mut hasher = Sha256::new();
-    let mut buffer = vec![0; 1 << 16];
-    let mut fetched = 0u64;
+    if append {
+        let mut existing =
+            std::fs::File::open(&part).map_err(|e| disk(format!("{}: {e}", part.display())))?;
+        let mut prefix = [0u8; 64 * 1024];
+        loop {
+            let n = existing
+                .read(&mut prefix)
+                .map_err(|e| disk(format!("{}: {e}", part.display())))?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&prefix[..n]);
+        }
+        progress(offset, runtime.size);
+    }
+
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(append)
+        .truncate(!append)
+        .open(&part)
+        .map_err(|e| disk(format!("{}: {e}", part.display())))?;
+    let mut reader = response.into_reader();
+    let mut buffer = [0u8; 64 * 1024];
+    let mut fetched = start;
     loop {
         if cancelled() {
-            drop(file);
-            let _ = std::fs::remove_file(&part);
+            file.sync_all()
+                .map_err(|e| disk(format!("{}: {e}", part.display())))?;
             return Err(Failure::Final("Stopped.".into()));
         }
-        let n = reader
-            .read(&mut buffer)
-            .map_err(|_| Failure::Again(format!("The download of {NAME} was cut off.")))?;
+        let n = match reader.read(&mut buffer) {
+            Ok(n) => n,
+            Err(_) => {
+                file.sync_all()
+                    .map_err(|e| disk(format!("{}: {e}", part.display())))?;
+                return Err(Failure::Again(format!(
+                    "The download of {NAME} was cut off."
+                )));
+            }
+        };
         if n == 0 {
             break;
         }
-        fetched += n as u64;
-        if fetched > runtime.size {
-            break;
+        if fetched.saturating_add(n as u64) > runtime.size {
+            file.sync_all()
+                .map_err(|e| disk(format!("{}: {e}", part.display())))?;
+            drop(file);
+            let _ = std::fs::remove_file(&part);
+            return Err(Failure::Final(format!(
+                "{NAME} is larger than the pinned archive."
+            )));
         }
         hasher.update(&buffer[..n]);
         file.write_all(&buffer[..n])
             .map_err(|e| disk(format!("{}: {e}", part.display())))?;
+        fetched += n as u64;
         progress(fetched, runtime.size);
     }
+    file.sync_all()
+        .map_err(|e| disk(format!("{}: {e}", part.display())))?;
     drop(file);
-    // Short: cut off on the way, worth another try. Whole but another file: never.
+
     if fetched < runtime.size {
-        let _ = std::fs::remove_file(&part);
         return Err(Failure::Again(format!(
             "The download of {NAME} was cut off."
         )));
@@ -157,7 +239,7 @@ fn fetch_once(
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    if fetched != runtime.size || digest != runtime.sha256 {
+    if digest != runtime.sha256 {
         let _ = std::fs::remove_file(&part);
         return Err(Failure::Final(format!(
             "{NAME} is not the file Starling expects (its hash differs)."
@@ -165,6 +247,27 @@ fn fetch_once(
     }
     std::fs::rename(&part, path).map_err(|e| disk(format!("{}: {e}", path.display())))
 }
+
+fn sha256_file(path: &Path) -> Option<String> {
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let n = file.read(&mut buffer).ok()?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buffer[..n]);
+    }
+    Some(
+        hasher
+            .finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
+    )
+}
+
 
 /// A `.tar.xz` into `dir`, through a sibling folder renamed once whole. Entries stay inside it;
 /// links are made where the system has them (they are only the licence files' copies).
