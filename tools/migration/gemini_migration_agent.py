@@ -85,7 +85,7 @@ def request_one(model, prompt):
             with urllib.request.urlopen(req, timeout=180) as r:
                 payload = json.loads(r.read().decode())
             try:
-                return json.loads(payload["candidates"][0]["content"]["parts"][0]["text"])
+                return json.loads(payload["candidates"][0]["content"]["parts"][0]["text"]), payload.get("usageMetadata", {})
             except (KeyError, IndexError, TypeError, json.JSONDecodeError):
                 raise RuntimeError(f"{model} returned invalid JSON.") from None
         except urllib.error.HTTPError as e:
@@ -108,7 +108,8 @@ def request(prompt, primary, fallback):
     errors = []
     for model in dict.fromkeys((primary, fallback)):
         try:
-            return request_one(model, prompt), model
+            result, usage = request_one(model, prompt)
+            return result, model, usage
         except Exception as e:
             errors.append(str(e))
             print(f"Model {model} unavailable for this batch: {e}", flush=True)
@@ -195,6 +196,7 @@ def main():
         groups.setdefault(group, []).append(item)
 
     results, failures, index, used_models = [], [], 0, []
+    token_usage = {"promptTokenCount": 0, "candidatesTokenCount": 0, "totalTokenCount": 0}
     def save_report():
         findings, patches, manual, summaries = [], [], [], []
         for result in results:
@@ -211,7 +213,8 @@ def main():
             else:
                 manual.append("Rejected patch without an exact mapped upstream target path.")
         report = {
-            "models_used": list(dict.fromkeys(used_models)), "base": a.base, "preview": a.preview,
+            "models_used": list(dict.fromkeys(used_models)), "token_usage": token_usage,
+            "base": a.base, "preview": a.preview,
             "upstream": a.upstream, "files_reviewed": len(files), "batches_completed": len(results),
             "batch_failures": failures, "summaries": summaries, "findings": findings,
             "patches": valid, "manual_checks": manual, "manual_port_required": manual_port,
@@ -246,7 +249,9 @@ def main():
                 json.dumps(batch, ensure_ascii=False)
             )
             try:
-                result, model_used = request(prompt, a.model, a.fallback_model)
+                result, model_used, usage = request(prompt, a.model, a.fallback_model)
+                for key in token_usage:
+                    token_usage[key] += int(usage.get(key, 0) or 0)
                 if not isinstance(result, dict):
                     raise RuntimeError("Gemini result was not an object.")
                 used_models.append(model_used)
