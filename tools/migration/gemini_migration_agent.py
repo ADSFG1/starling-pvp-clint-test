@@ -25,6 +25,11 @@ unified_diff. Diffs must apply to the supplied UPSTREAM file exactly. If upstrea
 report a manual port task, do not invent a file. Do not modify workflows, secrets, signing files,
 package identity or version metadata unless evidence proves necessity. Never claim tests ran.
 No credentials are supplied. This is review-only: do not assume patches are applied.
+
+For crates/starling-account/src/files.rs, preserve UPSTREAM's version_file_pinned,
+download_reusing, take_asset, reused_assets, request/agent configuration and 16-worker
+connection pool unless a narrowly scoped change is demonstrably required. Never rename
+Sunrise paths or documentation to Horizon. Do not delete unrelated upstream functions.
 """
 
 def git(*args):
@@ -193,8 +198,9 @@ def main():
         valid = []
         allowed_patch_paths = {item["upstream_path"] for item in files}
         for patch in patches:
+            diff_text = str(patch.get("unified_diff", "")) if isinstance(patch, dict) else ""
             if (isinstance(patch, dict) and patch.get("path") in allowed_patch_paths
-                    and str(patch.get("unified_diff", "")).startswith("--- ")):
+                    and (diff_text.startswith("--- ") or diff_text.startswith("diff --git "))):
                 valid.append(patch)
             else:
                 manual.append("Rejected patch without an exact mapped upstream target path.")
