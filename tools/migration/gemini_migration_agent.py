@@ -73,11 +73,30 @@ def main():
         if preview is None:
             skipped.append(path + ": Preview source unavailable")
             continue
-        if any(len(x or "") > 24000 for x in (base, preview, upstream)):
-            skipped.append(path + ": source exceeds 24000-character safety limit")
-            continue
-        files.append({"path":path,"base":base or "(absent)","preview":preview,
-                      "upstream":upstream if upstream is not None else "(absent in v0.9.3)"})
+        # Large source files are reviewed in aligned line windows rather than silently skipped.
+        # Slice reviews are findings-only: Gemini must not emit partial unified diffs that could
+        # be mistaken for applicable whole-file patches.
+        sources = {
+            "base": (base or "(absent)").splitlines(),
+            "preview": preview.splitlines(),
+            "upstream": (upstream if upstream is not None else "(absent in v0.9.3)").splitlines(),
+        }
+        total_lines = max(len(v) for v in sources.values())
+        start = 0
+        while start < total_lines:
+            end, size = start, 0
+            while end < total_lines:
+                line_size = sum(len(v[end]) if end < len(v) else 0 for v in sources.values()) + 32
+                if end > start and size + line_size > 15000:
+                    break
+                size += line_size
+                end += 1
+            sliced = {k: "\\n".join(v[start:end]) if start < len(v) else "(no lines in this window)"
+                      for k, v in sources.items()}
+            is_slice = total_lines > end or start > 0 or any(len(v) > 24000 for v in (base or "", preview, upstream or ""))
+            files.append({"path":path,"line_window":[start + 1,end],"slice_review_only":is_slice,
+                          **sliced})
+            start = end
     groups = {}
     for item in files:
         p = item["path"].lower()
@@ -99,8 +118,10 @@ def main():
         for batch in batches:
             index += 1
             prompt = ("Category: " + group + ". Review batch " + str(index) + ".\n"
-                "Target official version: " + a.upstream + ". Return the required JSON schema.\n"
-                + json.dumps(batch, ensure_ascii=False))
+                "Target official version: " + a.upstream + ". Return the required JSON schema. "
+                "For slice_review_only=true entries, return findings/manual_checks only and NO patches; "
+                "the slices are not safe standalone patch targets. For complete entries, diffs must apply "
+                "to the exact supplied upstream file.\n" + json.dumps(batch, ensure_ascii=False))
             result = request(a.model, prompt)
             if not isinstance(result, dict): raise RuntimeError("Gemini result was not an object.")
             result["batch"] = index
