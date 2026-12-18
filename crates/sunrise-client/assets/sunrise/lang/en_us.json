@@ -326,6 +326,8 @@
   "sunrise.extras.music_page.tooltip": "Music & Sounds gets a Music... page: play any built-in track now, or turn one off so the game stops picking it. Nothing changes until you turn a track off.",
   "sunrise.extras.no_ai": "No AI",
   "sunrise.extras.no_ai.tooltip": "Hides and turns off every AI feature: agent control, sunrise-ctl and the MCP servers. The launcher's switch too.",
+  "sunrise.extras.pvp_hitboxes": "PvP hitboxes",
+  "sunrise.extras.pvp_hitboxes.tooltip": "Shows entity hitboxes in white and highlights mobs or players in red when they are within attack reach and unobstructed.",
   "sunrise.extras.own_name_tag": "Own name tag",
   "sunrise.extras.own_name_tag.tooltip": "Shows your name above your head in third person, as other players see it. Hidden when the server hides your team's names or you're invisible.",
   "sunrise.extras.pregen": "Chunk pregeneration",
