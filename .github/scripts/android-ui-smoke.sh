@@ -24,7 +24,7 @@ if [[ -f target/maestro-results/maestro-report.xml ]]; then
     maestro_status=1
   fi
 else
-  echo "::error::Maesto did not produce a JUnit report."
+  echo "::error::Maestro did not produce a JUnit report."
   maestro_status=1
 fi
 
