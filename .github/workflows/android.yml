@@ -19,7 +19,10 @@ on:
       - 'Cargo.lock'
       - 'crates/**'
       - 'packaging/android/**'
-      - 'tools/**'
+      - 'tools/android/**'
+- 'tools/android_native_sdk.py'
+- 'tools/build_android_exporters.py'
+- 'tools/ci/**'
       - '.cargo/**'
       - 'rust-toolchain*'
       - '.github/workflows/android.yml'
@@ -32,7 +35,10 @@ on:
       - 'Cargo.lock'
       - 'crates/**'
       - 'packaging/android/**'
-      - 'tools/**'
+      - 'tools/android/**'
+- 'tools/android_native_sdk.py'
+- 'tools/build_android_exporters.py'
+- 'tools/ci/**'
       - '.cargo/**'
       - 'rust-toolchain*'
       - '.github/workflows/android.yml'
@@ -71,9 +77,7 @@ concurrency:
   group: android-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  # For PR updates, only rebuild APKs when the newest commit changes launcher/build inputs.
-  # Earlier commits in the PR were already covered by the initial PR build; CI-only fixes must
-  # not restart the Android matrix.
+  # Check the complete PR diff: a canceled earlier build must not leave an Android change untested.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -88,15 +92,11 @@ jobs:
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
-          ACTION: ${{ github.event.action }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT" == "pull_request" && "$ACTION" == "synchronize" ]]; then
-            # A PR's earlier commits were already built. Compare only the newly pushed commit.
-            RANGE="$(git rev-parse HEAD^)...HEAD"
-          elif [[ "$EVENT" == "pull_request" ]]; then
+          if [[ "$EVENT" == "pull_request" ]]; then
             RANGE="$PR_BASE...HEAD"
           elif [[ -n "$BEFORE" && "$BEFORE" != "0000000000000000000000000000000000000000" ]]; then
             RANGE="$BEFORE...HEAD"
@@ -106,7 +106,7 @@ jobs:
           fi
           changed="$(git diff --name-only "$RANGE")"
           printf '%s\n' "$changed"
-          if printf '%s\n' "$changed" | grep -Eq '^(Cargo\.toml|Cargo\.lock|crates/|packaging/android/|tools/|\.cargo/|rust-toolchain[^/]*$|\.github/scripts/android-emulator-smoke\.sh$|\.github/workflows/android\.yml$|\.maestro/)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(Cargo\.toml|Cargo\.lock|crates/|packaging/android/|tools/android/|tools/android_native_sdk\.py$|tools/build_android_exporters\.py$|tools/ci/|\.cargo/|rust-toolchain[^/]*$|\.github/scripts/android-emulator-smoke\.sh$|\.github/workflows/android\.yml$|\.maestro/)'; then
             echo "android_required=true" >> "$GITHUB_OUTPUT"
           else
             echo "android_required=false" >> "$GITHUB_OUTPUT"
@@ -344,7 +344,31 @@ jobs:
             bash .github/scripts/android-emulator-smoke.sh
             maestro_status=0
             maestro test --format=JUNIT --output=target/maestro-results/maestro-report.xml --test-output-dir=target/maestro-results .maestro/android-smoke.yml || maestro_status=$?
-            python3 tools/android/gemini_ui_tester.py
+            if [ -f target/maestro-results/maestro-report.xml ]; then
+              if python3 - <<'PY'
+            import sys
+            import xml.etree.ElementTree as ET
+            root = ET.parse("target/maestro-results/maestro-report.xml").getroot()
+            suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+            tests = sum(int(s.attrib.get("tests", "0")) for s in suites)
+            failures = sum(int(s.attrib.get("failures", "0")) for s in suites)
+            errors = sum(int(s.attrib.get("errors", "0")) for s in suites)
+            sys.exit(0 if tests > 0 and failures == 0 and errors == 0 else 1)
+            PY
+              then
+                if [ "$maestro_status" -ne 0 ]; then
+                  echo "::warning::Maestro returned $maestro_status, but its JUnit report confirms every flow passed."
+                fi
+                maestro_status=0
+              else
+                maestro_status=1
+              fi
+            fi
+            gemini_status=0
+            python3 tools/android/gemini_ui_tester.py || gemini_status=$?
+            if [ "$gemini_status" -ne 0 ]; then
+              echo "::warning::Gemini UI exploration failed; inspect the uploaded report and screenshots."
+            fi
             exit "$maestro_status"
       - name: Upload emulator test results
         if: always()

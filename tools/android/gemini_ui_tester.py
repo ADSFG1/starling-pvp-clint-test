@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bounded Gemini-driven UI exploration for Starling Preview Android emulator."""
 from __future__ import annotations
-import base64, json, os, re, subprocess, sys, time, urllib.error, urllib.request
+import base64, hashlib, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 PACKAGE = "io.github.juanluci.starling.preview"
@@ -22,6 +22,7 @@ download, purchase, deletion, or confirmation, choose finish immediately.
 Use only the visible screen as evidence. Do not claim a feature works unless observed.
 Prefer opening menus and returning with Back. Avoid repeating the same tap.
 Stop if the app becomes unresponsive or leaves the app.
+If a tap or swipe does not change the screen, do not repeat it. If the same tap target is suggested twice, finish with a short explanation.
 Return exactly one JSON object, no markdown:
 {"action":"tap|swipe|back|wait|finish","x":0.0,"y":0.0,
  "end_x":0.0,"end_y":0.0,"duration_ms":350,"reason":"short explanation",
@@ -105,6 +106,7 @@ def main():
         return 0
     OUT.mkdir(parents=True, exist_ok=True)
     history=[]; shots=[]; status="completed"; summary="Stopped at the action limit."
+    last_screen_hash=None; last_action=None
     try:
         installed=adb("shell","pm","list","packages",PACKAGE).decode(errors="replace")
         if f"package:{PACKAGE}" not in installed:
@@ -114,8 +116,24 @@ def main():
             if time.monotonic()-start > TIME_BUDGET:
                 summary="Stopped at the four-minute time limit."; break
             path=OUT/f"screen-{step:02d}.png"; png=capture(path); shots.append(str(path))
-            action=ask_gemini(png,history); line=act(action,w,h); history.append(f"{step}. {line}")
+            screen_hash=hashlib.sha256(png).hexdigest()
+            if screen_hash==last_screen_hash and last_action and last_action.get("action") in ("tap","swipe","back"):
+                summary="Stopped because the previous interaction did not change the screen."
+                break
+            action=ask_gemini(png,history)
+            if last_action and action.get("action")=="tap" and last_action.get("action")=="tap":
+                try:
+                    repeated=(abs(float(action["x"])-float(last_action["x"]))<=0.025
+                              and abs(float(action["y"])-float(last_action["y"]))<=0.025)
+                except (KeyError,TypeError,ValueError):
+                    repeated=False
+                if repeated:
+                    history.append(f"{step}. skipped repeated tap target — no screen progress")
+                    summary="Stopped because Gemini selected the same tap target repeatedly."
+                    break
+            line=act(action,w,h); history.append(f"{step}. {line}")
             print(f"[Gemini UI test] {step}/{MAX_STEPS}: {line}",flush=True)
+            last_screen_hash=screen_hash; last_action=action
             if action.get("action")=="finish":
                 summary=str(action.get("summary",action.get("reason","Finished.")))[:500]; break
             time.sleep(1)
