@@ -2,6 +2,7 @@
 //! `handleDebugKeys` and `tick`): F3 combinations, F3+Escape, the held
 //! debug-crash keys, and the debug renderers they switch on.
 use super::Screen;
+use crate::sunrise_gameplay_common::game::GameGameExt1;
 use std::time::{Duration, Instant};
 use sunrise_client::{
     debug_keys::{CrashNotice, DebugAction, DebugHost, KeyAction, OpenScreen},
@@ -11,7 +12,6 @@ use sunrise_client::{
     hud_layout, keybinds,
 };
 use sunrise_command::args::GameMode;
-use crate::sunrise_gameplay_common::game::GameGameExt1;
 use sunrise_core::geometry::{Axis, Vec3};
 use sunrise_core::nbt::Tag;
 use sunrise_game_data::{
