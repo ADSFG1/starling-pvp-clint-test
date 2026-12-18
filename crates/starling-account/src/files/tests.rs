@@ -278,7 +278,7 @@ fn a_file_that_is_not_the_listed_one_is_refused() {
     f.files
         .lock()
         .unwrap()
-        .insert("/libs/a.jar".into(), b"something else".to_vec());
+        .insert("/libs/a.jar".into(), b"bad bytes".to_vec());
     let err = download(&sources(&f), &f.pins, &root, ALL, &|_| {}, &|| false).unwrap_err();
     assert_eq!(
         err,
