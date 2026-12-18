@@ -1231,8 +1231,15 @@ impl crate::game::ClientGame<'_> {
                 min_y + self.common.world.layout().height() - 1,
             );
         }
-        if !self.debug_entry("entity_hitboxes") {
+        let pvp_hitboxes = self.client.settings.extras.hitboxes_enabled();
+        if !self.debug_entry("entity_hitboxes") && !pvp_hitboxes {
             return g;
+        }
+        if pvp_hitboxes {
+            g.hitbox_colors = Some((
+                self.client.settings.extras.hitbox_colour(),
+                self.client.settings.extras.hitbox_target_colour(),
+            ));
         }
         let hide_camera = self
             .client
@@ -1249,6 +1256,58 @@ impl crate::game::ClientGame<'_> {
             .flatten();
         let lerp = |a: f64, b: f64| a + f64::from(alpha) * (b - a);
         let lerpf = |a: f32, b: f32| a + alpha * (b - a);
+        let eye = self.client_aim().map(|(eye, _)| eye);
+        let in_attack_reach = |bounds: sunrise_core::geometry::Aabb| {
+            let Some(eye) = eye else {
+                return false;
+            };
+            let min = [
+                bounds.min(Axis::X),
+                bounds.min(Axis::Y),
+                bounds.min(Axis::Z),
+            ];
+            let max = [
+                bounds.max(Axis::X),
+                bounds.max(Axis::Y),
+                bounds.max(Axis::Z),
+            ];
+            let closest = [
+                eye[0].clamp(min[0], max[0]),
+                eye[1].clamp(min[1], max[1]),
+                eye[2].clamp(min[2], max[2]),
+            ];
+            let delta = [
+                closest[0] - eye[0],
+                closest[1] - eye[1],
+                closest[2] - eye[2],
+            ];
+            let distance_squared =
+                delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2];
+            let reach = self.common.entity_reach;
+            if distance_squared > reach * reach {
+                return false;
+            }
+            if distance_squared <= 1.0e-8 {
+                return true;
+            }
+            let distance = distance_squared.sqrt();
+            let direction = [
+                delta[0] / distance,
+                delta[1] / distance,
+                delta[2] / distance,
+            ];
+            self.clip_ray(eye, direction, distance).is_none_or(|hit| {
+                let block_delta = [
+                    hit.point[0] - eye[0],
+                    hit.point[1] - eye[1],
+                    hit.point[2] - eye[2],
+                ];
+                let block_distance_squared = block_delta[0] * block_delta[0]
+                    + block_delta[1] * block_delta[1]
+                    + block_delta[2] * block_delta[2];
+                block_distance_squared >= (distance - 0.05).max(0.0).powi(2)
+            })
+        };
         for m in self.common.entities.mobs.iter() {
             if m.removed || m.is_invisible() || hide_camera == Some(m.core.id) {
                 continue;
@@ -1262,12 +1321,13 @@ impl crate::game::ClientGame<'_> {
                 lerpf(m.previous_head_pitch, m.head_pitch),
                 lerpf(m.previous_head_yaw, m.head_yaw),
             );
-            g.hitbox(
+            g.hitbox_with_target(
                 pos,
                 (m.width(), m.height()),
                 m.eye_height() as f32,
                 true,
                 view,
+                pvp_hitboxes && in_attack_reach(m.bounds()),
             );
         }
         // A client's copy of the server's entity: the size its `entity_size` answer gave it
