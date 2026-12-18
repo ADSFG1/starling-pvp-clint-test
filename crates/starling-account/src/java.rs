@@ -268,7 +268,6 @@ fn sha256_file(path: &Path) -> Option<String> {
     )
 }
 
-
 /// A `.tar.xz` into `dir`, through a sibling folder renamed once whole. Entries stay inside it;
 /// links are made where the system has them (they are only the licence files' copies).
 pub fn unpack(archive: &Path, dir: &Path) -> Result<(), String> {
