@@ -52,10 +52,88 @@ impl Extras {
     }
 }
 
+
+    fn starling_text(&self, key: &str) -> Option<&str> {
+        let (_, raw) = self.unknown.iter().rev().find(|(k, _)| k == key)?;
+        Some(raw.split_once(':')?.1.trim())
+    }
+
+    fn set_starling_text(&mut self, key: &str, value: &str) {
+        let line = format!("{key}:{value}\n");
+        match self.unknown.iter().position(|(k, _)| k == key) {
+            Some(at) => {
+                self.unknown[at].1 = line;
+                let mut seen = 0;
+                self.unknown.retain(|(k, _)| {
+                    k != key || {
+                        seen += 1;
+                        seen == 1
+                    }
+                });
+            }
+            None => {
+                if let Some((_, last)) = self.unknown.last_mut()
+                    && !last.ends_with('\n')
+                {
+                    last.push('\n');
+                }
+                self.unknown.push((key.to_owned(), line));
+            }
+        }
+    }
+
+    /// PvP entity hitboxes, off until enabled in the player's settings.
+    pub fn hitboxes_enabled(&self) -> bool {
+        self.starling_flag("pvpHitboxesEnabled").unwrap_or(false)
+    }
+
+    pub fn set_hitboxes_enabled(&mut self, enabled: bool) {
+        self.set_starling_flag("pvpHitboxesEnabled", enabled);
+    }
+
+    /// Ordinary entity-hitbox colour in ARGB format.
+    pub fn hitbox_colour(&self) -> u32 {
+        self.starling_text("pvpHitboxColour")
+            .and_then(|value| u32::from_str_radix(value.trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0xFFFF_FFFF)
+    }
+
+    pub fn set_hitbox_colour(&mut self, colour: u32) {
+        self.set_starling_text("pvpHitboxColour", &format!("{colour:08X}"));
+    }
+
+    /// Highlight colour for a mob or player inside attack reach and not occluded by a block.
+    pub fn hitbox_target_colour(&self) -> u32 {
+        self.starling_text("pvpHitboxTargetColour")
+            .and_then(|value| u32::from_str_radix(value.trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0xFFFF_0000)
+    }
+
+    pub fn set_hitbox_target_colour(&mut self, colour: u32) {
+        self.set_starling_text("pvpHitboxTargetColour", &format!("{colour:08X}"));
+    }
+
 #[cfg(test)]
 mod tests {
     use super::super::FILE;
     use super::*;
+
+    #[test]
+    fn pvp_hitbox_settings_default_and_persist_independently() {
+        let mut extras = Extras::default();
+        assert!(!extras.hitboxes_enabled());
+        assert_eq!(extras.hitbox_colour(), 0xFFFF_FFFF);
+        assert_eq!(extras.hitbox_target_colour(), 0xFFFF_0000);
+
+        extras.set_hitboxes_enabled(true);
+        extras.set_hitbox_colour(0xFF12_34AB);
+        extras.set_hitbox_target_colour(0xFF00_FF80);
+        let serialized = extras.serialize();
+        let loaded = Extras::parse(&serialized);
+        assert!(loaded.hitboxes_enabled());
+        assert_eq!(loaded.hitbox_colour(), 0xFF12_34AB);
+        assert_eq!(loaded.hitbox_target_colour(), 0xFF00_FF80);
+    }
 
     #[test]
     fn bedrock_inventory_is_on_until_turned_off() {
