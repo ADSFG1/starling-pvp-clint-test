@@ -21,7 +21,7 @@ Each feature is built from what it visibly does, never from another client's or 
 |---|---|
 | Settings, parsing, the page's rows | `crates/horizon-client-render/src/pvp.rs` (stored in `horizon-extras.txt`, see [extras.md](extras.md)) |
 | The page | `options_ui.rs` (`Page::Pvp`), the rows of `pvp::rows()` drawn like the Extras page |
-| Game glue | `crates/horizon-client/src/game/extras/pvp.rs` |
+| Game glue | `crates/horizon-client/src/game/extras/pvp.rs`, `game/entities/pvp.rs`, and `game/interface/debug_keys.rs` |
 
 ## Crosshair (`crosshair`, default off)
 
@@ -48,6 +48,19 @@ Each feature is built from what it visibly does, never from another client's or 
   vanilla's: `OverlayTexture`'s red over 30%.
 - The texel rides in the frame's uniforms (`colored_count.y`, 0 for vanilla's), so changing it costs nothing.
 - Shader packs keep vanilla's red (`pack_entities::entity_color`).
+
+## Entity hitboxes (`hitboxesEnabled`, default off)
+
+Draws the same entity boxes as vanilla's F3+B, with independent ordinary and target colours
+(`hitboxColour` and `hitboxTargetColour`). The current visible mob or player selected by the
+game's attack ray changes to the target colour only while it is within the player's attack reach;
+it returns to the ordinary colour when the target changes, moves out of reach or is occluded.
+The setting does not extend reach or change attack behavior. The two colours are chosen with
+circular HSV pickers on the PvP & HUD page and saved in `horizon-extras.txt`.
+
+Code: `game/interface/debug_keys.rs` builds the frame's hitboxes; `game/gizmos.rs` draws their
+ordinary and target colours. With the setting off, the feature adds no entity hitboxes unless
+vanilla's F3+B debug entry is enabled.
 
 ## HUD widgets (each default off)
 
@@ -90,8 +103,13 @@ box's quads. With nothing changing, a frame allocates nothing.
 Each `hud…` option has a `hud…Corner` beside it. With every widget off, a frame costs one test of the options.
 
 Style, for every widget: **Background opacity** (`hudOpacity`, 0 to 100, default 47, under the background
-switch), **Text colour** (`hudTextColour`, default white; coloured lines such as durability keep their colour)
-and **Text shadow** (`hudShadow`, default on).
+switch), **Text shadow** (`hudShadow`, default on), and an independent text colour
+(`hudColourArmour`, `hudColourEffects`, `hudColourHeld`, `hudColourPing`, `hudColourCoords`,
+`hudColourServer`, `hudColourCombo`, `hudColourFps`, `hudColourCps`, `hudColourKeys`,
+`hudColourClock`, `hudColourReach`, `hudColourSpeed`). Each colour is selected with a circular
+HSV picker on the PvP & HUD page. `hudTextColour` remains the shared fallback; `off` for an
+individual widget uses that fallback. Durability uses its green-to-red colour unless a custom
+armour-widget colour is selected.
 
 Layout: a widget moved by hand stays where it was put, as `hudPlace:<widget>,<x>,<y>,<scale>` lines (`x` and `y`
 are fractions of the room the screen leaves beside the widget, so it stays on screen after a resize; `corner` instead of them keeps the corner; scale in

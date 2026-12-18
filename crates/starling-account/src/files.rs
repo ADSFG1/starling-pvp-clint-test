@@ -77,7 +77,7 @@ pub struct Progress {
     pub files_total: usize,
     pub bytes: u64,
     pub bytes_total: u64,
-    /// Verified bytes fetched in this attempt. Cached files count only toward `bytes`.
+    /// Bytes received from the network in this attempt. Cached files count only toward `bytes`.
     pub downloaded_bytes: u64,
     pub transfer_started: Option<Instant>,
     pub last_transfer: Option<Instant>,
@@ -146,6 +146,7 @@ fn sha1_file(path: &Path) -> Option<String> {
 
 /// How a try at a download failed: worth another (the network dropped for a moment, as a
 /// phone's does when it changes networks, or the server was busy), or not.
+#[derive(Debug)]
 pub(crate) enum Failure {
     Again(String),
     Final(String),
@@ -225,6 +226,182 @@ fn write_file(path: &Path, data: &[u8]) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", part.display()))?;
     drop(file);
     std::fs::rename(&part, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The byte range a server says it returned, as (start, end, total).
+fn content_range(value: &str) -> Option<(u64, u64, u64)> {
+    let value = value.strip_prefix("bytes ")?;
+    let (range, total) = value.split_once('/')?;
+    let (start, end) = range.split_once('-')?;
+    Some((start.parse().ok()?, end.parse().ok()?, total.parse().ok()?))
+}
+
+/// Download one manifest item to a sibling .part file. A cut-off stream leaves its downloaded
+/// prefix there; the next attempt asks the server for only the remaining byte range. The final
+/// whole-file SHA-1 is still authoritative before the file takes its official name.
+fn fetch_item(
+    item: &Item,
+    name: &str,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Result<u64, String> {
+    if item.size == 0 {
+        let body = fetch_checked(&item.url, &item.sha1, name)?;
+        let downloaded = body.len() as u64;
+        write_file(&item.path, &body)?;
+        return Ok(downloaded);
+    }
+
+    if let Some(parent) = item.path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    let mut part = item.path.as_os_str().to_owned();
+    part.push(".part");
+    let part = PathBuf::from(part);
+    let mut downloaded = 0u64;
+
+    for attempt in 0..TRIES {
+        if cancelled() {
+            return Err("The download was cancelled.".into());
+        }
+
+        let mut offset = std::fs::metadata(&part).map_or(0, |metadata| metadata.len());
+        if offset > item.size {
+            let _ = std::fs::remove_file(&part);
+            offset = 0;
+        }
+        if offset == item.size {
+            if sha1_file(&part).as_deref() == Some(item.sha1.as_str()) {
+                std::fs::rename(&part, &item.path)
+                    .map_err(|e| format!("{}: {e}", item.path.display()))?;
+                return Ok(downloaded);
+            }
+            let _ = std::fs::remove_file(&part);
+            offset = 0;
+        }
+
+        let mut request = agent().get(&item.url);
+        if offset > 0 {
+            request = request.set("Range", &format!("bytes={offset}-"));
+        }
+        let response = match request.call() {
+            Ok(response) => response,
+            Err(ureq::Error::Status(code, _)) if may_pass(code) && attempt + 1 < TRIES => {
+                std::thread::sleep(Duration::from_secs(1u64 << attempt.min(4)));
+                continue;
+            }
+            Err(ureq::Error::Status(code, _)) => {
+                return Err(format!("Mojang's server refused {name} ({code})."));
+            }
+            Err(ureq::Error::Transport(_)) if attempt + 1 < TRIES => {
+                std::thread::sleep(Duration::from_secs(1u64 << attempt.min(4)));
+                continue;
+            }
+            Err(ureq::Error::Transport(error)) => {
+                return Err(format!(
+                    "Could not download {name} ({}). Check your internet connection.",
+                    crate::transport_detail(&error)
+                ));
+            }
+        };
+
+        let append = match response.status() {
+            200 => false, // The server may not support Range; safely restart this file.
+            206 => {
+                let Some((start, end, total)) =
+                    response.header("Content-Range").and_then(content_range)
+                else {
+                    return Err(format!("Mojang returned an invalid byte range for {name}."));
+                };
+                if start != offset || total != item.size || end.checked_add(1) != Some(total) {
+                    return Err(format!(
+                        "Mojang returned an inconsistent byte range for {name}."
+                    ));
+                }
+                offset > 0
+            }
+            status => return Err(format!("Mojang's server refused {name} ({status}).")),
+        };
+
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .append(append)
+            .truncate(!append)
+            .open(&part)
+            .map_err(|e| format!("{}: {e}", part.display()))?;
+        let mut reader = response.into_reader();
+        let mut buffer = [0u8; 64 * 1024];
+        let mut received = 0u64;
+        let mut read_error = None;
+        loop {
+            if cancelled() {
+                file.sync_all()
+                    .map_err(|e| format!("{}: {e}", part.display()))?;
+                return Err("The download was cancelled.".into());
+            }
+            match reader.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(count) => {
+                    let expected = item.size - if append { offset } else { 0 };
+                    if received + count as u64 > expected {
+                        file.sync_all()
+                            .map_err(|e| format!("{}: {e}", part.display()))?;
+                        drop(file);
+                        let _ = std::fs::remove_file(&part);
+                        return Err(format!("Mojang sent too many bytes for {name}."));
+                    }
+                    file.write_all(&buffer[..count])
+                        .map_err(|e| format!("{}: {e}", part.display()))?;
+                    received += count as u64;
+                    downloaded += count as u64;
+                }
+                Err(error) => {
+                    read_error = Some(error.to_string());
+                    break;
+                }
+            }
+        }
+        file.sync_all()
+            .map_err(|e| format!("{}: {e}", part.display()))?;
+        drop(file);
+
+        if let Some(error) = read_error {
+            if attempt + 1 < TRIES {
+                std::thread::sleep(Duration::from_secs(1u64 << attempt.min(4)));
+                continue;
+            }
+            return Err(format!("The download of {name} was cut off: {error}"));
+        }
+
+        let expected = if append {
+            item.size - offset
+        } else {
+            item.size
+        };
+        if received != expected {
+            if attempt + 1 < TRIES {
+                std::thread::sleep(Duration::from_secs(1u64 << attempt.min(4)));
+                continue;
+            }
+            return Err(format!("The download of {name} was cut off."));
+        }
+
+        if sha1_file(&part).as_deref() != Some(item.sha1.as_str()) {
+            let _ = std::fs::remove_file(&part);
+            if attempt + 1 < TRIES {
+                std::thread::sleep(Duration::from_secs(1u64 << attempt.min(4)));
+                continue;
+            }
+            return Err(format!(
+                "{name} is not the file Mojang lists (its hash differs)."
+            ));
+        }
+
+        std::fs::rename(&part, &item.path).map_err(|e| format!("{}: {e}", item.path.display()))?;
+        return Ok(downloaded);
+    }
+
+    Err(format!("Could not finish downloading {name}."))
 }
 
 /// A library applies on the device: Mojang's rules for the OS (a phone counts as Linux, as
@@ -369,6 +546,21 @@ pub fn download(
     })
 }
 
+/// Keep at least the established four workers on small devices, and use up to six on
+/// devices with more available parallelism. The shared HTTP agent keeps eight idle connections.
+const MIN_DOWNLOAD_WORKERS: usize = 4;
+const MAX_DOWNLOAD_WORKERS: usize = 6;
+
+fn bounded_download_workers(available: Option<usize>) -> usize {
+    available
+        .unwrap_or(MIN_DOWNLOAD_WORKERS)
+        .clamp(MIN_DOWNLOAD_WORKERS, MAX_DOWNLOAD_WORKERS)
+}
+
+fn download_workers() -> usize {
+    bounded_download_workers(std::thread::available_parallelism().ok().map(|n| n.get()))
+}
+
 /// Every item, a few at a time; what is already there with its hash counts as done.
 fn fetch_all(
     items: Vec<Item>,
@@ -381,13 +573,13 @@ fn fetch_all(
         ..Progress::default()
     };
     let completed = Mutex::new(initial);
-    let report = |size: u64, fetched: bool| {
+    let report = |size: u64, downloaded: u64| {
         // Serialize both the counters and their publication so the UI cannot go backwards.
         let mut done = completed.lock().unwrap();
         done.files += 1;
         done.bytes += size;
-        if fetched {
-            done.downloaded_bytes += size;
+        if downloaded > 0 {
+            done.downloaded_bytes += downloaded;
             done.last_transfer = Some(Instant::now());
         }
         progress(*done);
@@ -397,7 +589,7 @@ fn fetch_all(
     let failed: Mutex<Option<String>> = Mutex::new(None);
     let stop = AtomicBool::new(false);
     std::thread::scope(|scope| {
-        for _ in 0..4 {
+        for _ in 0..download_workers() {
             scope.spawn(|| {
                 loop {
                     if stop.load(Ordering::Relaxed) || cancelled() {
@@ -412,7 +604,7 @@ fn fetch_all(
                         .file_name()
                         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
                     let result = if sha1_file(&item.path).as_deref() == Some(item.sha1.as_str()) {
-                        Ok(false)
+                        Ok(0)
                     } else {
                         {
                             let mut done = completed.lock().unwrap();
@@ -421,12 +613,10 @@ fn fetch_all(
                                 progress(*done);
                             }
                         }
-                        fetch_checked(&item.url, &item.sha1, &name)
-                            .and_then(|data| write_file(&item.path, &data))
-                            .map(|()| true)
+                        fetch_item(&item, &name, cancelled)
                     };
                     match result {
-                        Ok(fetched) => report(item.size, fetched),
+                        Ok(downloaded) => report(item.size, downloaded),
                         Err(e) => {
                             failed.lock().unwrap().get_or_insert(e);
                             stop.store(true, Ordering::Relaxed);

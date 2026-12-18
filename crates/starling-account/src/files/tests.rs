@@ -1,6 +1,16 @@
 //! Downloads from a local mock of piston-meta and the resources server, with made-up files
 //! (no game data): the layout, the hash checks and resuming.
 use super::*;
+
+#[test]
+fn download_workers_scale_with_device_capacity_and_stay_bounded() {
+    assert_eq!(bounded_download_workers(None), 4);
+    assert_eq!(bounded_download_workers(Some(1)), 4);
+    assert_eq!(bounded_download_workers(Some(4)), 4);
+    assert_eq!(bounded_download_workers(Some(5)), 5);
+    assert_eq!(bounded_download_workers(Some(6)), 6);
+    assert_eq!(bounded_download_workers(Some(8)), 6);
+}
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::net::TcpListener;
@@ -13,6 +23,7 @@ fn serve(
     files: Arc<Mutex<HashMap<String, Vec<u8>>>>,
     hits: Arc<AtomicU64>,
     drops: Arc<AtomicU64>,
+    range_hits: Arc<AtomicU64>,
 ) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
@@ -30,21 +41,45 @@ fn serve(
                 continue;
             }
             let path = line.split_whitespace().nth(1).unwrap_or("").to_owned();
+            let mut range_start = None;
             loop {
                 let mut header = String::new();
                 if reader.read_line(&mut header).is_err() || header.trim_end().is_empty() {
                     break;
                 }
+                if let Some((name, value)) = header.trim_end().split_once(':')
+                    && name.eq_ignore_ascii_case("range")
+                {
+                    range_start = value
+                        .trim()
+                        .strip_prefix("bytes=")
+                        .and_then(|value| value.strip_suffix('-'))
+                        .and_then(|value| value.parse::<usize>().ok());
+                    if range_start.is_some() {
+                        range_hits.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
             }
             hits.fetch_add(1, Ordering::Relaxed);
             let body = files.lock().unwrap().get(&path).cloned();
-            let (status, body) = match body {
-                Some(b) => (200, b),
-                None => (404, Vec::new()),
+            let (status, body, content_range) = match body {
+                Some(bytes) => match range_start {
+                    Some(start) if start < bytes.len() => {
+                        let end = bytes.len() - 1;
+                        let total = bytes.len();
+                        (206, bytes[start..].to_vec(), Some((start, end, total)))
+                    }
+                    Some(_) => (416, Vec::new(), None),
+                    None => (200, bytes, None),
+                },
+                None => (404, Vec::new(), None),
             };
+            let range_header = content_range.map_or_else(String::new, |(start, end, total)| {
+                format!("Content-Range: bytes {start}-{end}/{total}\r\n")
+            });
             let _ = write!(
                 stream,
-                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                "HTTP/1.1 {status} X\r\n{range_header}Content-Length: {}\r\nConnection: close\r\n\r\n",
                 body.len()
             );
             let _ = stream.write_all(&body);
@@ -58,6 +93,7 @@ struct Fake {
     files: Arc<Mutex<HashMap<String, Vec<u8>>>>,
     hits: Arc<AtomicU64>,
     drops: Arc<AtomicU64>,
+    range_hits: Arc<AtomicU64>,
     pins: Pins,
 }
 
@@ -67,7 +103,13 @@ fn fake() -> Fake {
     let files = Arc::new(Mutex::new(HashMap::new()));
     let hits = Arc::new(AtomicU64::new(0));
     let drops = Arc::new(AtomicU64::new(0));
-    let base = serve(files.clone(), hits.clone(), drops.clone());
+    let range_hits = Arc::new(AtomicU64::new(0));
+    let base = serve(
+        files.clone(),
+        hits.clone(),
+        drops.clone(),
+        range_hits.clone(),
+    );
     let put = |path: &str, body: Vec<u8>| -> String {
         let sha1 = sha1_hex(&body);
         files.lock().unwrap().insert(path.to_owned(), body);
@@ -118,6 +160,7 @@ fn fake() -> Fake {
         files,
         hits,
         drops,
+        range_hits,
     }
 }
 
@@ -155,6 +198,9 @@ fn the_official_layout_is_checked_and_resumable() {
     let f = fake();
     let root = std::env::temp_dir().join(format!("starling-files-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
+    let partial = root.join("versions/T/T.jar.part");
+    std::fs::create_dir_all(partial.parent().unwrap()).unwrap();
+    std::fs::write(&partial, b"made-up ").unwrap();
     let progress = Mutex::new(Vec::new());
     let got = download(
         &sources(&f),
@@ -189,7 +235,9 @@ fn the_official_layout_is_checked_and_resumable() {
     let samples = progress.into_inner().unwrap();
     let p = samples.last().unwrap();
     assert_eq!((p.files, p.files_total), (5, 5));
-    assert_eq!((p.bytes, p.downloaded_bytes), (65, 65));
+    assert_eq!((p.bytes, p.downloaded_bytes), (65, 57));
+    assert_eq!(f.range_hits.load(Ordering::Relaxed), 1);
+    assert!(!partial.exists());
     assert!(
         samples
             .windows(2)
@@ -230,7 +278,7 @@ fn a_file_that_is_not_the_listed_one_is_refused() {
     f.files
         .lock()
         .unwrap()
-        .insert("/libs/a.jar".into(), b"something else".to_vec());
+        .insert("/libs/a.jar".into(), b"bad bytes".to_vec());
     let err = download(&sources(&f), &f.pins, &root, ALL, &|_| {}, &|| false).unwrap_err();
     assert_eq!(
         err,

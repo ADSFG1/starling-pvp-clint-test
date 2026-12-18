@@ -2174,8 +2174,127 @@ pub(crate) enum Act {
     ImportGpuDriver,
     RestartGame,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ColorTarget {
+    Hitbox,
+    HitboxTarget,
+    Hud(crate::pvp_hud::WidgetId),
+}
+impl ColorTarget {
+    fn colour(self, s: &Settings) -> u32 {
+        match self {
+            Self::Hitbox => s.extras.pvp.hitbox_colour,
+            Self::HitboxTarget => s.extras.pvp.hitbox_target_colour,
+            Self::Hud(id) => {
+                let colour = s.extras.pvp.hud.text_colours[id.index()];
+                if colour == 0 {
+                    s.extras.pvp.hud.text.argb()
+                } else {
+                    colour
+                }
+            }
+        }
+    }
+    fn set(self, s: &mut Settings, colour: u32) {
+        match self {
+            Self::Hitbox => s.extras.pvp.hitbox_colour = colour,
+            Self::HitboxTarget => s.extras.pvp.hitbox_target_colour = colour,
+            Self::Hud(id) => s.extras.pvp.hud.text_colours[id.index()] = colour,
+        }
+    }
+    fn label(self) -> String {
+        match self {
+            Self::Hitbox => crate::lang::get_or("horizon.pvp.hitbox_colour", "Hitbox colour"),
+            Self::HitboxTarget => {
+                crate::lang::get_or("horizon.pvp.hitbox_target_colour", "Target colour")
+            }
+            Self::Hud(id) => {
+                let key = format!("horizon.pvp.hud_{}", id.name());
+                let name = crate::lang::get_or(&key, id.name());
+                let prefix = crate::lang::get_or("horizon.pvp.colour_prefix", "");
+                if prefix.is_empty() {
+                    format!(
+                        "{} {}",
+                        name,
+                        crate::lang::get_or("horizon.pvp.colour_suffix", "colour"),
+                    )
+                } else {
+                    format!("{prefix} {name}")
+                }
+            }
+        }
+    }
+}
+fn colour_hsv(argb: u32) -> (f32, f32, f32) {
+    let r = ((argb >> 16) & 255) as f32 / 255.0;
+    let g = ((argb >> 8) & 255) as f32 / 255.0;
+    let b = (argb & 255) as f32 / 255.0;
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let delta = max - min;
+    let hue = if delta == 0.0 {
+        0.0
+    } else if max == r {
+        ((g - b) / delta).rem_euclid(6.0) / 6.0
+    } else if max == g {
+        ((b - r) / delta + 2.0) / 6.0
+    } else {
+        ((r - g) / delta + 4.0) / 6.0
+    };
+    (hue, if max == 0.0 { 0.0 } else { delta / max }, max)
+}
+fn colour_argb(h: f32, s: f32, v: f32) -> u32 {
+    let h = h.rem_euclid(1.0) * 6.0;
+    let i = h.floor() as i32;
+    let f = h - i as f32;
+    let p = v * (1.0 - s);
+    let q = v * (1.0 - f * s);
+    let t = v * (1.0 - (1.0 - f) * s);
+    let (r, g, b) = match i.rem_euclid(6) {
+        0 => (v, t, p),
+        1 => (q, v, p),
+        2 => (p, v, t),
+        3 => (p, q, v),
+        4 => (t, p, v),
+        _ => (v, p, q),
+    };
+    0xFF00_0000
+        | ((r * 255.0).round() as u32) << 16
+        | ((g * 255.0).round() as u32) << 8
+        | (b * 255.0).round() as u32
+}
+fn colour_wheel_at(target: ColorTarget, s: &Settings, wd: &Widget, x: f32, y: f32) -> Option<u32> {
+    let (h, saturation, brightness) = colour_hsv(target.colour(s));
+    let centre = (wd.x + 42.0, wd.y + 51.0);
+    let radius = 32.0;
+    let (dx, dy) = (x - centre.0, y - centre.1);
+    let distance = (dx * dx + dy * dy).sqrt();
+    if distance <= radius {
+        let hue = dy.atan2(dx).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
+        return Some(colour_argb(
+            hue,
+            (distance / radius).clamp(0.0, 1.0),
+            brightness.max(0.05),
+        ));
+    }
+    let slider_x = wd.x + 90.0;
+    let slider_w = (wd.w - 100.0).max(1.0);
+    if x >= slider_x && x <= slider_x + slider_w && (y - (wd.y + 51.0)).abs() <= 9.0 {
+        return Some(colour_argb(
+            h,
+            saturation,
+            ((x - slider_x) / slider_w).clamp(0.0, 1.0),
+        ));
+    }
+    None
+}
+
 #[derive(Clone, Debug, PartialEq)]
 enum WKind {
+    ColorWheel {
+        target: ColorTarget,
+        colour: u32,
+    },
     Button {
         label: Text,
         active: bool,
@@ -2569,6 +2688,8 @@ pub struct OptionsUi {
     /// pixels), for the narration's row under the mouse.
     row_bands: Vec<[f32; 2]>,
     /// The Shader Packs page's chosen pack's profiles ("" first: its defaults).
+    /// The colour wheel currently being dragged on PvP & HUD.
+    color_dragging: Option<ColorTarget>,
     /// The PvP & HUD items that take a whole row (`wide_extras`), measured
     /// when the page is drawn.
     wide_extras: Vec<crate::extras::Item>,
@@ -2668,6 +2789,7 @@ impl Default for OptionsUi {
             stack: vec![Page::Main],
             scroll: 0.0,
             dragging: None,
+            color_dragging: None,
             shift: false,
             modifiers: 0,
             slider_value: None,
@@ -2962,6 +3084,8 @@ enum Row {
     Field,
     /// What a custom button sends.
     SendField,
+    /// A row containing an interactive circular HSV colour picker.
+    ColorWheel(ColorTarget),
     /// A row of icons to pick.
     Icons(Vec<Widget>),
     /// A custom button's canvas, drawn by the page itself (`painter`).
@@ -4449,7 +4573,62 @@ impl OptionsUi {
                             flush(&mut rows, &mut section);
                             rows.push(Row::Header(header));
                         }
-                        Ok(item) => section.push(item),
+                        Ok(item) => {
+                            let hitbox_toggle = matches!(
+                                &item,
+                                crate::extras::Item::Pvp(crate::pvp::Opt::Hitboxes)
+                            );
+                            let target = match &item {
+                                crate::extras::Item::Pvp(opt) => match opt {
+                                    crate::pvp::Opt::HudArmour => {
+                                        Some(crate::pvp_hud::WidgetId::Armour)
+                                    }
+                                    crate::pvp::Opt::HudEffects => {
+                                        Some(crate::pvp_hud::WidgetId::Effects)
+                                    }
+                                    crate::pvp::Opt::HudHeld => {
+                                        Some(crate::pvp_hud::WidgetId::Held)
+                                    }
+                                    crate::pvp::Opt::HudPing => {
+                                        Some(crate::pvp_hud::WidgetId::Ping)
+                                    }
+                                    crate::pvp::Opt::HudCoords => {
+                                        Some(crate::pvp_hud::WidgetId::Coords)
+                                    }
+                                    crate::pvp::Opt::HudServer => {
+                                        Some(crate::pvp_hud::WidgetId::Server)
+                                    }
+                                    crate::pvp::Opt::HudCombo => {
+                                        Some(crate::pvp_hud::WidgetId::Combo)
+                                    }
+                                    crate::pvp::Opt::HudFps => Some(crate::pvp_hud::WidgetId::Fps),
+                                    crate::pvp::Opt::HudCps => Some(crate::pvp_hud::WidgetId::Cps),
+                                    crate::pvp::Opt::HudKeys => {
+                                        Some(crate::pvp_hud::WidgetId::Keys)
+                                    }
+                                    crate::pvp::Opt::HudClock => {
+                                        Some(crate::pvp_hud::WidgetId::Clock)
+                                    }
+                                    crate::pvp::Opt::HudReach => {
+                                        Some(crate::pvp_hud::WidgetId::Reach)
+                                    }
+                                    crate::pvp::Opt::HudSpeed => {
+                                        Some(crate::pvp_hud::WidgetId::Speed)
+                                    }
+                                    _ => None,
+                                },
+                                _ => None,
+                            };
+                            section.push(item);
+                            if hitbox_toggle {
+                                flush(&mut rows, &mut section);
+                                rows.push(Row::ColorWheel(ColorTarget::Hitbox));
+                                rows.push(Row::ColorWheel(ColorTarget::HitboxTarget));
+                            } else if let Some(id) = target {
+                                flush(&mut rows, &mut section);
+                                rows.push(Row::ColorWheel(ColorTarget::Hud(id)));
+                            }
+                        }
                     }
                 }
                 flush(&mut rows, &mut section);
@@ -5518,6 +5697,16 @@ impl OptionsUi {
             }
         }
         if drag {
+            if let Some(target) = self.color_dragging
+                && let Some(wd) = widgets.iter().find(
+                    |wd| matches!(&wd.kind, WKind::ColorWheel { target: t, .. } if *t == target),
+                )
+                && let Some(colour) = colour_wheel_at(target, s, wd, x, y)
+            {
+                target.set(s, colour);
+                events.push(Event::SliderDrag);
+                return events;
+            }
             if let Some(previous_y) = self.scrollbar_drag_y {
                 if let Some((_, thumb)) = ui::scrollbar_thumb(top, bottom, content, self.scroll) {
                     let max = content - (bottom - top);
@@ -5850,6 +6039,15 @@ impl OptionsUi {
                         Act::None => {}
                     }
                 }
+                WKind::ColorWheel { target, .. } => {
+                    if let Some(colour) = colour_wheel_at(*target, s, wd, x, y) {
+                        self.can_change_value = false;
+                        self.dragging = None;
+                        self.color_dragging = Some(*target);
+                        target.set(s, colour);
+                        events.push(Event::SliderDrag);
+                    }
+                }
                 WKind::Slider { opt, .. } => {
                     self.can_change_value = true;
                     self.dragging = Some(*opt);
@@ -5883,6 +6081,7 @@ impl OptionsUi {
     pub fn release(&mut self) -> Vec<Event> {
         self.finish_wardrobe_drag();
         self.scrollbar_drag_y = None;
+        let colour_was_dragged = self.color_dragging.take().is_some();
         if let Some(p) = &mut self.pack_screen {
             p.release();
         }
@@ -5905,6 +6104,8 @@ impl OptionsUi {
                 _ => None,
             }));
             events
+        } else if colour_was_dragged {
+            vec![Event::ButtonClick, Event::Changed]
         } else if split_drop {
             vec![Event::ButtonClick]
         } else {
@@ -6128,7 +6329,9 @@ impl OptionsUi {
         widgets.iter().any(|wd| {
             matches!(
                 wd.kind,
-                WKind::Button { active: true, .. } | WKind::LanguageRow { .. }
+                WKind::Button { active: true, .. }
+                    | WKind::LanguageRow { .. }
+                    | WKind::ColorWheel { .. }
             ) && ui::hovered(cursor, wd.x, wd.y, wd.w, wd.h)
                 && !(wd.list && (cursor.1 < top || cursor.1 >= bottom))
         })

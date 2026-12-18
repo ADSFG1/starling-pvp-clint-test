@@ -98,8 +98,8 @@ fn cycle_widget_scale(scale: u8) -> u8 {
 }
 
 impl MobileControls {
-    pub(in crate::game) fn night_vision_enabled(&self) -> bool {
-        self.orb_menu.night_vision_enabled()
+    pub(in crate::game) fn fullbright_enabled(&self) -> bool {
+        self.orb_menu.fullbright_enabled()
     }
 }
 
@@ -121,7 +121,7 @@ impl Game<'_> {
                 }
                 save_pvp = true;
             }
-            Action::NightVision(enabled) => {
+            Action::Fullbright(enabled) => {
                 self.settings.extras.pvp.night_vision = enabled;
                 save_pvp = true;
             }
@@ -199,6 +199,7 @@ impl Game<'_> {
                 save_pvp = true;
             }
             Action::CloseMenu => self.mobile.orb_menu.close(),
+            Action::FocusSearch => mobile_platform::show(self.mobile.orb_menu.search_query()),
             Action::OrbOpacity(value) => {
                 self.mobile.orb.set_opacity(value);
                 self.mobile.orb.save_if_dirty();
@@ -207,14 +208,13 @@ impl Game<'_> {
                 self.mobile.orb.set_size(value);
                 self.mobile.orb.save_if_dirty();
             }
-            Action::ToggleHitboxes => self.toggle_entity_hitboxes_from_orb(),
             Action::ExportDiagnostics => self.export_diagnostics(),
         }
         if save_pvp {
             self.settings.save(&Self::options_path());
             self.mobile
                 .orb_menu
-                .set_night_vision_state(self.settings.extras.pvp.night_vision);
+                .set_fullbright_state(self.settings.extras.pvp.night_vision);
         }
     }
 
@@ -293,6 +293,7 @@ impl Game<'_> {
                 == winit::keyboard::Key::Named(winit::keyboard::NamedKey::BrowserBack)
         {
             if mobile_platform::active() {
+                self.mobile.orb_menu.end_search();
                 mobile_platform::hide();
                 return true;
             }
@@ -411,7 +412,7 @@ impl Game<'_> {
         self.mobile_init();
         self.mobile
             .orb_menu
-            .set_night_vision_state(self.settings.extras.pvp.night_vision);
+            .set_fullbright_state(self.settings.extras.pvp.night_vision);
         if self.screen != Screen::Playing
             || self.pad_in_menu()
             || self.mobile.ui.floating_menu
@@ -684,6 +685,9 @@ impl Game<'_> {
         // touch has closed the panel. Otherwise the remaining Move/End events would
         // fall through to the orb or the game's camera controls.
         if self.mobile.orb_menu.touch(t.id, t.phase, n, logical_size) {
+            if !self.mobile.orb_menu.search_active() && mobile_platform::active() {
+                mobile_platform::hide();
+            }
             self.apply_orb_menu_action();
             return;
         }
@@ -987,6 +991,18 @@ impl Game<'_> {
             self.android_show_keyboard();
         }
         for out in mobile_platform::poll() {
+            if self.mobile.orb_menu.search_active() {
+                match out {
+                    Output::Text(text) => self.mobile.orb_menu.append_search_text(&text),
+                    Output::Backspace => self.mobile.orb_menu.backspace_search(),
+                    Output::Enter | Output::Close | Output::Key(KeyCode::Escape) => {
+                        self.mobile.orb_menu.end_search();
+                        mobile_platform::hide();
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             let captured = if self.mobile.controls.editor.is_some() {
                 match &out {
                     Output::Text(t) => self.mobile.controls.capture_custom_text(t),

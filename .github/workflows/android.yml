@@ -1,7 +1,6 @@
 name: android
 # All four Starling APKs, on GitHub's runners: branch pushes and pull requests build each ABI and keep it
-# as an artifact, signed with the debug key in STARLING_DEBUG_KEYSTORE_BASE64 so one installs over another (a
-# throwaway key where that secret is missing, as in a fork's pull request). A tag v* signs it with the release key held
+# as an artifact. Preview builds use a local debug key unless a persistent signing key is configured. A tag v* signs it with the release key held
 # in the secrets of the `release` environment (STARLING_KEYSTORE_BASE64, STARLING_KEY_ALIAS, STARLING_STORE_PASSWORD,
 # STARLING_KEY_PASSWORD) and publishes it as the latest release, with packaging/android/release-notes.md. The APK holds
 # no game files: players prepare those from their own copy.
@@ -9,14 +8,42 @@ name: android
 # The release key is starling-client/starling's, in its `release` environment, which only the protected `starling`
 # branch and v* tags reach (a ruleset lets only admins push those tags); JuanLuci/starling held it before. Every other
 # build, and every build elsewhere, is Starling Preview (io.github.juanluci.starling.preview, build_apk.py --preview),
-# installed beside the release and signed with the repository's own test key in STARLING_DEBUG_KEYSTORE_BASE64 (alias
-# horizon-debug, password android); a tag elsewhere publishes nothing.
+# installed beside the release and signed with a per-run debug key when no persistent Preview key is configured;
+# a tag elsewhere publishes nothing.
 on:
   push:
     branches: [android, starling, integration, feature/pvp-orb-menu]
     tags: ['v*']
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/**'
+      - 'packaging/android/**'
+      - 'tools/android/**'
+      - 'tools/android_native_sdk.py'
+      - 'tools/build_android_exporters.py'
+      - 'tools/ci/**'
+      - '.cargo/**'
+      - 'rust-toolchain*'
+      - '.github/workflows/android.yml'
+      - '.github/scripts/android-emulator-smoke.sh'
+      - '.maestro/**'
   pull_request:
     types: [opened, synchronize, reopened]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/**'
+      - 'packaging/android/**'
+      - 'tools/android/**'
+      - 'tools/android_native_sdk.py'
+      - 'tools/build_android_exporters.py'
+      - 'tools/ci/**'
+      - '.cargo/**'
+      - 'rust-toolchain*'
+      - '.github/workflows/android.yml'
+      - '.github/scripts/android-emulator-smoke.sh'
+      - '.maestro/**'
   workflow_dispatch:
     inputs:
       keep_symbols:
@@ -46,18 +73,53 @@ env:
   PREVIEW: ${{ !(github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'true' || 'false' }}
   INSTALLABLE_PREVIEW: ${{ inputs.installable_preview && 'true' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'work/orb-first-pass' && github.event.pull_request.base.ref == 'feature/pvp-orb-menu' && github.event.pull_request.head.repo.full_name == github.repository && 'true' || 'false') }}
 concurrency:
+  # A newer commit or manual request supersedes an older build on the same PR/branch.
   group: android-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 jobs:
+  # Check the complete PR diff: a canceled earlier build must not leave an Android change untested.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      android_required: ${{ steps.filter.outputs.android_required }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Detect Android-relevant changes in this update
+        id: filter
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "pull_request" ]]; then
+            RANGE="$PR_BASE...HEAD"
+          elif [[ -n "$BEFORE" && "$BEFORE" != "0000000000000000000000000000000000000000" ]]; then
+            RANGE="$BEFORE...HEAD"
+          else
+            echo "android_required=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$RANGE")"
+          printf '%s\n' "$changed"
+          if printf '%s\n' "$changed" | grep -Eq '^(Cargo\.toml|Cargo\.lock|crates/|packaging/android/|tools/android/|tools/android_native_sdk\.py$|tools/build_android_exporters\.py$|tools/ci/|\.cargo/|rust-toolchain[^/]*$|\.github/scripts/android-emulator-smoke\.sh$|\.github/workflows/android\.yml$|\.maestro/)'; then
+            echo "android_required=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "android_required=false" >> "$GITHUB_OUTPUT"
+          fi
   apk:
+    needs: changes
+    if: needs.changes.outputs.android_required == 'true'
     strategy:
       fail-fast: false
+      # PR feedback covers the phone ABI and the emulator ABI. Full four-ABI builds remain
+      # enabled for branch pushes, tags and manual dispatches.
       matrix:
-        include:
-          - { abi: arm64-v8a, target: aarch64-linux-android }
-          - { abi: armeabi-v7a, target: armv7-linux-androideabi }
-          - { abi: x86, target: i686-linux-android }
-          - { abi: x86_64, target: x86_64-linux-android }
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"abi":"arm64-v8a","target":"aarch64-linux-android"},{"abi":"x86_64","target":"x86_64-linux-android"}]' || '[{"abi":"arm64-v8a","target":"aarch64-linux-android"},{"abi":"armeabi-v7a","target":"armv7-linux-androideabi"},{"abi":"x86","target":"i686-linux-android"},{"abi":"x86_64","target":"x86_64-linux-android"}]') }}
     # The release key's environment, for a release build only (none otherwise).
     environment: ${{ (github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'release' || '' }}
     runs-on: ubuntu-latest
@@ -175,6 +237,15 @@ jobs:
           for apk in "$RUNNER_TEMP"/native/starling-*.apk; do
             cp "$apk" "target/android/$(basename "${apk%.apk}")-$(echo $MODS | tr ' ' '-').apk"
           done
+      # Cargo resolves the workspace lockfile during the native build. Keep the resolved lockfile
+      # from one ABI so dependency changes can be reviewed and committed rather than guessed.
+      - uses: actions/upload-artifact@v4
+        if: matrix.abi == 'arm64-v8a'
+        with:
+          name: resolved-cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: starling-apk-${{ matrix.abi }}
@@ -238,8 +309,27 @@ jobs:
             ls -l /dev/kvm || true
             echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
           fi
-      - name: Launch Preview APK and capture emulator screen
+      - name: Set up Java for Maestro
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Python for Gemini UI testing
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Maestro CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+      - name: Launch Preview APK and run Maestro and Gemini UI tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY2 }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
         with:
           api-level: 36
           target: google_apis
@@ -249,7 +339,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           disable-linux-hw-accel: auto
-          script: bash .github/scripts/android-emulator-smoke.sh
+          script: |
+            bash .github/scripts/android-ui-smoke.sh
       - name: Upload emulator test results
         if: always()
         uses: actions/upload-artifact@v4
