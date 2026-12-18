@@ -11,6 +11,7 @@ use sunrise_client::{
     hud_layout, keybinds,
 };
 use sunrise_command::args::GameMode;
+use crate::sunrise_gameplay_common::game::GameGameExt1;
 use sunrise_core::geometry::{Axis, Vec3};
 use sunrise_core::nbt::Tag;
 use sunrise_game_data::{
@@ -1281,8 +1282,7 @@ impl crate::game::ClientGame<'_> {
                 closest[1] - eye[1],
                 closest[2] - eye[2],
             ];
-            let distance_squared =
-                delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2];
+            let distance_squared = delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2];
             let reach = self.common.entity_reach;
             if distance_squared > reach * reach {
                 return false;
