@@ -80,8 +80,7 @@ pub(crate) fn wheel_colour_at(
     if distance > radius {
         return None;
     }
-    let hue = dy.atan2(dx).rem_euclid(std::f32::consts::TAU)
-        / std::f32::consts::TAU;
+    let hue = dy.atan2(dx).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
     Some(hsv_to_argb(Hsv {
         hue,
         saturation: (distance / radius).clamp(0.0, 1.0),
@@ -122,16 +121,31 @@ mod tests {
 
     #[test]
     fn primary_colours_round_trip() {
-        for colour in [0xFFFF_0000, 0xFF00_FF00, 0xFF00_00FF, 0xFFFF_FFFF, 0xFF00_0000] {
+        for colour in [
+            0xFFFF_0000,
+            0xFF00_FF00,
+            0xFF00_00FF,
+            0xFFFF_FFFF,
+            0xFF00_0000,
+        ] {
             assert_eq!(hsv_to_argb(argb_to_hsv(colour)), colour);
         }
     }
 
     #[test]
     fn wheel_uses_the_circle_for_hue_and_saturation() {
-        assert_eq!(wheel_colour_at(10.0, 0.0, 0.0, 0.0, 10.0, 1.0), Some(0xFFFF_0000));
-        assert_eq!(wheel_colour_at(0.0, 0.0, 0.0, 0.0, 10.0, 1.0), Some(0xFFFF_FFFF));
-        assert_eq!(wheel_colour_at(11.0, 0.0, 0.0, 0.0, 10.0, 1.0), None);
+        assert_eq!(
+            wheel_colour_at(10.0, 0.0, 0.0, 0.0, 10.0, 1.0),
+            Some(0xFFFF_0000)
+        );
+        assert_eq!(
+            wheel_colour_at(0.0, 0.0, 0.0, 0.0, 10.0, 1.0),
+            Some(0xFFFF_FFFF)
+        );
+        assert_eq!(
+            wheel_colour_at(11.0, 0.0, 0.0, 0.0, 10.0, 1.0),
+            None
+        );
     }
 
     #[test]
