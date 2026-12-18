@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Review-only Gemini agent: proposes patches; never edits the checkout."""
 from __future__ import annotations
-import argparse, json, os, subprocess, sys, urllib.error, urllib.request
+import argparse, json, os, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 OUT = Path("target/gemini-migration-review")
@@ -44,13 +44,26 @@ def request(model, prompt):
             "generationConfig":{"responseMimeType":"application/json","maxOutputTokens":32768}}
     req = urllib.request.Request(f"{API}/{model}:generateContent", data=json.dumps(body).encode(),
         headers={"Content-Type":"application/json","x-goog-api-key":key}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=180) as r:
-            payload = json.loads(r.read().decode())
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"Gemini API HTTP {e.code}: {e.read(1200).decode(errors='replace')}") from None
-    except urllib.error.URLError as e:
-        raise RuntimeError(f"Gemini connection failed: {e.reason}") from None
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(req, timeout=180) as r:
+                payload = json.loads(r.read().decode())
+            break
+        except urllib.error.HTTPError as e:
+            detail = e.read(1200).decode(errors="replace")
+            if e.code in (429, 500, 502, 503, 504) and attempt < 4:
+                delay = min(30, 3 * (2 ** attempt))
+                print(f"Gemini API HTTP {e.code}; retrying in {delay}s (attempt {attempt + 2}/5).", flush=True)
+                time.sleep(delay)
+                continue
+            raise RuntimeError(f"Gemini API HTTP {e.code}: {detail}") from None
+        except urllib.error.URLError as e:
+            if attempt < 4:
+                delay = min(30, 3 * (2 ** attempt))
+                print(f"Gemini connection failed; retrying in {delay}s (attempt {attempt + 2}/5).", flush=True)
+                time.sleep(delay)
+                continue
+            raise RuntimeError(f"Gemini connection failed: {e.reason}") from None
     try:
         return json.loads(payload["candidates"][0]["content"]["parts"][0]["text"])
     except (KeyError, IndexError, TypeError, json.JSONDecodeError):
