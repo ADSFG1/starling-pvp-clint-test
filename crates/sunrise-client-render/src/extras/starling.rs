@@ -82,6 +82,42 @@ impl Extras {
         }
     }
 
+
+    /// Independent text colours for the thirteen PvP HUD widgets, in stable widget order.
+    /// A stored zero means inherit the shared HUD text colour.
+    pub fn pvp_hud_colour(&self, widget: usize) -> Option<u32> {
+        const KEYS: [&str; 13] = [
+            "pvpHudColourArmour", "pvpHudColourEffects", "pvpHudColourHeld",
+            "pvpHudColourPing", "pvpHudColourCoords", "pvpHudColourServer",
+            "pvpHudColourCombo", "pvpHudColourFps", "pvpHudColourCps",
+            "pvpHudColourKeys", "pvpHudColourClock", "pvpHudColourReach",
+            "pvpHudColourSpeed",
+        ];
+        let key = *KEYS.get(widget)?;
+        let value = self.starling_text(key)?;
+        if value == "off" {
+            return Some(0);
+        }
+        u32::from_str_radix(value.trim_start_matches("0x"), 16).ok()
+    }
+
+    /// Sets one widget's independent text colour; zero restores the shared HUD text colour.
+    pub fn set_pvp_hud_colour(&mut self, widget: usize, colour: u32) -> bool {
+        const KEYS: [&str; 13] = [
+            "pvpHudColourArmour", "pvpHudColourEffects", "pvpHudColourHeld",
+            "pvpHudColourPing", "pvpHudColourCoords", "pvpHudColourServer",
+            "pvpHudColourCombo", "pvpHudColourFps", "pvpHudColourCps",
+            "pvpHudColourKeys", "pvpHudColourClock", "pvpHudColourReach",
+            "pvpHudColourSpeed",
+        ];
+        let Some(key) = KEYS.get(widget) else {
+            return false;
+        };
+        let value = if colour == 0 { "off".to_owned() } else { format!("{colour:08X}") };
+        self.set_starling_text(key, &value);
+        true
+    }
+
     /// PvP entity hitboxes, off until enabled in the player's settings.
     pub fn hitboxes_enabled(&self) -> bool {
         self.starling_flag("pvpHitboxesEnabled").unwrap_or(false)
@@ -134,6 +170,39 @@ mod tests {
         assert!(loaded.hitboxes_enabled());
         assert_eq!(loaded.hitbox_colour(), 0xFF12_34AB);
         assert_eq!(loaded.hitbox_target_colour(), 0xFF00_FF80);
+    }
+
+
+    #[test]
+    fn all_pvp_hud_colours_round_trip_independently() {
+        let mut extras = Extras::default();
+        let colours = [
+            0xFF11_2233, 0xFF22_3344, 0xFF33_4455, 0xFF44_5566, 0xFF55_6677,
+            0xFF66_7788, 0xFF77_8899, 0xFF88_99AA, 0xFF99_AABB, 0xFFAA_BBCC,
+            0xFFBB_CCDD, 0xFFCC_DDEE, 0xFFDD_EEFF,
+        ];
+        for (index, colour) in colours.into_iter().enumerate() {
+            assert!(extras.set_pvp_hud_colour(index, colour));
+            assert_eq!(extras.pvp_hud_colour(index), Some(colour));
+        }
+        assert!(!extras.set_pvp_hud_colour(13, 0xFFFF_FFFF));
+        assert_eq!(extras.pvp_hud_colour(13), None);
+        assert!(extras.set_pvp_hud_colour(0, 0));
+        assert_eq!(extras.pvp_hud_colour(0), Some(0));
+        let loaded = Extras::parse(&extras.serialize());
+        assert_eq!(loaded.pvp_hud_colour(0), Some(0));
+        assert_eq!(loaded.pvp_hud_colour(1), Some(0xFF22_3344));
+        assert_eq!(loaded.pvp_hud_colour(12), Some(0xFFDD_EEFF));
+    }
+
+    #[test]
+    fn pvp_hud_colours_keep_unrelated_starling_settings() {
+        let mut extras = Extras::parse("bedrockInventory:false\nfutureSetting:7\n");
+        extras.set_pvp_hud_colour(7, 0xFF12_34AB);
+        let text = extras.serialize();
+        assert!(text.contains("bedrockInventory:false\n"), "{text}");
+        assert!(text.contains("futureSetting:7\n"), "{text}");
+        assert_eq!(Extras::parse(&text).pvp_hud_colour(7), Some(0xFF12_34AB));
     }
 
     #[test]
