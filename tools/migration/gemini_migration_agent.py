@@ -74,10 +74,16 @@ def upstream_candidates(path):
                 candidates.append(candidate)
     return candidates
 
-def request_one(model, prompt):
-    key = os.environ.get("GEMINI_API_KEY")
-    if not key:
-        raise RuntimeError("GEMINI_API_KEY is missing.")
+def configured_api_keys():
+    # Read secrets only from the process environment; never print or persist them.
+    names = ("GEMINI_API_KEY", "GEMINI_API_KEY2", "GEMINI_API_KEY3")
+    keys = [os.environ.get(name, "").strip() for name in names]
+    keys = list(dict.fromkeys(key for key in keys if key))
+    if not keys:
+        raise RuntimeError("No Gemini API key is configured.")
+    return keys
+
+def request_one(model, prompt, key):
     body = {"contents":[{"role":"user","parts":[{"text":SYSTEM + "\n\n" + prompt}]}],
             "generationConfig":{"responseMimeType":"application/json","maxOutputTokens":24576}}
     req = urllib.request.Request(f"{API}/{model}:generateContent", data=json.dumps(body).encode(),
@@ -92,9 +98,12 @@ def request_one(model, prompt):
                 raise RuntimeError(f"{model} returned invalid JSON.") from None
         except urllib.error.HTTPError as e:
             detail = e.read(1200).decode(errors="replace")
-            if e.code in (429, 500, 502, 503, 504) and attempt < 2:
+            if e.code in (400, 401, 403, 429):
+                # A quota-limited or rejected key should not block the remaining keys.
+                raise RuntimeError(f"{model}: key rejected or quota limited (HTTP {e.code}): {detail}") from None
+            if e.code in (500, 502, 503, 504) and attempt < 2:
                 delay = (5, 15, 30)[attempt]
-                print(f"{model}: HTTP {e.code}; retrying in {delay}s ({attempt + 2}/3).", flush=True)
+                print(f"{model}: transient HTTP {e.code}; retrying in {delay}s ({attempt + 2}/3).", flush=True)
                 time.sleep(delay)
                 continue
             raise RuntimeError(f"{model}: HTTP {e.code}: {detail}") from None
@@ -108,14 +117,19 @@ def request_one(model, prompt):
 
 def request(prompt, primary, fallback):
     errors = []
+    keys = configured_api_keys()
     for model in dict.fromkeys((primary, fallback)):
-        try:
-            result, usage = request_one(model, prompt)
-            return result, model, usage
-        except Exception as e:
-            errors.append(str(e))
-            print(f"Model {model} unavailable for this batch: {e}", flush=True)
-    raise RuntimeError("All configured Gemini models failed: " + " | ".join(errors))
+        for key_index, key in enumerate(keys, start=1):
+            try:
+                result, usage = request_one(model, prompt, key)
+                return result, model, usage
+            except Exception as e:
+                errors.append(str(e))
+                print(
+                    f"Gemini model {model}, configured key slot {key_index}/{len(keys)} unavailable: {e}",
+                    flush=True
+                )
+    raise RuntimeError("All configured Gemini model/key combinations failed: " + " | ".join(errors))
 
 def request_cached(prompt, primary, fallback):
     """Reuse an identical successful review across workflow reruns without another API call."""
