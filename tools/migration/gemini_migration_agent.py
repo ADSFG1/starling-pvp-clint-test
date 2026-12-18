@@ -36,6 +36,29 @@ def show(ref, path):
     p = subprocess.run(["git", "show", f"{ref}:{path}"], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     return p.stdout if p.returncode == 0 else None
 
+def upstream_candidates(path):
+    candidates = [path]
+    replacements = (
+        ("crates/horizon-client-render/src/options_ui/draw.rs", "crates/sunrise-client-render/src/options_ui_draw.rs"),
+        ("crates/horizon-client-render/src/options_ui/layout.rs", "crates/sunrise-client-render/src/options_ui_layout.rs"),
+        ("crates/horizon-client-render/src/options_ui/wheel.rs", "crates/sunrise-client-render/src/options_ui_wheel.rs"),
+        ("crates/horizon-client/src/game/interface/", "crates/sunrise-client-gameplay/src/game/interface/"),
+        ("crates/horizon-client/src/game/entities/", "crates/sunrise-client-gameplay/src/game/entities/"),
+        ("crates/horizon-client-render/", "crates/sunrise-client-render/"),
+        ("crates/horizon-client/", "crates/sunrise-client/"),
+        ("crates/horizon-client-core/", "crates/sunrise-client-lib/"),
+        ("crates/horizon-core/", "crates/sunrise-core/"),
+        ("crates/horizon-game/", "crates/sunrise-game/"),
+        ("crates/horizon-", "crates/sunrise-"),
+        ("/assets/horizon/", "/assets/sunrise/"),
+    )
+    for old, new in replacements:
+        if old in path:
+            candidate = path.replace(old, new, 1)
+            if candidate not in candidates:
+                candidates.append(candidate)
+    return candidates
+
 def request(model, prompt):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
@@ -82,10 +105,13 @@ def main():
         raise RuntimeError("No Preview changes found for the selected refs.")
     files, skipped = [], []
     for path in paths:
-        base, preview, upstream = show(a.base, path), show(a.preview, path), show(a.upstream, path)
+        base, preview = show(a.base, path), show(a.preview, path)
         if preview is None:
             skipped.append(path + ": Preview source unavailable")
             continue
+        upstream_path = next((candidate for candidate in upstream_candidates(path)
+                              if show(a.upstream, candidate) is not None), None)
+        upstream = show(a.upstream, upstream_path) if upstream_path else None
         # Large source files are reviewed in aligned line windows rather than silently skipped.
         # Slice reviews are findings-only: Gemini must not emit partial unified diffs that could
         # be mistaken for applicable whole-file patches.
@@ -107,8 +133,8 @@ def main():
             sliced = {k: "\\n".join(v[start:end]) if start < len(v) else "(no lines in this window)"
                       for k, v in sources.items()}
             is_slice = total_lines > end or start > 0 or any(len(v) > 24000 for v in (base or "", preview, upstream or ""))
-            files.append({"path":path,"line_window":[start + 1,end],"slice_review_only":is_slice,
-                          **sliced})
+            files.append({"path":path,"upstream_path":upstream_path or "(no direct equivalent found)",
+                          "line_window":[start + 1,end],"slice_review_only":is_slice,**sliced})
             start = end
     groups = {}
     for item in files:
@@ -134,7 +160,9 @@ def main():
                 "Target official version: " + a.upstream + ". Return the required JSON schema. "
                 "For slice_review_only=true entries, return findings/manual_checks only and NO patches; "
                 "the slices are not safe standalone patch targets. For complete entries, diffs must apply "
-                "to the exact supplied upstream file.\n" + json.dumps(batch, ensure_ascii=False))
+                "to the exact supplied upstream file and the patch path MUST equal upstream_path, not path. "
+                "If upstream_path says no direct equivalent was found, return findings/manual_checks only.\n"
+                + json.dumps(batch, ensure_ascii=False))
             result = request(a.model, prompt)
             if not isinstance(result, dict): raise RuntimeError("Gemini result was not an object.")
             result["batch"] = index
@@ -147,10 +175,14 @@ def main():
         for k, dest in (("findings",findings),("patches",patches),("manual_checks",manual)):
             if isinstance(r.get(k), list): dest.extend(r[k])
     valid = []
+    allowed_patch_paths = {item["upstream_path"] for item in files
+                           if item["upstream_path"] != "(no direct equivalent found)"}
     for p in patches:
-        if isinstance(p,dict) and str(p.get("path","")).startswith(ALLOW) and str(p.get("unified_diff","")).startswith("--- "):
+        if (isinstance(p,dict) and p.get("path") in allowed_patch_paths
+                and str(p.get("unified_diff","")).startswith("--- ")):
             valid.append(p)
-        else: manual.append("Rejected malformed or out-of-scope patch.")
+        else:
+            manual.append("Rejected patch without an exact mapped upstream target path.")
     report = {"model":a.model,"base":a.base,"preview":a.preview,"upstream":a.upstream,
         "files_reviewed":len(files),"batches":len(results),"summaries":summaries,
         "findings":findings,"patches":valid,"manual_checks":manual,"skipped":skipped,
