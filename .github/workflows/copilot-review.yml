@@ -1,37 +1,40 @@
-name: Copilot review
+name: Independent Rust review
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    paths:
+      - 'crates/**/*.rs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'tools/review/independent_pr_review.py'
+      - '.github/workflows/copilot-review.yml'
 permissions:
-  pull-requests: write
+  contents: read
 jobs:
-  request-review:
+  review:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
-      - name: Request independent Copilot code review
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run independent read-only Gemini reviewer
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          response_file="$(mktemp)"
-          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
-            --request POST \
-            --header "Accept: application/vnd.github+json" \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "X-GitHub-Api-Version: 2026-03-10" \
-            "https://api.github.com/repos/$REPOSITORY/pulls/$PR_NUMBER/copilot-code-review" \
-            --data '{}')"
-          if [[ "$status" == "201" ]]; then
-            echo "Copilot code review requested."
-            cat "$response_file"
-          elif [[ "$status" == "409" ]]; then
-            echo "Copilot review is already pending."
-            cat "$response_file"
-          else
-            echo "::error::Copilot review request failed (HTTP $status)."
-            cat "$response_file"
-            exit 1
-          fi
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY2: ${{ secrets.GEMINI_API_KEY2 }}
+          GEMINI_API_KEY3: ${{ secrets.GEMINI_API_KEY3 }}
+          INDEPENDENT_REVIEW_MODEL: gemini-3.1-flash-lite
+        run: python3 tools/review/independent_pr_review.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: independent-rust-review
+          path: target/independent-review/report.json
+          if-no-files-found: warn
+          retention-days: 14
