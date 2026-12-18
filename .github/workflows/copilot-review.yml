@@ -10,6 +10,9 @@ on:
       - '.github/workflows/copilot-review.yml'
 permissions:
   contents: read
+concurrency:
+  group: independent-rust-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
   review:
     runs-on: ubuntu-latest
@@ -18,7 +21,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
+      - name: Fetch the exact PR base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
