@@ -173,10 +173,16 @@ def main():
                 "upstream_preview_diff": upstream_delta
             })
         else:
+            # Send only the intentional Preview delta plus the official target.
+            # This avoids repeating complete BASE and PREVIEW copies in each prompt.
+            preview_changes = diff_refs(a.base, path, a.preview, path, 12) if base is not None else ""
+            if not preview_changes:
+                preview_changes = preview
             files.append({
                 "path": path, "upstream_path": upstream_path,
                 "diff_context_only": False, "slice_review_only": False,
-                "base": base or "(absent)", "preview": preview, "upstream": upstream
+                "preview_changes": preview_changes,
+                "upstream_source": upstream
             })
 
     groups = {}
@@ -231,11 +237,12 @@ def main():
             index += 1
             prompt = (
                 "Category: " + group + ". Review batch " + str(index) + ". Target official version: " + a.upstream + ". "
-                "Return the required JSON schema. For diff_context_only=true entries, the supplied unified diff "
-                "contains the Preview delta and the exact upstream-to-preview context; propose a patch only if "
-                "it can be applied to upstream_path without losing upstream behavior. The patch path MUST equal "
-                "upstream_path, not path. If context is insufficient, return findings/manual_checks only. "
-                "Never return patches for paths not supplied as upstream_path.\n" +
+                "Return the required JSON schema. For normal entries, preview_changes is the exact BASE-to-PREVIEW "
+                "change and upstream_source is the complete official target file; port only the intentional change "
+                "onto upstream_source. For diff_context_only=true entries, use the supplied diffs and propose a "
+                "patch only when official context is sufficient. The patch path MUST equal upstream_path, not path. "
+                "If context is insufficient, return findings/manual_checks only. Never invent missing context or "
+                "return patches for paths not supplied as upstream_path.\n" +
                 json.dumps(batch, ensure_ascii=False)
             )
             try:
