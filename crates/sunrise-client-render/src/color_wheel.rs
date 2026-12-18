@@ -142,10 +142,7 @@ mod tests {
             wheel_colour_at(0.0, 0.0, 0.0, 0.0, 10.0, 1.0),
             Some(0xFFFF_FFFF)
         );
-        assert_eq!(
-            wheel_colour_at(11.0, 0.0, 0.0, 0.0, 10.0, 1.0),
-            None
-        );
+        assert_eq!(wheel_colour_at(11.0, 0.0, 0.0, 0.0, 10.0, 1.0), None);
     }
 
     #[test]
@@ -154,13 +151,19 @@ mod tests {
         let bright = brightness_colour_at(100.0, 5.0, 0.0, 5.0, 100.0, 0.0, 1.0);
         assert_eq!(dark, Some(0xFF00_0000));
         assert_eq!(bright, Some(0xFFFF_0000));
-        assert_eq!(brightness_colour_at(50.0, 20.0, 0.0, 5.0, 100.0, 0.0, 1.0), None);
+        assert_eq!(
+            brightness_colour_at(50.0, 20.0, 0.0, 5.0, 100.0, 0.0, 1.0),
+            None
+        );
     }
 
     #[test]
     fn invalid_pointer_geometry_is_ignored() {
         assert_eq!(wheel_colour_at(f32::NAN, 0.0, 0.0, 0.0, 10.0, 1.0), None);
         assert_eq!(wheel_colour_at(0.0, 0.0, 0.0, 0.0, 0.0, 1.0), None);
-        assert_eq!(brightness_colour_at(1.0, 0.0, 0.0, 0.0, f32::INFINITY, 0.0, 1.0), None);
+        assert_eq!(
+            brightness_colour_at(1.0, 0.0, 0.0, 0.0, f32::INFINITY, 0.0, 1.0),
+            None
+        );
     }
 }
