@@ -1305,7 +1305,7 @@ impl crate::game::ClientGame<'_> {
                 let block_distance_squared = block_delta[0] * block_delta[0]
                     + block_delta[1] * block_delta[1]
                     + block_delta[2] * block_delta[2];
-                block_distance_squared >= distance_squared - 1.0e-6
+                block_distance_squared.sqrt() >= distance - 1.0e-3
             })
         };
         for m in self.common.entities.mobs.iter() {
