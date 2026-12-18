@@ -154,24 +154,23 @@ def main():
 
         large = any(len(s or "") > 24000 for s in (base, preview, upstream))
         if large:
-            base_delta = diff_refs(a.base, path, a.preview, path, 10) if base is not None else ""
-            upstream_delta = diff_refs(a.upstream, upstream_path, a.preview, path, 10)
-            if len(upstream_delta) > 60000:
-                upstream_delta = diff_refs(a.upstream, upstream_path, a.preview, path, 4)
-            if not upstream_delta:
-                skipped.append(path + ": no content delta against the mapped upstream file.")
+            # The only Preview delta is BASE -> PREVIEW. Comparing UPSTREAM -> PREVIEW
+            # also includes unrelated upstream changes and can multiply prompt size.
+            base_delta = diff_refs(a.base, path, a.preview, path, 8) if base is not None else preview
+            if not base_delta:
+                skipped.append(path + ": no Preview-specific delta against the baseline.")
                 continue
-            if len(upstream_delta) > 60000:
+            if len(base_delta) > 50000 or len(upstream) > 50000:
                 manual_port.append({
                     "preview_path": path, "upstream_path": upstream_path,
-                    "reason": "The upstream-to-preview diff is too large or unavailable for a safe patch review; port by focused semantic changes."
+                    "reason": "Large-file review exceeded the safe compact-context limit; split by function or review manually rather than sending a truncated file."
                 })
                 continue
             files.append({
                 "path": path, "upstream_path": upstream_path,
                 "diff_context_only": True, "slice_review_only": False,
-                "base_preview_diff": base_delta[:30000],
-                "upstream_preview_diff": upstream_delta
+                "base_preview_diff": base_delta,
+                "upstream_source": upstream
             })
         else:
             # Send only the intentional Preview delta plus the official target.
@@ -242,8 +241,10 @@ def main():
                 "Category: " + group + ". Review batch " + str(index) + ". Target official version: " + a.upstream + ". "
                 "Return the required JSON schema. For normal entries, preview_changes is the exact BASE-to-PREVIEW "
                 "change and upstream_source is the complete official target file; port only the intentional change "
-                "onto upstream_source. For diff_context_only=true entries, use the supplied diffs and propose a "
-                "patch only when official context is sufficient. The patch path MUST equal upstream_path, not path. "
+                "onto upstream_source. For diff_context_only=true entries, base_preview_diff contains ONLY the "
+                "intentional Preview delta and upstream_source is the complete official target file. Port only that "
+                "delta onto the official source; do not copy unrelated changes. Propose a patch only when context "
+                "is sufficient. The patch path MUST equal upstream_path, not path. "
                 "If context is insufficient, return findings/manual_checks only. Never invent missing context or "
                 "return patches for paths not supplied as upstream_path.\n" +
                 json.dumps(batch, ensure_ascii=False)
