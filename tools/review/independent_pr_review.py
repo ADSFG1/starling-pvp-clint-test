@@ -18,7 +18,7 @@ def api_keys():
 def review(prompt):
     errors = []
     for index, key in enumerate(api_keys(), 1):
-        body = {'contents':[{'role':'user','parts':[{'text':SYSTEM + '\\n\\n' + prompt}]}], 'generationConfig':{'responseMimeType':'application/json','maxOutputTokens':5000}}
+        body = {'contents':[{'role':'user','parts':[{'text':SYSTEM + '\n\n' + prompt}]}], 'generationConfig':{'responseMimeType':'application/json','maxOutputTokens':5000}}
         req = urllib.request.Request(API + '/' + MODEL + ':generateContent', data=json.dumps(body).encode(), headers={'Content-Type':'application/json','x-goog-api-key':key}, method='POST')
         for attempt in range(2):
             try:
@@ -45,7 +45,7 @@ def main():
     if not diff.strip(): report = {'summary':'No Rust source changes in this PR.','findings':[],'usage':{}}
     elif len(diff) > 42000: report = {'summary':'Diff exceeds safe review context; manual review required.','findings':[],'manual_review_required':True,'usage':{}}
     else:
-        result, usage = review('Review this exact Rust diff. PR head: ' + head + '\\n\\n' + diff)
+        result, usage = review('Review this exact Rust diff. PR head: ' + head + '\n\n' + diff)
         if not isinstance(result,dict) or not isinstance(result.get('findings'),list): raise RuntimeError('Invalid reviewer report schema.')
         report = {'summary':str(result.get('summary','')),'findings':result['findings'],'usage':usage,'read_only':True}
     report.update({'head_sha':head,'model':MODEL})
@@ -54,8 +54,8 @@ def main():
     summary = os.getenv('GITHUB_STEP_SUMMARY')
     if summary:
         with open(summary,'a',encoding='utf-8') as out:
-            out.write('# Independent Rust review\\n\\n' + report['summary'] + '\\n\\n')
-            for f in report.get('findings',[]): out.write('- ' + str(f.get('severity','?')) + ' ' + str(f.get('file','?')) + ': ' + str(f.get('title','Finding')) + ' — ' + str(f.get('why','')) + '\\n')
+            out.write('# Independent Rust review\n\n' + report['summary'] + '\n\n')
+            for f in report.get('findings',[]): out.write('- ' + str(f.get('severity','?')) + ' ' + str(f.get('file','?')) + ': ' + str(f.get('title','Finding')) + ' — ' + str(f.get('why','')) + '\n')
     return 0
 if __name__ == '__main__':
     try: sys.exit(main())
