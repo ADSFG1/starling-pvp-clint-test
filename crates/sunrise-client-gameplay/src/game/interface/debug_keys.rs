@@ -27,6 +27,20 @@ use winit::keyboard::KeyCode;
 const YELLOW: u32 = 0xFF_FF55;
 const RED: u32 = 0xFF_5555;
 
+/// Whether the closest point on an entity is in reach and no block hit lies before it.
+/// The block ray is capped at the entity distance, so a hit is an obstruction only when
+/// its distance is meaningfully shorter than the entity's nearest point.
+fn unobstructed_within_reach(entity_distance: f64, reach: f64, block_distance: Option<f64>) -> bool {
+    entity_distance.is_finite()
+        && reach.is_finite()
+        && entity_distance >= 0.0
+        && reach >= 0.0
+        && entity_distance <= reach
+        && block_distance.is_none_or(|block| {
+            block.is_finite() && block >= entity_distance - 1.0e-3
+        })
+}
+
 /// The overlay's CPU name. Reading it can start a process (`reg`, `sysctl`), which the render
 /// thread shouldn't wait for, so [`warm_debug_cpu`] reads it ahead.
 static DEBUG_CPU: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -1284,11 +1298,8 @@ impl crate::game::ClientGame<'_> {
             ];
             let distance_squared = delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2];
             let reach = self.common.entity_reach;
-            if distance_squared > reach * reach {
-                return false;
-            }
             if distance_squared <= 1.0e-8 {
-                return true;
+                return unobstructed_within_reach(0.0, reach, None);
             }
             let distance = distance_squared.sqrt();
             let direction = [
@@ -1296,17 +1307,18 @@ impl crate::game::ClientGame<'_> {
                 delta[1] / distance,
                 delta[2] / distance,
             ];
-            self.clip_ray(eye, direction, distance).is_none_or(|hit| {
+            let block_distance = self.clip_ray(eye, direction, distance).map(|hit| {
                 let block_delta = [
                     hit.point[0] - eye[0],
                     hit.point[1] - eye[1],
                     hit.point[2] - eye[2],
                 ];
-                let block_distance_squared = block_delta[0] * block_delta[0]
+                (block_delta[0] * block_delta[0]
                     + block_delta[1] * block_delta[1]
-                    + block_delta[2] * block_delta[2];
-                block_distance_squared.sqrt() >= distance - 1.0e-3
-            })
+                    + block_delta[2] * block_delta[2])
+                    .sqrt()
+            });
+            unobstructed_within_reach(distance, reach, block_distance)
         };
         for m in self.common.entities.mobs.iter() {
             if m.removed || m.is_invisible() || hide_camera == Some(m.core.id) {
@@ -1815,6 +1827,16 @@ mod tests {
         });
     }
 
+    #[test]
+    fn hitbox_reach_checks_the_entity_distance_against_block_occlusion() {
+        assert!(unobstructed_within_reach(2.0, 3.0, None));
+        assert!(unobstructed_within_reach(2.0, 3.0, Some(2.0)));
+        assert!(unobstructed_within_reach(2.0, 3.0, Some(2.5)));
+        assert!(!unobstructed_within_reach(2.0, 3.0, Some(1.5)));
+        assert!(!unobstructed_within_reach(3.1, 3.0, None));
+        assert!(!unobstructed_within_reach(f64::NAN, 3.0, None));
+        assert!(!unobstructed_within_reach(2.0, f64::INFINITY, None));
+    }
     fn block(x: i32) -> QueryReply {
         QueryReply::Block {
             pos: [x, 64, 0],
