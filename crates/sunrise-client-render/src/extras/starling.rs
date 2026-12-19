@@ -137,6 +137,28 @@ impl Extras {
         true
     }
 
+    /// Whether one of the thirteen PvP HUD sections is enabled.
+    pub fn pvp_hud_enabled(&self, widget: usize) -> Option<bool> {
+        const KEYS: [&str; 13] = [
+            "pvpHudArmour", "pvpHudEffects", "pvpHudHeld", "pvpHudPing",
+            "pvpHudCoords", "pvpHudServer", "pvpHudCombo", "pvpHudFps",
+            "pvpHudCps", "pvpHudKeys", "pvpHudClock", "pvpHudReach", "pvpHudSpeed",
+        ];
+        self.starling_flag(*KEYS.get(widget)?)
+    }
+
+    /// Enables or disables one PvP HUD section; false for an unknown section.
+    pub fn set_pvp_hud_enabled(&mut self, widget: usize, enabled: bool) -> bool {
+        const KEYS: [&str; 13] = [
+            "pvpHudArmour", "pvpHudEffects", "pvpHudHeld", "pvpHudPing",
+            "pvpHudCoords", "pvpHudServer", "pvpHudCombo", "pvpHudFps",
+            "pvpHudCps", "pvpHudKeys", "pvpHudClock", "pvpHudReach", "pvpHudSpeed",
+        ];
+        let Some(key) = KEYS.get(widget) else { return false; };
+        self.set_starling_flag(key, enabled);
+        true
+    }
+
     /// PvP entity hitboxes, off until enabled in the player's settings.
     pub fn hitboxes_enabled(&self) -> bool {
         self.starling_flag("pvpHitboxesEnabled").unwrap_or(false)
