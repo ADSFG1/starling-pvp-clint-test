@@ -337,6 +337,8 @@ pub enum Item {
     ReproKeys,
     WheelCyclesSettings,
     PvpHitboxes,
+    /// One of the thirteen independently enabled PvP HUD sections, by stable widget index.
+    PvpHud(usize),
     Pregen,
     /// Chat options.
     Chat(crate::chat_options::Opt),
@@ -365,6 +367,10 @@ pub fn rows() -> Vec<Result<Item, &'static str>> {
         Ok(Pregen),
         Err("sunrise.extras.header.multiplayer"),
         Ok(PvpHitboxes),
+        Err("sunrise.extras.header.pvp_hud"),
+    ]);
+    rows.extend((0..13).map(|widget| Ok(PvpHud(widget))));
+    rows.extend([
         Err("sunrise.extras.header.sound"),
         Ok(UiSoundReserve),
         Ok(MusicPage),
@@ -390,6 +396,7 @@ impl Item {
             Item::ChatIndicator => "sunrise.extras.chat_indicator",
             Item::WheelCyclesSettings => "sunrise.extras.wheel_cycles_settings",
             Item::PvpHitboxes => "sunrise.extras.pvp_hitboxes",
+            Item::PvpHud(index) => ["sunrise.extras.pvp_hud.armour","sunrise.extras.pvp_hud.effects","sunrise.extras.pvp_hud.held","sunrise.extras.pvp_hud.ping","sunrise.extras.pvp_hud.coords","sunrise.extras.pvp_hud.server","sunrise.extras.pvp_hud.combo","sunrise.extras.pvp_hud.fps","sunrise.extras.pvp_hud.cps","sunrise.extras.pvp_hud.keys","sunrise.extras.pvp_hud.clock","sunrise.extras.pvp_hud.reach","sunrise.extras.pvp_hud.speed"].get(index).copied().unwrap_or("sunrise.extras.pvp_hud.unknown"),
             Item::Pregen => "sunrise.extras.pregen",
             Item::Chat(o) => o.caption_key(),
         }
@@ -410,6 +417,7 @@ impl Item {
             Item::ChatIndicator => "sunrise.extras.chat_indicator.tooltip",
             Item::WheelCyclesSettings => "sunrise.extras.wheel_cycles_list_settings.tooltip",
             Item::PvpHitboxes => "sunrise.extras.pvp_hitboxes.tooltip",
+            Item::PvpHud(_) => "sunrise.extras.pvp_hud.tooltip",
             Item::Pregen => "sunrise.extras.pregen.tooltip",
             Item::Chat(o) => o.description_key(),
         }
@@ -439,6 +447,7 @@ impl Item {
             Item::ReproKeys => "Recording shortcuts",
             Item::WheelCyclesSettings => "Scroll wheel changes settings",
             Item::PvpHitboxes => "PvP hitboxes",
+            Item::PvpHud(index) => ["Armour HUD","Effects HUD","Held item HUD","Ping HUD","Coordinates HUD","Server HUD","Combo HUD","FPS HUD","CPS HUD","Keystrokes HUD","Clock HUD","Reach HUD","Speed HUD"].get(index).copied().unwrap_or("PvP HUD"),
             Item::Pregen => "Chunk pregeneration",
             Item::Chat(o) => o.caption(),
         }
@@ -479,6 +488,7 @@ impl Item {
             Item::PvpHitboxes => {
                 "Shows entity hitboxes in white and highlights mobs or players in red when they are within attack reach and unobstructed."
             }
+            Item::PvpHud(_) => "Shows this information panel on the in-game HUD. Each panel can be enabled independently; display data is connected by the HUD renderer.",
             Item::NoAi => {
                 "Hides and turns off every AI feature: agent control, sunrise-ctl and the MCP servers. The launcher's switch too."
             }
@@ -523,6 +533,7 @@ impl Item {
             Item::ReproKeys => e.repro_keys,
             Item::WheelCyclesSettings => e.wheel_cycles_settings,
             Item::PvpHitboxes => e.hitboxes_enabled(),
+            Item::PvpHud(index) => e.pvp_hud_enabled(index).unwrap_or(false),
             Item::Pregen => e.pregen,
             Item::Chat(o) => o.switch(&e.chat),
             _ => return None,
@@ -553,6 +564,10 @@ impl Item {
             Item::ReproKeys => e.repro_keys = !e.repro_keys,
             Item::WheelCyclesSettings => e.wheel_cycles_settings = !e.wheel_cycles_settings,
             Item::PvpHitboxes => e.set_hitboxes_enabled(!e.hitboxes_enabled()),
+            Item::PvpHud(index) => {
+                let enabled = e.pvp_hud_enabled(index).unwrap_or(false);
+                e.set_pvp_hud_enabled(index, !enabled);
+            },
             Item::Pregen => e.pregen = !e.pregen,
             Item::Chat(o) => o.cycle(&mut e.chat),
             Item::ShaderPackKey => {}
