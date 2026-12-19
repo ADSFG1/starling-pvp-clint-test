@@ -140,9 +140,19 @@ impl Extras {
     /// Whether one of the thirteen PvP HUD sections is enabled.
     pub fn pvp_hud_enabled(&self, widget: usize) -> Option<bool> {
         const KEYS: [&str; 13] = [
-            "pvpHudArmour", "pvpHudEffects", "pvpHudHeld", "pvpHudPing",
-            "pvpHudCoords", "pvpHudServer", "pvpHudCombo", "pvpHudFps",
-            "pvpHudCps", "pvpHudKeys", "pvpHudClock", "pvpHudReach", "pvpHudSpeed",
+            "pvpHudArmour",
+            "pvpHudEffects",
+            "pvpHudHeld",
+            "pvpHudPing",
+            "pvpHudCoords",
+            "pvpHudServer",
+            "pvpHudCombo",
+            "pvpHudFps",
+            "pvpHudCps",
+            "pvpHudKeys",
+            "pvpHudClock",
+            "pvpHudReach",
+            "pvpHudSpeed",
         ];
         self.starling_flag(*KEYS.get(widget)?)
     }
@@ -154,7 +164,9 @@ impl Extras {
             "pvpHudCoords", "pvpHudServer", "pvpHudCombo", "pvpHudFps",
             "pvpHudCps", "pvpHudKeys", "pvpHudClock", "pvpHudReach", "pvpHudSpeed",
         ];
-        let Some(key) = KEYS.get(widget) else { return false; };
+        let Some(key) = KEYS.get(widget) else {
+            return false;
+        };
         self.set_starling_flag(key, enabled);
         true
     }
@@ -195,6 +207,26 @@ impl Extras {
 mod tests {
     use super::super::FILE;
     use super::*;
+
+    #[test]
+    fn all_pvp_hud_sections_default_off_and_persist_independently() {
+        let mut extras = Extras::default();
+        for widget in 0..13 {
+            assert_eq!(extras.pvp_hud_enabled(widget), None);
+        }
+        assert!(!extras.set_pvp_hud_enabled(13, true));
+        for widget in [0, 7, 8, 12] {
+            assert!(extras.set_pvp_hud_enabled(widget, true));
+        }
+        let loaded = Extras::parse(&extras.serialize());
+        for widget in 0..13 {
+            assert_eq!(
+                loaded.pvp_hud_enabled(widget).unwrap_or(false),
+                [0, 7, 8, 12].contains(&widget),
+                "widget {widget}"
+            );
+        }
+    }
 
     #[test]
     fn pvp_hitbox_settings_default_and_persist_independently() {
