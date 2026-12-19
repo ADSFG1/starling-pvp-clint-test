@@ -18,6 +18,8 @@ pub struct Line {
 pub struct Gizmos {
     pub lines: Vec<Line>,
     pub on_top: Vec<Line>,
+    /// Optional ordinary and target colours for entity hitboxes in this frame.
+    pub hitbox_colors: Option<(u32, u32)>,
 }
 
 /// `CommonColors`.
@@ -286,6 +288,19 @@ impl Gizmos {
         living: bool,
         view: (f32, f32),
     ) {
+        self.hitbox_with_target(position, size, eye_height, living, view, false);
+    }
+
+    /// Draws an entity hitbox, using the configured target colour when selected.
+    pub fn hitbox_with_target(
+        &mut self,
+        position: [f64; 3],
+        size: (f32, f32),
+        eye_height: f32,
+        living: bool,
+        view: (f32, f32),
+        targeted: bool,
+    ) {
         let half = f64::from(size.0) / 2.0;
         let min = [position[0] - half, position[1], position[2] - half];
         let max = [
@@ -293,10 +308,10 @@ impl Gizmos {
             position[1] + f64::from(size.1),
             position[2] + half,
         ];
-        self.entity_box(min, max, position, eye_height, living, view);
+        self.entity_box_with_target(min, max, position, eye_height, living, view, targeted);
     }
-    /// The same for an entity whose box is not centred on its position
-    /// (a painting or an item frame): `min` and `max` are the box.
+
+    /// The same for an entity whose box is not centred on its position.
     pub fn entity_box(
         &mut self,
         min: [f64; 3],
@@ -306,14 +321,33 @@ impl Gizmos {
         living: bool,
         view: (f32, f32),
     ) {
-        self.cuboid(min, max, WHITE, STROKE_WIDTH);
+        self.entity_box_with_target(min, max, position, eye_height, living, view, false);
+    }
+
+    /// The same as entity_box, optionally highlighting the whole target box.
+    pub fn entity_box_with_target(
+        &mut self,
+        min: [f64; 3],
+        max: [f64; 3],
+        position: [f64; 3],
+        eye_height: f32,
+        living: bool,
+        view: (f32, f32),
+        targeted: bool,
+    ) {
+        let (ordinary, target) = self.hitbox_colors.unwrap_or((WHITE, RED));
+        let box_color = if targeted { target } else { ordinary };
+        self.cuboid(min, max, box_color, STROKE_WIDTH);
         if living {
             let eye = min[1] + f64::from(eye_height);
             let d = 0.009999999776482582;
+            // Vanilla keeps the eye-level indicator red for ordinary entities;
+            // only an explicitly targeted entity uses the configured target colour.
+            let eye_color = if targeted { target } else { RED };
             self.cuboid(
                 [min[0], eye - d, min[2]],
                 [max[0], eye + d, max[2]],
-                RED,
+                eye_color,
                 STROKE_WIDTH,
             );
         }
@@ -487,6 +521,33 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn targeted_hitbox_uses_the_configured_target_colour() {
+        let mut g = Gizmos {
+            hitbox_colors: Some((WHITE, RED)),
+            ..Default::default()
+        };
+        g.hitbox_with_target([0.5, 64.0, 0.5], (0.6, 1.8), 1.62, true, (0.0, 0.0), true);
+        assert!(g.lines[..24].iter().all(|line| line.color == RED));
+        assert_eq!(g.lines[24].color, BLUE);
+
+        let mut g = Gizmos {
+            hitbox_colors: Some((WHITE, 0xFF00_FF00)),
+            ..Default::default()
+        };
+        g.hitbox_with_target([0.5, 64.0, 0.5], (0.6, 1.8), 1.62, true, (0.0, 0.0), false);
+        assert!(g.lines[..12].iter().all(|line| line.color == WHITE));
+        assert!(g.lines[12..24].iter().all(|line| line.color == RED));
+
+        let mut g = Gizmos {
+            hitbox_colors: Some((WHITE, 0xFF00_FF00)),
+            ..Default::default()
+        };
+        g.hitbox_with_target([0.5, 64.0, 0.5], (0.6, 1.8), 1.62, true, (0.0, 0.0), true);
+        assert!(g.lines[..12].iter().all(|line| line.color == 0xFF00_FF00));
+        assert!(g.lines[12..24].iter().all(|line| line.color == 0xFF00_FF00));
+    }
 
     #[test]
     fn debug_crosshair_is_the_world_axes_ahead_of_the_camera() {
