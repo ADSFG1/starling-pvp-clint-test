@@ -522,7 +522,9 @@ impl Item {
             Item::PvpHitboxes => {
                 "Shows entity hitboxes in white and highlights mobs or players in red when they are within attack reach and unobstructed."
             }
-            Item::PvpHud(_) => "Shows this information panel on the in-game HUD. Each panel can be enabled independently; display data is connected by the HUD renderer.",
+            Item::PvpHud(_) => {
+                "Shows this information panel on the in-game HUD. Each panel can be enabled independently; display data is connected by the HUD renderer."
+            }
             Item::NoAi => {
                 "Hides and turns off every AI feature: agent control, sunrise-ctl and the MCP servers. The launcher's switch too."
             }
