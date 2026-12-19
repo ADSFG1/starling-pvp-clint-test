@@ -154,7 +154,7 @@ impl Extras {
             "pvpHudReach",
             "pvpHudSpeed",
         ];
-        self.starling_flag(*KEYS.get(widget)?)
+        self.starling_flag(KEYS.get(widget)?)
     }
 
     /// Enables or disables one PvP HUD section; false for an unknown section.
