@@ -524,20 +524,26 @@ mod tests {
 
     #[test]
     fn targeted_hitbox_uses_the_configured_target_colour() {
-        let mut g = Gizmos::default();
-        g.hitbox_colors = Some((WHITE, RED));
+        let mut g = Gizmos {
+            hitbox_colors: Some((WHITE, RED)),
+            ..Default::default()
+        };
         g.hitbox_with_target([0.5, 64.0, 0.5], (0.6, 1.8), 1.62, true, (0.0, 0.0), true);
         assert!(g.lines[..24].iter().all(|line| line.color == RED));
         assert_eq!(g.lines[24].color, BLUE);
 
-        let mut g = Gizmos::default();
-        g.hitbox_colors = Some((WHITE, 0xFF00_FF00));
+        let mut g = Gizmos {
+            hitbox_colors: Some((WHITE, 0xFF00_FF00)),
+            ..Default::default()
+        };
         g.hitbox_with_target([0.5, 64.0, 0.5], (0.6, 1.8), 1.62, true, (0.0, 0.0), false);
         assert!(g.lines[..12].iter().all(|line| line.color == WHITE));
         assert!(g.lines[12..24].iter().all(|line| line.color == RED));
 
-        let mut g = Gizmos::default();
-        g.hitbox_colors = Some((WHITE, 0xFF00_FF00));
+        let mut g = Gizmos {
+            hitbox_colors: Some((WHITE, 0xFF00_FF00)),
+            ..Default::default()
+        };
         g.hitbox_with_target([0.5, 64.0, 0.5], (0.6, 1.8), 1.62, true, (0.0, 0.0), true);
         assert!(g.lines[..12].iter().all(|line| line.color == 0xFF00_FF00));
         assert!(g.lines[12..24].iter().all(|line| line.color == 0xFF00_FF00));
