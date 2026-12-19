@@ -160,9 +160,19 @@ impl Extras {
     /// Enables or disables one PvP HUD section; false for an unknown section.
     pub fn set_pvp_hud_enabled(&mut self, widget: usize, enabled: bool) -> bool {
         const KEYS: [&str; 13] = [
-            "pvpHudArmour", "pvpHudEffects", "pvpHudHeld", "pvpHudPing",
-            "pvpHudCoords", "pvpHudServer", "pvpHudCombo", "pvpHudFps",
-            "pvpHudCps", "pvpHudKeys", "pvpHudClock", "pvpHudReach", "pvpHudSpeed",
+            "pvpHudArmour",
+            "pvpHudEffects",
+            "pvpHudHeld",
+            "pvpHudPing",
+            "pvpHudCoords",
+            "pvpHudServer",
+            "pvpHudCombo",
+            "pvpHudFps",
+            "pvpHudCps",
+            "pvpHudKeys",
+            "pvpHudClock",
+            "pvpHudReach",
+            "pvpHudSpeed",
         ];
         let Some(key) = KEYS.get(widget) else {
             return false;
