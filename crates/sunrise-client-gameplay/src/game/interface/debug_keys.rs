@@ -30,15 +30,17 @@ const RED: u32 = 0xFF_5555;
 /// Whether the closest point on an entity is in reach and no block hit lies before it.
 /// The block ray is capped at the entity distance, so a hit is an obstruction only when
 /// its distance is meaningfully shorter than the entity's nearest point.
-fn unobstructed_within_reach(entity_distance: f64, reach: f64, block_distance: Option<f64>) -> bool {
+fn unobstructed_within_reach(
+    entity_distance: f64,
+    reach: f64,
+    block_distance: Option<f64>,
+) -> bool {
     entity_distance.is_finite()
         && reach.is_finite()
         && entity_distance >= 0.0
         && reach >= 0.0
         && entity_distance <= reach
-        && block_distance.is_none_or(|block| {
-            block.is_finite() && block >= entity_distance - 1.0e-3
-        })
+        && block_distance.is_none_or(|block| block.is_finite() && block >= entity_distance - 1.0e-3)
 }
 
 /// The overlay's CPU name. Reading it can start a process (`reg`, `sysctl`), which the render
