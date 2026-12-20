@@ -117,14 +117,7 @@ pub(crate) fn draw_wheel(
         for column in 0..CELLS {
             let x = centre_x - radius + (column as f32 + 0.5) * cell;
             let y = centre_y - radius + (row as f32 + 0.5) * cell;
-            if let Some(colour) = wheel_colour_at(
-                x,
-                y,
-                centre_x,
-                centre_y,
-                radius,
-                brightness,
-            ) {
+            if let Some(colour) = wheel_colour_at(x, y, centre_x, centre_y, radius, brightness) {
                 batch.fill(
                     atlas,
                     centre_x - radius + column as f32 * cell,
