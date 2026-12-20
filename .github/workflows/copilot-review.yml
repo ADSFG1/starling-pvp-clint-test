@@ -1,17 +1,19 @@
 name: Independent Rust review
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    paths:
-      - 'crates/**/*.rs'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'tools/review/independent_pr_review.py'
-      - '.github/workflows/copilot-review.yml'
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Exact PR base commit to compare against
+        required: true
+        type: string
+      head_sha:
+        description: Exact PR head commit to review
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
-  group: independent-rust-review-${{ github.event.pull_request.number }}
+  group: independent-rust-review-manual
   cancel-in-progress: true
 jobs:
   review:
@@ -20,19 +22,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ inputs.head_sha }}
           fetch-depth: 1
       - name: Fetch the exact PR base commit
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
         run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Run independent read-only Gemini reviewer
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
+          HEAD_SHA: ${{ inputs.head_sha }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY2: ${{ secrets.GEMINI_API_KEY2 }}
           GEMINI_API_KEY3: ${{ secrets.GEMINI_API_KEY3 }}
