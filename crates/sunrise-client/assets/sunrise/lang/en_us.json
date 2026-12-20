@@ -343,6 +343,7 @@
   "sunrise.extras.pvp_hud.reach": "Reach HUD",
   "sunrise.extras.pvp_hud.speed": "Speed HUD",
   "sunrise.extras.pvp_hud.tooltip": "Shows this information panel on the in-game HUD. Each panel can be enabled independently; display data is connected by the HUD renderer.",
+  "sunrise.extras.pvp_hud.unknown": "Unknown PvP HUD section",
   "sunrise.extras.own_name_tag": "Own name tag",
   "sunrise.extras.own_name_tag.tooltip": "Shows your name above your head in third person, as other players see it. Hidden when the server hides your team's names or you're invisible.",
   "sunrise.extras.pregen": "Chunk pregeneration",

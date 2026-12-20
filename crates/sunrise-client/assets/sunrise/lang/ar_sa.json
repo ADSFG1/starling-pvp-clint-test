@@ -301,6 +301,7 @@
   "sunrise.extras.pvp_hud.reach": "مؤشر مدى الضرب",
   "sunrise.extras.pvp_hud.speed": "مؤشر السرعة",
   "sunrise.extras.pvp_hud.tooltip": "يعرض لوحة المعلومات هذه على واجهة اللعبة. يمكن تفعيل كل لوحة بشكل مستقل؛ ويجب أن يكون عارض الواجهة موصولًا ببياناتها.",
+  "sunrise.extras.pvp_hud.unknown": "قسم غير معروف من واجهة PvP",
   "sunrise.extras.own_name_tag": "علامة الاسم الخاصة",
   "sunrise.extras.own_name_tag.tooltip": "يظهر اسمك فوق رأسك بصيغة الغائب، كما يراه اللاعبون الآخرون. يكون مخفيًا عندما يخفي الخادم أسماء فريقك أو عندما تكون غير مرئي.",
   "sunrise.extras.pregen": "التوليد المسبق للقطع",
