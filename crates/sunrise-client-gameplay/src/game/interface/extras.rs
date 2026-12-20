@@ -13,6 +13,58 @@ use sunrise_client::{
 pub(in crate::game) struct ExtrasState {
     /// Captured before pre listeners; shared by the draw and post listeners.
     pub(in crate::game) frame_partial_ticks: Option<(f32, f32)>,
+    /// Physical left/right click timestamps used by the optional PvP CPS HUD.
+    left_clicks: std::collections::VecDeque<std::time::Instant>,
+    right_clicks: std::collections::VecDeque<std::time::Instant>,
+}
+
+impl ExtrasState {
+    /// Records one press edge. Releases and held-button frames are not CPS clicks.
+    pub(in crate::game) fn record_cps_click(&mut self, left: bool, now: std::time::Instant) {
+        let samples = if left {
+            &mut self.left_clicks
+        } else {
+            &mut self.right_clicks
+        };
+        samples.push_back(now);
+        Self::trim_cps_samples(samples, now);
+    }
+
+    /// Returns left/right presses in the trailing one-second window.
+    pub(in crate::game) fn cps(&mut self, now: std::time::Instant) -> (usize, usize) {
+        Self::trim_cps_samples(&mut self.left_clicks, now);
+        Self::trim_cps_samples(&mut self.right_clicks, now);
+        (self.left_clicks.len(), self.right_clicks.len())
+    }
+
+    fn trim_cps_samples(
+        samples: &mut std::collections::VecDeque<std::time::Instant>,
+        now: std::time::Instant,
+    ) {
+        while samples
+            .front()
+            .is_some_and(|at| now.checked_duration_since(*at).is_some_and(|age| age >= Duration::from_secs(1)))
+        {
+            samples.pop_front();
+        }
+    }
+}
+
+#[cfg(test)]
+mod cps_tests {
+    use super::*;
+
+    #[test]
+    fn cps_counts_left_and_right_independently_for_one_second() {
+        let start = std::time::Instant::now();
+        let mut state = ExtrasState::default();
+        state.record_cps_click(true, start);
+        state.record_cps_click(false, start + Duration::from_millis(100));
+        state.record_cps_click(true, start + Duration::from_millis(250));
+        assert_eq!(state.cps(start + Duration::from_millis(999)), (2, 1));
+        assert_eq!(state.cps(start + Duration::from_secs(1)), (1, 1));
+        assert_eq!(state.cps(start + Duration::from_secs(2)), (0, 0));
+    }
 }
 
 impl crate::game::ClientGame<'_> {
@@ -30,6 +82,26 @@ impl crate::game::ClientGame<'_> {
     #[sunrise_mod_api_macros::replaceable]
     pub(in crate::game::client_side) fn draw_extras(&mut self, batch: &mut HudBatch) {
         let mut corners = Corners::new(batch.width, batch.height, self.effect_rows_height());
+
+        // PvP CPS is sourced from real left/right press edges, not a placeholder value.
+        if self.client.settings.extras.pvp_hud_enabled(8).unwrap_or(false) {
+            let (left, right) = self.client.extras.cps(std::time::Instant::now());
+            let line = format!("L: {left}  R: {right} CPS");
+            let colour = self
+                .client
+                .settings
+                .extras
+                .pvp_hud_colour(8)
+                .unwrap_or(0xFFFF_FFFF);
+            extras_hud::draw_lines(
+                batch,
+                &self.client.gui.atlas,
+                &mut corners,
+                Corner::BottomLeft,
+                &[(&line, colour)],
+            );
+        }
+
         // The layers crates registered (`sunrise_hooks::hud`): none, no canvas.
         let layers = sunrise_hooks::hud::engine::all();
         if !layers.is_empty() {

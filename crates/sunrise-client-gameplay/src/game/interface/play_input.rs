@@ -473,6 +473,21 @@ impl crate::game::ClientGame<'_> {
     /// A translated mouse mapping (`Left` = attack, `Right` = use, `Middle` = middle pair) while playing.
     #[sunrise_mod_api_macros::replaceable]
     pub fn play_mouse(&mut self, button: MouseButton, pressed: bool) -> Result<()> {
+        // Count press edges (including touch-mapped presses), never releases or held frames.
+        // Synthetic agent input is intentionally excluded from the player's CPS indicator.
+        if pressed && !self.client.synthetic_input.get() {
+            match button {
+                MouseButton::Left => self
+                    .client
+                    .extras
+                    .record_cps_click(true, std::time::Instant::now()),
+                MouseButton::Right => self
+                    .client
+                    .extras
+                    .record_cps_click(false, std::time::Instant::now()),
+                _ => {}
+            }
+        }
         if self.mobile_holds_mouse(button, pressed) {
             return Ok(());
         }
