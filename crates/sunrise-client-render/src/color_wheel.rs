@@ -88,6 +88,56 @@ pub(crate) fn wheel_colour_at(
     }))
 }
 
+/// Draws a continuous HSV wheel into the settings GUI batch.
+///
+/// The wheel is rasterized as a small grid of coloured quads. It is only intended for an open
+/// settings screen, not the per-frame world HUD. The caller owns pointer capture and uses
+/// wheel_colour_at for both press and drag events.
+pub(crate) fn draw_wheel(
+    batch: &mut crate::hud::HudBatch,
+    atlas: &crate::hud::HudAtlas,
+    centre_x: f32,
+    centre_y: f32,
+    radius: f32,
+    brightness: f32,
+) {
+    if ![centre_x, centre_y, radius, brightness]
+        .into_iter()
+        .all(f32::is_finite)
+        || radius <= 0.0
+    {
+        return;
+    }
+
+    // 24 cells across gives a 48-pixel wheel at the usual 2-pixel cell size, without
+    // introducing hundreds of tiny draw calls on every game frame (this is settings-only).
+    const CELLS: i32 = 24;
+    let cell = radius * 2.0 / CELLS as f32;
+    for row in 0..CELLS {
+        for column in 0..CELLS {
+            let x = centre_x - radius + (column as f32 + 0.5) * cell;
+            let y = centre_y - radius + (row as f32 + 0.5) * cell;
+            if let Some(colour) = wheel_colour_at(
+                x,
+                y,
+                centre_x,
+                centre_y,
+                radius,
+                brightness,
+            ) {
+                batch.fill(
+                    atlas,
+                    centre_x - radius + column as f32 * cell,
+                    centre_y - radius + row as f32 * cell,
+                    cell + 0.05,
+                    cell + 0.05,
+                    colour,
+                );
+            }
+        }
+    }
+}
+
 /// Picks brightness from a horizontal strip while preserving hue and saturation.
 pub(crate) fn brightness_colour_at(
     x: f32,
