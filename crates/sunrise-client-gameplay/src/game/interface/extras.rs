@@ -41,10 +41,10 @@ impl ExtrasState {
         samples: &mut std::collections::VecDeque<std::time::Instant>,
         now: std::time::Instant,
     ) {
-        while samples
-            .front()
-            .is_some_and(|at| now.checked_duration_since(*at).is_some_and(|age| age >= Duration::from_secs(1)))
-        {
+        while samples.front().is_some_and(|at| {
+            now.checked_duration_since(*at)
+                .is_some_and(|age| age >= Duration::from_secs(1))
+        }) {
             samples.pop_front();
         }
     }
