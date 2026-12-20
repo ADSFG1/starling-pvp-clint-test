@@ -52,10 +52,250 @@ impl Extras {
     }
 }
 
+impl Extras {
+    fn starling_text(&self, key: &str) -> Option<&str> {
+        let (_, raw) = self.unknown.iter().rev().find(|(k, _)| k == key)?;
+        Some(raw.split_once(':')?.1.trim())
+    }
+
+    fn set_starling_text(&mut self, key: &str, value: &str) {
+        let line = format!("{key}:{value}\n");
+        match self.unknown.iter().position(|(k, _)| k == key) {
+            Some(at) => {
+                self.unknown[at].1 = line;
+                let mut seen = 0;
+                self.unknown.retain(|(k, _)| {
+                    k != key || {
+                        seen += 1;
+                        seen == 1
+                    }
+                });
+            }
+            None => {
+                if let Some((_, last)) = self.unknown.last_mut()
+                    && !last.ends_with('\n')
+                {
+                    last.push('\n');
+                }
+                self.unknown.push((key.to_owned(), line));
+            }
+        }
+    }
+
+    /// Independent text colours for the thirteen PvP HUD widgets, in stable widget order.
+    /// A stored zero means inherit the shared HUD text colour.
+    pub fn pvp_hud_colour(&self, widget: usize) -> Option<u32> {
+        const KEYS: [&str; 13] = [
+            "pvpHudColourArmour",
+            "pvpHudColourEffects",
+            "pvpHudColourHeld",
+            "pvpHudColourPing",
+            "pvpHudColourCoords",
+            "pvpHudColourServer",
+            "pvpHudColourCombo",
+            "pvpHudColourFps",
+            "pvpHudColourCps",
+            "pvpHudColourKeys",
+            "pvpHudColourClock",
+            "pvpHudColourReach",
+            "pvpHudColourSpeed",
+        ];
+        let key = *KEYS.get(widget)?;
+        let value = self.starling_text(key)?;
+        if value == "off" {
+            return Some(0);
+        }
+        u32::from_str_radix(value.trim_start_matches("0x"), 16).ok()
+    }
+
+    /// Sets one widget's independent text colour; zero restores the shared HUD text colour.
+    pub fn set_pvp_hud_colour(&mut self, widget: usize, colour: u32) -> bool {
+        const KEYS: [&str; 13] = [
+            "pvpHudColourArmour",
+            "pvpHudColourEffects",
+            "pvpHudColourHeld",
+            "pvpHudColourPing",
+            "pvpHudColourCoords",
+            "pvpHudColourServer",
+            "pvpHudColourCombo",
+            "pvpHudColourFps",
+            "pvpHudColourCps",
+            "pvpHudColourKeys",
+            "pvpHudColourClock",
+            "pvpHudColourReach",
+            "pvpHudColourSpeed",
+        ];
+        let Some(key) = KEYS.get(widget) else {
+            return false;
+        };
+        let value = if colour == 0 {
+            "off".to_owned()
+        } else {
+            format!("{colour:08X}")
+        };
+        self.set_starling_text(key, &value);
+        true
+    }
+
+    /// Whether one of the thirteen PvP HUD sections is enabled.
+    pub fn pvp_hud_enabled(&self, widget: usize) -> Option<bool> {
+        const KEYS: [&str; 13] = [
+            "pvpHudArmour",
+            "pvpHudEffects",
+            "pvpHudHeld",
+            "pvpHudPing",
+            "pvpHudCoords",
+            "pvpHudServer",
+            "pvpHudCombo",
+            "pvpHudFps",
+            "pvpHudCps",
+            "pvpHudKeys",
+            "pvpHudClock",
+            "pvpHudReach",
+            "pvpHudSpeed",
+        ];
+        self.starling_flag(KEYS.get(widget)?)
+    }
+
+    /// Enables or disables one PvP HUD section; false for an unknown section.
+    pub fn set_pvp_hud_enabled(&mut self, widget: usize, enabled: bool) -> bool {
+        const KEYS: [&str; 13] = [
+            "pvpHudArmour",
+            "pvpHudEffects",
+            "pvpHudHeld",
+            "pvpHudPing",
+            "pvpHudCoords",
+            "pvpHudServer",
+            "pvpHudCombo",
+            "pvpHudFps",
+            "pvpHudCps",
+            "pvpHudKeys",
+            "pvpHudClock",
+            "pvpHudReach",
+            "pvpHudSpeed",
+        ];
+        let Some(key) = KEYS.get(widget) else {
+            return false;
+        };
+        self.set_starling_flag(key, enabled);
+        true
+    }
+
+    /// PvP entity hitboxes, off until enabled in the player's settings.
+    pub fn hitboxes_enabled(&self) -> bool {
+        self.starling_flag("pvpHitboxesEnabled").unwrap_or(false)
+    }
+
+    pub fn set_hitboxes_enabled(&mut self, enabled: bool) {
+        self.set_starling_flag("pvpHitboxesEnabled", enabled);
+    }
+
+    /// Ordinary entity-hitbox colour in ARGB format.
+    pub fn hitbox_colour(&self) -> u32 {
+        self.starling_text("pvpHitboxColour")
+            .and_then(|value| u32::from_str_radix(value.trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0xFFFF_FFFF)
+    }
+
+    pub fn set_hitbox_colour(&mut self, colour: u32) {
+        self.set_starling_text("pvpHitboxColour", &format!("{colour:08X}"));
+    }
+
+    /// Highlight colour for a mob or player inside attack reach and not occluded by a block.
+    pub fn hitbox_target_colour(&self) -> u32 {
+        self.starling_text("pvpHitboxTargetColour")
+            .and_then(|value| u32::from_str_radix(value.trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0xFFFF_0000)
+    }
+
+    pub fn set_hitbox_target_colour(&mut self, colour: u32) {
+        self.set_starling_text("pvpHitboxTargetColour", &format!("{colour:08X}"));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::FILE;
     use super::*;
+
+    #[test]
+    fn all_pvp_hud_sections_default_off_and_persist_independently() {
+        let mut extras = Extras::default();
+        for widget in 0..13 {
+            assert_eq!(extras.pvp_hud_enabled(widget), None);
+        }
+        assert!(!extras.set_pvp_hud_enabled(13, true));
+        for widget in [0, 7, 8, 12] {
+            assert!(extras.set_pvp_hud_enabled(widget, true));
+        }
+        let loaded = Extras::parse(&extras.serialize());
+        for widget in 0..13 {
+            assert_eq!(
+                loaded.pvp_hud_enabled(widget).unwrap_or(false),
+                [0, 7, 8, 12].contains(&widget),
+                "widget {widget}"
+            );
+        }
+    }
+
+    #[test]
+    fn pvp_hitbox_settings_default_and_persist_independently() {
+        let mut extras = Extras::default();
+        assert!(!extras.hitboxes_enabled());
+        assert_eq!(extras.hitbox_colour(), 0xFFFF_FFFF);
+        assert_eq!(extras.hitbox_target_colour(), 0xFFFF_0000);
+
+        extras.set_hitboxes_enabled(true);
+        extras.set_hitbox_colour(0xFF12_34AB);
+        extras.set_hitbox_target_colour(0xFF00_FF80);
+        let serialized = extras.serialize();
+        let loaded = Extras::parse(&serialized);
+        assert!(loaded.hitboxes_enabled());
+        assert_eq!(loaded.hitbox_colour(), 0xFF12_34AB);
+        assert_eq!(loaded.hitbox_target_colour(), 0xFF00_FF80);
+    }
+
+    #[test]
+    fn all_pvp_hud_colours_round_trip_independently() {
+        let mut extras = Extras::default();
+        let colours = [
+            0xFF11_2233,
+            0xFF22_3344,
+            0xFF33_4455,
+            0xFF44_5566,
+            0xFF55_6677,
+            0xFF66_7788,
+            0xFF77_8899,
+            0xFF88_99AA,
+            0xFF99_AABB,
+            0xFFAA_BBCC,
+            0xFFBB_CCDD,
+            0xFFCC_DDEE,
+            0xFFDD_EEFF,
+        ];
+        for (index, colour) in colours.into_iter().enumerate() {
+            assert!(extras.set_pvp_hud_colour(index, colour));
+            assert_eq!(extras.pvp_hud_colour(index), Some(colour));
+        }
+        assert!(!extras.set_pvp_hud_colour(13, 0xFFFF_FFFF));
+        assert_eq!(extras.pvp_hud_colour(13), None);
+        assert!(extras.set_pvp_hud_colour(0, 0));
+        assert_eq!(extras.pvp_hud_colour(0), Some(0));
+        let loaded = Extras::parse(&extras.serialize());
+        assert_eq!(loaded.pvp_hud_colour(0), Some(0));
+        assert_eq!(loaded.pvp_hud_colour(1), Some(0xFF22_3344));
+        assert_eq!(loaded.pvp_hud_colour(12), Some(0xFFDD_EEFF));
+    }
+
+    #[test]
+    fn pvp_hud_colours_keep_unrelated_starling_settings() {
+        let mut extras = Extras::parse("bedrockInventory:false\nfutureSetting:7\n");
+        extras.set_pvp_hud_colour(7, 0xFF12_34AB);
+        let text = extras.serialize();
+        assert!(text.contains("bedrockInventory:false\n"), "{text}");
+        assert!(text.contains("futureSetting:7\n"), "{text}");
+        assert_eq!(Extras::parse(&text).pvp_hud_colour(7), Some(0xFF12_34AB));
+    }
 
     #[test]
     fn bedrock_inventory_is_on_until_turned_off() {

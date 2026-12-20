@@ -1,0 +1,49 @@
+name: Independent Rust review
+on:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Exact PR base commit to compare against
+        required: true
+        type: string
+      head_sha:
+        description: Exact PR head commit to review
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: independent-rust-review-manual
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.head_sha }}
+          fetch-depth: 1
+      - name: Fetch the exact PR base commit
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
+        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run independent read-only Gemini reviewer
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY2: ${{ secrets.GEMINI_API_KEY2 }}
+          GEMINI_API_KEY3: ${{ secrets.GEMINI_API_KEY3 }}
+          INDEPENDENT_REVIEW_MODEL: gemini-3.1-flash-lite
+        run: python3 tools/review/independent_pr_review.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: independent-rust-review
+          path: target/independent-review/report.json
+          if-no-files-found: warn
+          retention-days: 14
