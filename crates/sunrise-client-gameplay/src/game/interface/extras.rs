@@ -83,15 +83,60 @@ impl crate::game::ClientGame<'_> {
     pub(in crate::game::client_side) fn draw_extras(&mut self, batch: &mut HudBatch) {
         let mut corners = Corners::new(batch.width, batch.height, self.effect_rows_height());
 
-        // PvP CPS is sourced from real left/right press edges, not a placeholder value.
+        // Each built-in PvP panel is sourced from live client/world state. A panel that
+        // lacks a real data source is deliberately left out rather than filled with a dummy.
+        let mut panels: Vec<(usize, String)> = Vec::new();
+
         if self.client.settings.extras.pvp_hud_enabled(8).unwrap_or(false) {
             let (left, right) = self.client.extras.cps(std::time::Instant::now());
-            let line = format!("L: {left}  R: {right} CPS");
+            panels.push((8, format!("L: {left}  R: {right} CPS")));
+        }
+        if self.client.settings.extras.pvp_hud_enabled(7).unwrap_or(false) {
+            panels.push((7, format!("FPS: {:.0}", self.client.fps)));
+        }
+        if self.client.settings.extras.pvp_hud_enabled(4).unwrap_or(false)
+            && let Some(player) = self.common.player.as_ref()
+        {
+            panels.push((
+                4,
+                format!(
+                    "XYZ: {:.1} {:.1} {:.1}",
+                    player.position.x, player.position.y, player.position.z
+                ),
+            ));
+        }
+        if self.client.settings.extras.pvp_hud_enabled(12).unwrap_or(false)
+            && let Some(player) = self.common.player.as_ref()
+        {
+            let velocity = &player.velocity;
+            let speed = (velocity.x * velocity.x
+                + velocity.y * velocity.y
+                + velocity.z * velocity.z)
+                .sqrt();
+            panels.push((12, format!("Speed: {:.2} m/s", speed)));
+        }
+        if self.client.settings.extras.pvp_hud_enabled(10).unwrap_or(false) {
+            // Minecraft's day clock is measured in ticks; display the in-world time.
+            let ticks = self.common.world.day_time.rem_euclid(24_000);
+            let minutes = (ticks / 1_000 + 6) % 24;
+            let seconds = (ticks % 1_000) * 60 / 1_000;
+            panels.push((10, format!("World: {minutes:02}:{seconds:02}")));
+        }
+        if self.client.settings.extras.pvp_hud_enabled(1).unwrap_or(false)
+            && self.client.screen == Screen::Playing
+        {
+            panels.push((
+                1,
+                format!("Effects: {}", self.common.potions.effects.list.len()),
+            ));
+        }
+
+        for (widget, line) in panels {
             let colour = self
                 .client
                 .settings
                 .extras
-                .pvp_hud_colour(8)
+                .pvp_hud_colour(widget)
                 .unwrap_or(0xFFFF_FFFF);
             extras_hud::draw_lines(
                 batch,
