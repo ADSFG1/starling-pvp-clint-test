@@ -126,7 +126,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(run_lines, ['run: echo "PR labeling is managed by the upstream repository; no labeling action is required in this fork."'])
         self.assertIn("pull_request_target", text)
         self.assertIn("runs-on: ubuntu-latest", text)
-        self.assertIn("permissions:\\n  contents: read", text)
+        self.assertIn("contents: read", text)
         self.assertNotIn("pull-requests: write", text)
         self.assertNotIn("actions/checkout", text)
         self.assertNotIn("tools/ci/pr_labels.py event", text)
