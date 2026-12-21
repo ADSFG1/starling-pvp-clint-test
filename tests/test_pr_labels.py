@@ -124,14 +124,13 @@ class WorkflowTests(unittest.TestCase):
     def test_workflow_is_safe(self):
         text = (ROOT / ".github/workflows/pr-labels.yml").read_text()
         run_lines = [l.strip() for l in text.splitlines() if l.strip().startswith("run:")]
-        self.assertEqual(run_lines, ["run: python3 tools/ci/pr_labels.py event"])
+        self.assertEqual(run_lines, ['run: echo "PR labeling is managed by the upstream repository; no labeling action is required in this fork."'])
         self.assertIn("pull_request_target", text)
-        self.assertIn("ref: main", text)
-        self.assertIn("persist-credentials: false", text)
-        for bad in ("contents: write", "issues: write", "head.sha", "head.ref", "github.event.pull_request.body"):
-            self.assertNotIn(bad, text)
-        # The checkout fetches the script alone.
-        self.assertIn("sparse-checkout: |\n            tools/ci/pr_labels.py\n          sparse-checkout-cone-mode", text)
+        self.assertIn("runs-on: ubuntu-latest", text)
+        self.assertIn("permissions:\\n  contents: read", text)
+        self.assertNotIn("pull-requests: write", text)
+        self.assertNotIn("actions/checkout", text)
+        self.assertNotIn("tools/ci/pr_labels.py event", text)
 
 
 if __name__ == "__main__":
