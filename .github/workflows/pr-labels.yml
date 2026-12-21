@@ -37,3 +37,5 @@ jobs:
       - name: Skip upstream-only labeling in downstream fork
         if: github.repository != 'horizon-rust/horizon'
         run: echo "PR labeling is managed by the upstream repository; no labeling action is required in this fork."
+
+# Trigger PR workflow against the corrected base-branch workflow.
