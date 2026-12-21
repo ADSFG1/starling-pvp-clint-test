@@ -1,5 +1,5 @@
 name: pr labels
-# Mirror of the base-branch fix; the PR target workflow is loaded from the base branch.
+# Mirror of the default-branch fix; the PR target workflow is loaded from the base branch.
 # This repository is a downstream fork. Keep upstream-only label automation
 # restricted to horizon-rust/horizon; downstream runs finish cleanly without
 # trying to check out the upstream-only labeling script.
