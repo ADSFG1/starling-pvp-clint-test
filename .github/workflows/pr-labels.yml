@@ -1,6 +1,6 @@
 name: pr labels
-# Pull-request labeling is an upstream-only automation. In downstream forks,
-# complete the workflow with a harmless skip instead of excluding the only job.
+# This fork does not carry the upstream-only PR labeling script or labels.
+# Run a harmless job so pull_request_target checks do not fail at startup.
 on:
   pull_request_target:
     types: [opened, reopened, synchronize, edited, ready_for_review]
@@ -8,30 +8,8 @@ permissions:
   contents: read
 jobs:
   label:
-    if: github.event.action != 'edited' || github.event.changes.body != null
-    # Only the upstream repository may use the Horizon self-hosted runner.
-    # Forks always use GitHub-hosted runners for the no-op step below.
-    runs-on: ${{ github.repository == 'horizon-rust/horizon' && vars.SELF_HOSTED_CI != 'off' && fromJSON('["self-hosted", "linux", "horizon-light"]') || 'ubuntu-latest' }}
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
-      - name: Check out upstream labeling script
-        if: github.repository == 'horizon-rust/horizon'
-        uses: actions/checkout@v7
-        with:
-          ref: main
-          persist-credentials: false
-          sparse-checkout: |
-            tools/ci/pr_labels.py
-          sparse-checkout-cone-mode: false
-      - name: Label pull request
-        if: github.repository == 'horizon-rust/horizon'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: python3 tools/ci/pr_labels.py event
       - name: Skip upstream-only labeling in downstream fork
-        if: github.repository != 'horizon-rust/horizon'
         run: echo "PR labeling is managed by the upstream repository; no labeling action is required in this fork."
