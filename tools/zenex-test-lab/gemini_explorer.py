@@ -174,6 +174,11 @@ def main():
         controls_map = json.loads(controls_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         controls_map = {"controls": [], "calibration_status": "unavailable"}
+    reference_path = Path(__file__).with_name("gemini-control-reference.md")
+    try:
+        control_reference = reference_path.read_text(encoding="utf-8")[:9000]
+    except OSError:
+        control_reference = "Reference unavailable: observe screenshots, never guess coordinates, and stop if uncertain."
     calibrated_controls = {
         item["id"]: item for item in controls_map.get("controls", [])
         if item.get("status") == "calibrated" and item.get("x") is not None and item.get("y") is not None
@@ -289,6 +294,7 @@ def main():
         checkpoint["last_request_fingerprint"] = request_fingerprint
         attempts = int(memory["attempts"].get(skill_id, 0))
         prompt = (
+            "Persistent control reference (follow its recovery rules):\\n" + control_reference + "\\n" +
             "You are following Zenex's staged control curriculum. Do ONLY this one skill now. "
             "Current stage: " + stage["title"] + ". Skill: " + skill_id + ". Goal: " + skill["goal"] +
             ". Success condition: " + skill["success"] + ". Attempt: " + str(attempts + 1) +
