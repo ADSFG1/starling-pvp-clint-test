@@ -21,6 +21,14 @@ jobs:
       - name: Checkout exact Zenex lab commit
         uses: actions/checkout@v4
 
+      - name: Restore resumable Gemini test checkpoint
+        uses: actions/cache@v4
+        with:
+          path: .zenex-progress
+          key: zenex-progress-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            zenex-progress-${{ github.ref_name }}-
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -70,6 +78,17 @@ jobs:
           script: |
             python tools/zenex-test-lab/capture_emulator.py --apk-dir target/android --out "$RUNNER_TEMP/zenex-evidence"
 
+      - name: Gemini visual exploration with quota-aware model handoff
+        if: always()
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY2: ${{ secrets.GEMINI_API_KEY2 }}
+          GEMINI_API_KEY3: ${{ secrets.GEMINI_API_KEY3 }}
+        run: |
+          python tools/zenex-test-lab/gemini_explorer.py \\
+            --out "$RUNNER_TEMP/zenex-evidence" \\
+            --progress .zenex-progress/checkpoint.json
+
       - name: Upload APK and emulator evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -78,5 +97,6 @@ jobs:
           path: |
             target/android/*.apk
             ${{ runner.temp }}/zenex-evidence/
+            .zenex-progress/
           if-no-files-found: warn
           retention-days: 14
