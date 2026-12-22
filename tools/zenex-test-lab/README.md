@@ -38,3 +38,10 @@ The explorer uses a compact instruction and per-step brief, caps generated outpu
 ## Superflat world fixture
 
 `world-fixture-plan.json` records the intended 26.3 world without fabricating save files. The repository's native creation path supports the Flat preset, the default plains layers (bedrock, dirt, grass), Creative mode, and cheats enabled by Creative unless explicitly toggled off. The actual world must be created through the game's own Create New World flow and verified in the Select World list. The creative inventory depends on the real resource-backed `creative-inventory.json` catalog. The current APK-only CI job has no user-owned Minecraft resources, so world creation and inventory validation remain BLOCKED until those resources are available. Existing saves remain untouched; the existing ZIP backup operation is available if a backup becomes necessary.
+
+
+## Persistent staged control learning
+
+`control-curriculum.json` defines a progressive curriculum: observe screens → basic navigation → settings → world menus → simple in-world touch → gameplay basics → compound scenarios. Gemini is assigned one skill at a time and cannot skip prerequisites. The checkpoint stores semantic learned skills, attempts, stage position, evidence screenshots, and token usage across workflow runs. A skill is marked learned only when Gemini reports visible evidence and, for actions, a fresh emulator capture confirms a screen transition. Observation skills do not require an artificial tap.
+
+Raw taps and swipes from an earlier emulator session are never replayed on a fresh emulator. Coordinates remain separate in `controls-map.json` and are usable only after real screenshot calibration. In-world stages remain locked until a real test world is explicitly verified. The curriculum file is validated by CI.
