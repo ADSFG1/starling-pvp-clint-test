@@ -33,3 +33,8 @@ The first run is a compatibility experiment. If the emulator cannot satisfy the 
 ## Gemini token budget
 
 The explorer uses a compact instruction and per-step brief, caps generated output at 640 tokens, limits a pass to 16 decisions, and records prompt/candidate/total token usage. The emulator capture profile targets 720x1280 at 280 dpi to reduce image-token cost while keeping approximately the Pixel 2 logical viewport. Exact duplicate screenshots stop exploration before another API request. The report preserves the current model/key slot, cursor, completed steps, findings, unresolved items, evidence paths, commit SHA, and cumulative token counts. API-key failures, quota exhaustion, model-not-found responses, and transient service/network errors are tracked separately for safer fallback.
+
+
+## Superflat world fixture
+
+`world-fixture-plan.json` records the intended 26.3 world without fabricating save files. The repository's native creation path supports the Flat preset, the default plains layers (bedrock, dirt, grass), Creative mode, and cheats enabled by Creative unless explicitly toggled off. The actual world must be created through the game's own Create New World flow and verified in the Select World list. The creative inventory depends on the real resource-backed `creative-inventory.json` catalog. The current APK-only CI job has no user-owned Minecraft resources, so world creation and inventory validation remain BLOCKED until those resources are available. Existing saves remain untouched; the existing ZIP backup operation is available if a backup becomes necessary.
