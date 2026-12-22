@@ -1,0 +1,82 @@
+name: Zenex Android test lab
+
+on:
+  push:
+    branches:
+      - test-lab/zenex-android-gemini
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zenex-android-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-emulator-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout exact Zenex lab commit
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up JDK required by the Android packager
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install pinned Android SDK, build tools and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Install the pinned Rust toolchain and x86_64 Android target
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal --component rust-src --target x86_64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      - name: Restore Rust build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: zenex-lab-x86_64
+          cache-on-failure: true
+
+      - name: Build the Preview APK for the emulator ABI
+        env:
+          ABI: x86_64
+        run: |
+          python packaging/android/build_apk.py --abi "$ABI" --profile quick --preview
+          mkdir -p "$RUNNER_TEMP/zenex-evidence"
+          find target/android -maxdepth 1 -type f -name '*.apk' -print -exec sha256sum {} \; | tee "$RUNNER_TEMP/zenex-evidence/apk-build.txt"
+
+      - name: Boot Android emulator and capture a real runtime smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            python tools/zenex-test-lab/capture_emulator.py --apk-dir target/android --out "$RUNNER_TEMP/zenex-evidence"
+
+      - name: Upload APK and emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenex-android-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            target/android/*.apk
+            ${{ runner.temp }}/zenex-evidence/
+          if-no-files-found: warn
+          retention-days: 14
