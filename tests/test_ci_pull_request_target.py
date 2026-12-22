@@ -19,9 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # The only file the repository's Actions policy still allows to use pull_request_target; change it with the policy.
 POLICY_FILES = {"cancel-on-close.yml"}
 # A pull request's code, by name: its head commit or branch, its merge commit, or its refs.
-PULL_REQUEST_CODE = re.compile(r"pull_request\\.head\\.(sha|ref)\\b|github\\.head_ref\\b|merge_commit_sha|refs/pull/|"
-                               r"\\bpull/(\\d+|\\$\\{\\{[^}]*\\}\\})/(head|merge)\\b")
-SWITCHES_TREE = re.compile(r"\\bgit\\s+(checkout|switch|worktree|reset\\s+--hard|restore)\\b|\\bgh\\s+pr\\s+checkout\\b")
+PULL_REQUEST_CODE = re.compile(r"pull_request\.head\.(sha|ref)\b|github\.head_ref\b|merge_commit_sha|refs/pull/|"
+                               r"\bpull/(\d+|\$\{\{[^}]*\}\})/(head|merge)\b")
+SWITCHES_TREE = re.compile(r"\bgit\s+(checkout|switch|worktree|reset\s+--hard|restore)\b|\bgh\s+pr\s+checkout\b")
 
 
 def pull_request_target_jobs():
