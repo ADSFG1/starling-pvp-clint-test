@@ -1,0 +1,33 @@
+{
+  "schema": "zenex-test-plan-v1",
+  "client": "Zenex",
+  "source": "PR #13 head commit",
+  "evidence_policy": {
+    "real_emulator_capture": "EMULATOR_CAPTURE",
+    "real_physical_device_capture": "REAL_DEVICE",
+    "generated_illustration": "AI_MOCKUP_NOT_RUNTIME_EVIDENCE",
+    "never_promote_mockups_to_runtime_evidence": true
+  },
+  "test_groups": [
+    {
+      "id": "android-launcher-smoke",
+      "status": "automated-first-pass",
+      "checks": ["apk-build", "emulator-boot", "apk-install", "launcher-start", "process-alive", "screenshot", "logcat"]
+    },
+    {
+      "id": "game-world-and-rendering",
+      "status": "blocked-until-fixture",
+      "reason": "A valid user-owned Minecraft installation, required game assets, and a prepared test world are not part of the repository or CI artifact."
+    },
+    {
+      "id": "interactive-client-ui",
+      "status": "pending-emulator-compatibility",
+      "checks": ["navigation", "settings", "touch-tap", "touch-drag", "scroll", "arabic-english-layout"]
+    },
+    {
+      "id": "pvp-and-hud-runtime",
+      "status": "pending-game-world-fixture",
+      "checks": ["hitbox-rendering", "target-colour", "reach-and-occlusion", "all-hud-panels", "persistence", "restart"]
+    }
+  ]
+}
