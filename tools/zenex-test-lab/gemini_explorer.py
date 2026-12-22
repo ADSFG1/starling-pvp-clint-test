@@ -176,9 +176,14 @@ def main():
         controls_map = {"controls": [], "calibration_status": "unavailable"}
     reference_path = Path(__file__).with_name("gemini-control-reference.md")
     try:
-        control_reference = reference_path.read_text(encoding="utf-8")[:9000]
+        reference_text = reference_path.read_text(encoding="utf-8")
+        recovery_start = reference_text.find("## Recovery when unsure or an action fails")
+        recovery_end = reference_text.find("\n## ", recovery_start + 1)
+        control_reference_recovery = (reference_text[recovery_start:recovery_end]
+            if recovery_start >= 0 and recovery_end > recovery_start else
+            "Stop, re-observe the screenshot, never guess coordinates, and mark unresolved if still uncertain.")
     except OSError:
-        control_reference = "Reference unavailable: observe screenshots, never guess coordinates, and stop if uncertain."
+        control_reference_recovery = "Stop, re-observe the screenshot, never guess coordinates, and mark unresolved if still uncertain."
     calibrated_controls = {
         item["id"]: item for item in controls_map.get("controls", [])
         if item.get("status") == "calibrated" and item.get("x") is not None and item.get("y") is not None
@@ -294,7 +299,8 @@ def main():
         checkpoint["last_request_fingerprint"] = request_fingerprint
         attempts = int(memory["attempts"].get(skill_id, 0))
         prompt = (
-            "Persistent control reference (follow its recovery rules):\n" + control_reference + "\n" +
+            "Control handbook: tools/zenex-test-lab/gemini-control-reference.md. Never guess coordinates. " +
+            ("Recovery rules for a repeated or uncertain skill: " + control_reference_recovery + "\n" if attempts > 0 else "") +
             "You are following Zenex's staged control curriculum. Do ONLY this one skill now. "
             "Current stage: " + stage["title"] + ". Skill: " + skill_id + ". Goal: " + skill["goal"] +
             ". Success condition: " + skill["success"] + ". Attempt: " + str(attempts + 1) +
