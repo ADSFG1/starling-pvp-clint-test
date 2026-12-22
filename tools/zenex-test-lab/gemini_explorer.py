@@ -63,7 +63,7 @@ def list_models(key: str):
     ordered += sorted(m for m in models if m not in ordered)
     return ordered
 
-def gemini_call(image_path: Path, prompt: str, key_list: list[str], model_list: list[str], checkpoint: dict):
+def gemini_call(image_path: Path, prompt: str, key_list: list[tuple[int, str]], model_list: list[str], checkpoint: dict):
     raw = image_path.read_bytes()
     image_b64 = base64.b64encode(raw).decode("ascii")
     errors = checkpoint.setdefault("api_errors", [])
@@ -252,6 +252,8 @@ def main():
             if blocked:
                 continue
             for item in stage.get("skills", []):
+                if item.get("automation") == "manual_only":
+                    continue
                 if learned.get(item["id"], {}).get("status") != "learned":
                     memory["last_stage"] = stage["id"]
                     return stage, item
@@ -283,8 +285,15 @@ def main():
             shot.write_bytes(raw.stdout)
         stage, skill = select_skill()
         if skill is None:
-            checkpoint["status"] = "CURRICULUM_COMPLETE_OR_WAITING_FOR_WORLD"
-            checkpoint["last_note"] = "All currently unlocked control-learning skills are learned; harder stages remain gated."
+            checkpoint["status"] = "CURRICULUM_WAITING_FOR_MANUAL_OR_WORLD"
+            checkpoint["manual_only_skills"] = [
+                item["id"] for stage_item in stages for item in stage_item.get("skills", [])
+                if item.get("automation") == "manual_only"
+            ]
+            checkpoint["last_note"] = (
+                "No automated skill is currently available; remaining manual-only skills and "
+                "world-gated stages are left unattempted."
+            )
             save_json(progress, checkpoint)
             break
         skill_id = skill["id"]
