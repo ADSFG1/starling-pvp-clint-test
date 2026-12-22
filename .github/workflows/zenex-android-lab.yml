@@ -167,7 +167,7 @@ jobs:
             --apk-dir target/android --out "$OUT"
 
       - name: Gemini visual exploration with quota-aware model handoff
-        if: always()
+        if: success()
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY2: ${{ secrets.GEMINI_API_KEY2 }}
