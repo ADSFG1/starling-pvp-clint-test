@@ -49,9 +49,10 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Install pinned Android SDK, build tools and NDK
+      - name: Install pinned Android SDK, emulator and NDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "emulator" "system-images;android-35;google_apis;x86_64" \
             "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
@@ -75,17 +76,95 @@ jobs:
           find target/android -maxdepth 1 -type f -name '*.apk' -print -exec sha256sum {} \; | tee "$RUNNER_TEMP/zenex-evidence/apk-build.txt"
 
       - name: Boot Android emulator and capture a real runtime smoke test
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          disable-animations: true
-          script: |
-            python tools/zenex-test-lab/capture_emulator.py --apk-dir target/android --out "$RUNNER_TEMP/zenex-evidence"
+        env:
+          ANDROID_SERIAL: emulator-5554
+        run: |
+          set -Eeuo pipefail
+          OUT="$RUNNER_TEMP/zenex-evidence"
+          mkdir -p "$OUT"
+          EMULATOR_LOG="$OUT/emulator-boot.log"
+          AVD_NAME="zenex-zenex-ci"
+          EMULATOR_PID=""
+          cleanup() {
+            adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            if [ -n "$EMULATOR_PID" ]; then
+              kill "$EMULATOR_PID" >/dev/null 2>&1 || true
+              wait "$EMULATOR_PID" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+
+          echo "Runner diagnostics:"
+          uname -a
+          df -h "$RUNNER_TEMP" "$ANDROID_HOME"
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "KVM is available; using hardware acceleration."
+            ACCEL_ARGS=(-accel on)
+          else
+            echo "KVM is unavailable; using software CPU emulation."
+            ACCEL_ARGS=(-accel off)
+          fi
+
+          echo "Creating AVD..."
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
+            --force -n "$AVD_NAME" -k "system-images;android-35;google_apis;x86_64" -d pixel_2
+
+          echo "Starting emulator; boot log: $EMULATOR_LOG"
+          "$ANDROID_HOME/emulator/emulator" -avd "$AVD_NAME" -port 5554 \
+            -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim \
+            -no-metrics "${ACCEL_ARGS[@]}" >"$EMULATOR_LOG" 2>&1 &
+          EMULATOR_PID=$!
+          adb start-server
+
+          DEVICE_SEEN=0
+          for attempt in $(seq 1 120); do
+            if adb devices | grep -q '^emulator-5554[[:space:]]'; then
+              DEVICE_SEEN=1
+              break
+            fi
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "Emulator process exited before ADB detected it."
+              tail -n 250 "$EMULATOR_LOG" || true
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$DEVICE_SEEN" -ne 1 ]; then
+            echo "ADB did not detect emulator-5554 within 240 seconds."
+            adb devices -l || true
+            tail -n 250 "$EMULATOR_LOG" || true
+            exit 1
+          fi
+
+          echo "Waiting for Android boot completion..."
+          adb -s emulator-5554 wait-for-device
+          BOOTED=0
+          for attempt in $(seq 1 180); do
+            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+              BOOTED=1
+              break
+            fi
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "Emulator process exited during boot."
+              tail -n 250 "$EMULATOR_LOG" || true
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$BOOTED" -ne 1 ]; then
+            echo "Android did not finish booting within 360 seconds."
+            adb devices -l || true
+            adb -s emulator-5554 logcat -d -t 300 2>/dev/null > "$OUT/emulator-boot-logcat.txt" || true
+            tail -n 250 "$EMULATOR_LOG" || true
+            exit 1
+          fi
+
+          adb -s emulator-5554 shell settings put global window_animation_scale 0.0
+          adb -s emulator-5554 shell settings put global transition_animation_scale 0.0
+          adb -s emulator-5554 shell settings put global animator_duration_scale 0.0
+          echo "Emulator boot completed; starting Zenex capture."
+          python tools/zenex-test-lab/capture_emulator.py \
+            --apk-dir target/android --out "$OUT"
 
       - name: Gemini visual exploration with quota-aware model handoff
         if: always()
