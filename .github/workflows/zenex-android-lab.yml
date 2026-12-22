@@ -136,7 +136,7 @@ jobs:
           # GitHub-hosted runners may lack KVM. The Android emulator requires an explicit opt-in
           # before it will use its TCG software CPU backend when hardware acceleration is unavailable.
           ANDROID_I_WANT_MY_TCG=yes "$ANDROID_HOME/emulator/emulator" -avd "$AVD_NAME" -port 5554 \
-            -no-window -gpu swiftshader_indirect -feature -Vulkan -memory 1536 -cores 2 -no-snapshot -no-snapshot-save -noaudio -no-boot-anim \
+            -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim \
             -no-metrics "${ACCEL_ARGS[@]}" >"$EMULATOR_LOG" 2>&1 &
           EMULATOR_PID=$!
           adb start-server
@@ -164,8 +164,9 @@ jobs:
           echo "Waiting for Android boot completion..."
           adb -s emulator-5554 wait-for-device
           BOOTED=0
-          for attempt in $(seq 1 180); do
-            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+          BOOT_DEADLINE=$((SECONDS + 420))
+          while [ "$SECONDS" -lt "$BOOT_DEADLINE" ]; do
+            if timeout 12s adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx "1"; then
               BOOTED=1
               break
             fi
@@ -174,7 +175,7 @@ jobs:
               tail -n 250 "$EMULATOR_LOG" || true
               exit 1
             fi
-            sleep 2
+            sleep 3
           done
           if [ "$BOOTED" -ne 1 ]; then
             echo "Android did not finish booting within 360 seconds."
