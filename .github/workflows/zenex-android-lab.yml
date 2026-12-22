@@ -87,6 +87,10 @@ jobs:
           mkdir -p "$OUT"
           EMULATOR_LOG="$OUT/emulator-boot.log"
           AVD_NAME="zenex-zenex-ci"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user-home"
+          export ANDROID_SDK_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           EMULATOR_PID=""
           cleanup() {
             adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
@@ -110,7 +114,13 @@ jobs:
 
           echo "Creating AVD..."
           printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
-            --force -n "$AVD_NAME" -k "system-images;android-35;google_apis;x86_64" -d pixel_2
+            --force -n "$AVD_NAME" -k "system-images;android-35;google_apis;x86_64" \
+            -d pixel_2 --path "$ANDROID_AVD_HOME/$AVD_NAME.avd"
+          echo "AVD files:"
+          ls -la "$ANDROID_AVD_HOME"
+          test -s "$ANDROID_AVD_HOME/$AVD_NAME.ini"
+          test -s "$ANDROID_AVD_HOME/$AVD_NAME.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx "$AVD_NAME"
 
           echo "Starting emulator; boot log: $EMULATOR_LOG"
           "$ANDROID_HOME/emulator/emulator" -avd "$AVD_NAME" -port 5554 \
