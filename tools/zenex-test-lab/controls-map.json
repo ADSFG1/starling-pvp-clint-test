@@ -1,0 +1,171 @@
+{
+  "schema": "zenex-controls-map-v1",
+  "client": "Zenex",
+  "calibration_status": "needs_emulator_calibration",
+  "coordinate_space": "screenshot_pixels",
+  "display_profile": {
+    "width": 720,
+    "height": 1280,
+    "density_dpi": 280,
+    "source": "capture_emulator.py; verify from evidence.json"
+  },
+  "calibration_rules": [
+    "Never invent or extrapolate coordinates.",
+    "Populate x/y only from a real EMULATOR_CAPTURE screenshot at the matching resolution.",
+    "Recalibrate after resolution, density, orientation, UI scale, or control-layout changes.",
+    "Keep separate screen profiles for title UI and in-world HUD.",
+    "Unknown controls remain null and must not be tapped by the agent."
+  ],
+  "controls": [
+    {
+      "id": "main_play",
+      "screen": "title",
+      "purpose": "Open saved worlds",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "world_create",
+      "screen": "world_list",
+      "purpose": "Open new-world setup",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "settings",
+      "screen": "title",
+      "purpose": "Open settings",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "settings_language",
+      "screen": "settings",
+      "purpose": "Open language settings",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "settings_accessibility",
+      "screen": "settings",
+      "purpose": "Open accessibility settings",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "settings_pvp_hud",
+      "screen": "settings",
+      "purpose": "Open PvP and HUD settings if visible",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "back",
+      "screen": "any",
+      "purpose": "Return to previous screen",
+      "action": "back",
+      "x": null,
+      "y": null,
+      "status": "system_key"
+    },
+    {
+      "id": "world_pause",
+      "screen": "in_world",
+      "purpose": "Open pause menu",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "movement_stick",
+      "screen": "in_world",
+      "purpose": "Move player",
+      "action": "drag",
+      "x": null,
+      "y": null,
+      "x2": null,
+      "y2": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "camera_look",
+      "screen": "in_world",
+      "purpose": "Rotate camera",
+      "action": "drag",
+      "x": null,
+      "y": null,
+      "x2": null,
+      "y2": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "jump",
+      "screen": "in_world",
+      "purpose": "Jump",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "sneak",
+      "screen": "in_world",
+      "purpose": "Toggle or hold sneak",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "attack",
+      "screen": "in_world",
+      "purpose": "Attack",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "use",
+      "screen": "in_world",
+      "purpose": "Use or interact",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "inventory",
+      "screen": "in_world",
+      "purpose": "Open inventory",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    },
+    {
+      "id": "chat",
+      "screen": "in_world",
+      "purpose": "Open chat",
+      "action": "tap",
+      "x": null,
+      "y": null,
+      "status": "uncalibrated"
+    }
+  ],
+  "calibration_evidence": null,
+  "updated_at": "pending_first_real_emulator_capture"
+}
