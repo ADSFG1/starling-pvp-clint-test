@@ -360,7 +360,11 @@ impl Game<'_> {
                     };
                     let text = pvp_hud::durability(*damage, *max, mode).unwrap_or_default();
                     let mut line = Line::new(Icon::Armour(i as u8), text, &width);
-                    line.colour = pvp_hud::durability_colour(*damage, *max);
+                    line.colour = if hud.text_colours[pvp_hud::WidgetId::Armour.index()] == 0 {
+                        pvp_hud::durability_colour(*damage, *max)
+                    } else {
+                        hud.text_colours[pvp_hud::WidgetId::Armour.index()]
+                    };
                     lines.push(line);
                 }
             });
@@ -663,10 +667,24 @@ impl Game<'_> {
             };
             let place = layout.get(id);
             if let Some(rect) = self.widget_rect(corners, place, corner, size, screen) {
-                let widget_style = match id {
+                let base_widget_style = match id {
                     W::Fps => &fps_style,
                     W::Cps => &cps_style,
                     _ => &style,
+                };
+                let custom_widget_style = Style {
+                    background: base_widget_style.background,
+                    text: if hud.text_colours[id.index()] == 0 {
+                        base_widget_style.text
+                    } else {
+                        hud.text_colours[id.index()]
+                    },
+                    shadow: base_widget_style.shadow,
+                };
+                let widget_style = if hud.text_colours[id.index()] == 0 {
+                    base_widget_style
+                } else {
+                    &custom_widget_style
                 };
                 self.paint_widget(batch, rect, lines, size, widget_style);
                 boxes.push((id, rect));

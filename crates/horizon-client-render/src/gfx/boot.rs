@@ -47,6 +47,25 @@ pub struct BootRenderer {
     /// frame presented, as `Renderer` does. This is the renderer that opens the device now, so a
     /// driver that dies opening it or in its first submit still sends the next start to OpenGL ES.
     start_marker: Option<std::path::PathBuf>,
+    egui_context: egui::Context,
+    egui_renderer: Option<egui_wgpu::Renderer>,
+    egui_enabled: bool,
+    egui_menu_open: bool,
+    egui_orb_position: egui::Pos2,
+    egui_events: Vec<egui::Event>,
+    egui_category: usize,
+    egui_feature: usize,
+    egui_search: String,
+    egui_feature_enabled: [[bool; 6]; 6],
+    /// Independent preview colors for each feature (category, feature).
+    egui_feature_colors: [[egui::Color32; 6]; 6],
+    /// The highlighted target uses a separate color from ordinary hitboxes.
+    egui_hitbox_target_color: egui::Color32,
+    egui_cps_mode: usize,
+    egui_ui_scale: usize,
+    egui_language: usize,
+    egui_switch_to_classic: bool,
+    egui_pending_free: Vec<egui::TextureId>,
 }
 
 /// What the boot screen draws with, made again when the menu bundle replaces the boot atlas.
@@ -106,6 +125,66 @@ impl Drawing {
     }
 }
 
+/// Draw an interactive HSV color wheel. Angle selects hue; distance from the
+/// centre selects saturation, while the slider controls brightness.
+fn feature_color_wheel(ui: &mut egui::Ui, color: &mut egui::Color32) {
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(136.0, 136.0), egui::Sense::click_and_drag());
+    let center = rect.center();
+    let radius = rect.width().min(rect.height()) * 0.46;
+    let mut hsv: egui::ecolor::Hsva = (*color).into();
+
+    if (response.clicked() || response.dragged())
+        && let Some(pointer) = response.interact_pointer_pos()
+    {
+        let delta = pointer - center;
+        let distance = delta.length().min(radius);
+        hsv.h = delta.y.atan2(delta.x).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
+        hsv.s = (distance / radius).clamp(0.0, 1.0);
+        *color = hsv.into();
+    }
+
+    let painter = ui.painter();
+    const RINGS: usize = 6;
+    const SECTORS: usize = 24;
+    for ring in 0..RINGS {
+        let inner = radius * ring as f32 / RINGS as f32;
+        let outer = radius * (ring + 1) as f32 / RINGS as f32;
+        for sector in 0..SECTORS {
+            let a0 = std::f32::consts::TAU * sector as f32 / SECTORS as f32;
+            let a1 = std::f32::consts::TAU * (sector + 1) as f32 / SECTORS as f32;
+            let hue = (a0 + a1) * 0.5 / std::f32::consts::TAU;
+            let saturation = ((inner + outer) * 0.5 / radius).clamp(0.0, 1.0);
+            let fill: egui::Color32 = egui::ecolor::Hsva::new(hue, saturation, hsv.v, 1.0).into();
+            let point = |r: f32, a: f32| center + egui::vec2(a.cos() * r, a.sin() * r);
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    point(inner, a0),
+                    point(outer, a0),
+                    point(outer, a1),
+                    point(inner, a1),
+                ],
+                fill,
+                egui::Stroke::NONE,
+            ));
+        }
+    }
+    painter.circle_stroke(center, radius, egui::Stroke::new(1.0, egui::Color32::WHITE));
+    let marker_angle = hsv.h * std::f32::consts::TAU;
+    let marker = center + egui::vec2(marker_angle.cos(), marker_angle.sin()) * hsv.s * radius;
+    painter.circle_filled(marker, 5.0, egui::Color32::WHITE);
+    painter.circle_stroke(marker, 6.5, egui::Stroke::new(1.5, egui::Color32::BLACK));
+
+    let mut brightness = hsv.v;
+    if ui
+        .add(egui::Slider::new(&mut brightness, 0.1..=1.0).text("Brightness"))
+        .changed()
+    {
+        hsv.v = brightness;
+        *color = hsv.into();
+    }
+}
+
 impl BootRenderer {
     /// Opens the device for the window and builds the two pipelines the loading screen draws
     /// with. `atlas` is the boot screen's HUD atlas (the menu bundle's, once it has come);
@@ -142,6 +221,7 @@ impl BootRenderer {
         } = Drawing::new(&device, &queue, config.format, gl, atlas, faces)?;
         let depth = super::Renderer::depth(&device, &config);
         let uploads = upload::Uploads::new(&device);
+        let egui_context = egui::Context::default();
         Ok(Self {
             instance,
             adapter,
@@ -159,7 +239,97 @@ impl BootRenderer {
             textures,
             detached: false,
             start_marker: None,
+            egui_context,
+            egui_renderer: None,
+            egui_enabled: false,
+            egui_menu_open: false,
+            egui_orb_position: egui::pos2(18.0, 150.0),
+            egui_events: Vec::new(),
+            egui_category: 0,
+            egui_feature: 0,
+            egui_search: String::new(),
+            egui_feature_enabled: [[false; 6]; 6],
+            egui_feature_colors: [[egui::Color32::WHITE; 6]; 6],
+            egui_hitbox_target_color: egui::Color32::RED,
+            egui_cps_mode: 0,
+            egui_ui_scale: 0,
+            egui_language: 0,
+            egui_switch_to_classic: false,
+            egui_pending_free: Vec::new(),
         })
+    }
+
+    /// Enable the optional egui launcher overlay without creating another surface or window.
+    pub fn set_egui_enabled(&mut self, enabled: bool) {
+        if enabled && self.egui_renderer.is_none() {
+            self.egui_renderer = Some(egui_wgpu::Renderer::new(
+                &self.device,
+                self.config.format,
+                egui_wgpu::RendererOptions::default(),
+            ));
+        }
+        if enabled && !self.egui_enabled {
+            self.egui_menu_open = true;
+        }
+        if !enabled {
+            self.egui_menu_open = false;
+            self.egui_events.clear();
+        }
+        self.egui_enabled = enabled;
+    }
+
+    pub fn egui_pointer_moved(&mut self, x: f32, y: f32) {
+        if self.egui_enabled {
+            let scale = self.window.scale_factor() as f32;
+            self.egui_events
+                .push(egui::Event::PointerMoved(egui::pos2(x / scale, y / scale)));
+        }
+    }
+
+    pub fn egui_pointer_button(&mut self, x: f32, y: f32, pressed: bool) {
+        if self.egui_enabled {
+            let scale = self.window.scale_factor() as f32;
+            self.egui_events.push(egui::Event::PointerButton {
+                pos: egui::pos2(x / scale, y / scale),
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::default(),
+            });
+        }
+    }
+
+    pub fn egui_scroll(&mut self, y: f32) {
+        if self.egui_enabled {
+            self.egui_events.push(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, y / self.window.scale_factor() as f32),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+                modifiers: egui::Modifiers::default(),
+            });
+        }
+    }
+
+    pub fn egui_text(&mut self, text: &str) {
+        if self.egui_enabled && !text.is_empty() {
+            self.egui_events.push(egui::Event::Text(text.to_owned()));
+        }
+    }
+
+    pub fn egui_backspace(&mut self) {
+        if self.egui_enabled {
+            self.egui_events.push(egui::Event::Key {
+                key: egui::Key::Backspace,
+                physical_key: Some(egui::Key::Backspace),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            });
+        }
+    }
+
+    pub fn take_egui_classic_request(&mut self) -> bool {
+        std::mem::take(&mut self.egui_switch_to_classic)
     }
 
     /// Removes `marker` (`graphics::RENDERER_MARKER`) once a frame has been presented, as
@@ -337,8 +507,447 @@ impl BootRenderer {
             0..batch.vertices.len() as u32,
             None,
         );
+
+        let callback_buffers = if self.egui_enabled {
+            let size = [self.config.width, self.config.height];
+            let scale = self.window.scale_factor() as f32;
+            self.egui_context.set_pixels_per_point(scale);
+            let raw_input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(size[0] as f32 / scale, size[1] as f32 / scale),
+                )),
+                events: std::mem::take(&mut self.egui_events),
+                ..Default::default()
+            };
+            let output = self.egui_context.run_ui(raw_input, |ui| {
+                let ctx = ui.ctx().clone();
+                let mut visuals = egui::Visuals::dark();
+                visuals.override_text_color = Some(egui::Color32::from_rgb(220, 226, 248));
+                visuals.selection.bg_fill = egui::Color32::from_rgb(0, 74, 92);
+                visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(17, 28, 43);
+                visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(25, 50, 68);
+                visuals.widgets.active.bg_fill = egui::Color32::from_rgb(0, 90, 112);
+                ctx.set_visuals(visuals);
+
+                // Keep the existing Horizon screen visible. The panel is only drawn after
+                // the player opens the floating orb.
+                if self.egui_menu_open {
+                    let screen = ctx.content_rect();
+                    // Keep the panel inside the available viewport, including portrait phones.
+                    let panel_size = egui::vec2(
+                        (screen.width() - 24.0)
+                            .clamp(200.0, 920.0)
+                            .min(screen.width()),
+                        (screen.height() - 24.0)
+                            .clamp(180.0, 620.0)
+                            .min(screen.height()),
+                    );
+                    let compact = screen.width() < 640.0;
+                    egui::Area::new(egui::Id::unique("starling-beta-panel"))
+                        .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+                        .order(egui::Order::Middle)
+                        .show(&ctx, |ui| {
+                            egui::Frame::new()
+                                .fill(egui::Color32::from_rgb(7, 14, 29))
+                                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0, 212, 255)))
+                                .corner_radius(14)
+                                .inner_margin(egui::Margin::same(12))
+                                .show(ui, |ui| {
+                                    ui.set_min_size(panel_size);
+                                    ui.set_max_size(panel_size);
+                                    ui.horizontal(|ui| {
+                                        ui.heading("STARLING PREVIEW");
+                                        ui.label("PvP CONTROL CENTER • BETA");
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| {
+                                                if ui.button("×").clicked() {
+                                                    self.egui_menu_open = false;
+                                                }
+                                                if ui.button("Classic UI").clicked() {
+                                                    self.egui_switch_to_classic = true;
+                                                    self.egui_menu_open = false;
+                                                }
+                                            },
+                                        );
+                                    });
+                                    ui.separator();
+                                    let categories = [
+                                        "Combat", "Player", "Movement", "Visuals", "HUD", "Settings",
+                                    ];
+                                    let feature_sets: [&[&str]; 6] = [
+                                        &["Hitboxes"],
+                                        &["Fullbright"],
+                                        &["No active options"],
+                                        &["Clear Water", "Clear Lava", "Lower Fire"],
+                                        &["FPS", "Ping", "Coordinates", "Keystrokes", "Reach", "CPS"],
+                                        &["General Settings", "Theme Selection", "Floating Orb"],
+                                    ];
+                                    let category = self.egui_category.min(categories.len() - 1);
+                                    let features = feature_sets[category];
+                                    let selected_index = self.egui_feature.min(features.len() - 1);
+                                    let selected_feature = features[selected_index];
+                                    let search = self.egui_search.to_lowercase();
+
+                                    if compact {
+                                        // Portrait phones use stacked selectors instead of
+                                        // squeezing three desktop columns into a narrow screen.
+                                        ui.heading("Categories");
+                                        ui.horizontal_wrapped(|ui| {
+                                            for (index, label) in categories.iter().enumerate() {
+                                                if ui
+                                                    .selectable_label(
+                                                        self.egui_category == index,
+                                                        *label,
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    self.egui_category = index;
+                                                    self.egui_feature = 0;
+                                                }
+                                            }
+                                        });
+                                        ui.separator();
+                                        ui.heading("Features");
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut self.egui_search)
+                                                .hint_text("Search features...")
+                                                .desired_width(f32::INFINITY),
+                                        );
+                                        ui.horizontal_wrapped(|ui| {
+                                            for (index, label) in features.iter().enumerate() {
+                                                if !search.is_empty()
+                                                    && !label.to_lowercase().contains(&search)
+                                                {
+                                                    continue;
+                                                }
+                                                if ui
+                                                    .selectable_label(
+                                                        self.egui_feature == index,
+                                                        format!("{label} • BETA"),
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    self.egui_feature = index;
+                                                }
+                                            }
+                                        });
+                                        ui.separator();
+                                        ui.heading("Feature settings");
+                                        ui.label(format!("{selected_feature} • BETA"));
+                                        if category == 5 {
+                                            if selected_index == 0 {
+                                                ui.label("Interface scale");
+                                                ui.radio_value(
+                                                    &mut self.egui_ui_scale,
+                                                    0,
+                                                    "Compact",
+                                                );
+                                                ui.radio_value(
+                                                    &mut self.egui_ui_scale,
+                                                    1,
+                                                    "Comfortable",
+                                                );
+                                            } else if selected_index == 1 {
+                                                ui.label("Theme selection");
+                                                ui.radio_value(&mut self.egui_language, 0, "Starling Dark");
+                                                ui.radio_value(&mut self.egui_language, 1, "Custom Dark");
+                                                ui.radio_value(&mut self.egui_language, 2, "Custom Light");
+                                            } else {
+                                                ui.label("Floating orb");
+                                                ui.checkbox(&mut self.egui_feature_enabled[5][2], "Show orb");
+                                            }
+                                        } else if category == 2 {
+                                            ui.label("No movement modules are available in this build.");
+                                        } else {
+                                            ui.checkbox(
+                                                &mut self.egui_feature_enabled[category]
+                                                    [selected_index],
+                                                "Enabled",
+                                            );
+                                            ui.separator();
+                                            if selected_feature == "Hitboxes" {
+                                                ui.label("Default hitbox color");
+                                                feature_color_wheel(
+                                                    ui,
+                                                    &mut self.egui_feature_colors[category]
+                                                        [selected_index],
+                                                );
+                                                ui.label("Target highlight color");
+                                                feature_color_wheel(
+                                                    ui,
+                                                    &mut self.egui_hitbox_target_color,
+                                                );
+                                            } else {
+                                                ui.label("Feature color");
+                                                feature_color_wheel(
+                                                    ui,
+                                                    &mut self.egui_feature_colors[category]
+                                                        [selected_index],
+                                                );
+                                            }
+                                            if selected_feature == "CPS" {
+                                                ui.label("Count clicks");
+                                                ui.radio_value(
+                                                    &mut self.egui_cps_mode,
+                                                    0,
+                                                    "Attack only",
+                                                );
+                                                ui.radio_value(
+                                                    &mut self.egui_cps_mode,
+                                                    1,
+                                                    "Attack + Build",
+                                                );
+                                            }
+                                        }
+                                        ui.label("Beta interface preview");
+                                        ui.label("Controls are preview-only in this build.");
+                                    } else {
+                                        ui.columns(3, |columns| {
+                                            columns[0].heading("Categories");
+                                            egui::ScrollArea::vertical().show(
+                                                &mut columns[0],
+                                                |ui| {
+                                                    for (index, label) in
+                                                        categories.iter().enumerate()
+                                                    {
+                                                        if ui
+                                                            .selectable_label(
+                                                                self.egui_category == index,
+                                                                *label,
+                                                            )
+                                                            .clicked()
+                                                        {
+                                                            self.egui_category = index;
+                                                            self.egui_feature = 0;
+                                                        }
+                                                    }
+                                                },
+                                            );
+
+                                            columns[1].heading("Features");
+                                            columns[1].add(
+                                                egui::TextEdit::singleline(&mut self.egui_search)
+                                                    .hint_text("Search features...")
+                                                    .desired_width(f32::INFINITY),
+                                            );
+                                            egui::ScrollArea::vertical().show(
+                                                &mut columns[1],
+                                                |ui| {
+                                                    for (index, label) in
+                                                        features.iter().enumerate()
+                                                    {
+                                                        if !search.is_empty()
+                                                            && !label.to_lowercase().contains(&search)
+                                                        {
+                                                            continue;
+                                                        }
+                                                        if ui
+                                                            .selectable_label(
+                                                                self.egui_feature == index,
+                                                                format!("{label} • BETA"),
+                                                            )
+                                                            .clicked()
+                                                        {
+                                                            self.egui_feature = index;
+                                                        }
+                                                    }
+                                                },
+                                            );
+
+                                            columns[2].heading("Feature settings");
+                                            egui::ScrollArea::vertical().show(
+                                                &mut columns[2],
+                                                |ui| {
+                                                    ui.label(format!("{selected_feature} • BETA"));
+                                                    if category == 5 {
+                                                        if selected_index == 0 {
+                                                            ui.label("Interface scale");
+                                                            ui.radio_value(
+                                                                &mut self.egui_ui_scale,
+                                                                0,
+                                                                "Compact",
+                                                            );
+                                                            ui.radio_value(
+                                                                &mut self.egui_ui_scale,
+                                                                1,
+                                                                "Comfortable",
+                                                            );
+                                                        } else if selected_index == 1 {
+                                                            ui.label("Theme selection");
+                                                            ui.radio_value(&mut self.egui_language, 0, "Starling Dark");
+                                                            ui.radio_value(&mut self.egui_language, 1, "Custom Dark");
+                                                            ui.radio_value(&mut self.egui_language, 2, "Custom Light");
+                                                        } else {
+                                                            ui.label("Floating orb");
+                                                            ui.checkbox(&mut self.egui_feature_enabled[5][2], "Show orb");
+                                                        }
+                                                    } else if category == 2 {
+                                                        ui.label("No movement modules are available in this build.");
+                                                    } else {
+                                                        ui.checkbox(
+                                                            &mut self.egui_feature_enabled
+                                                                [category][selected_index],
+                                                            "Enabled",
+                                                        );
+                                                        ui.separator();
+                                                        if selected_feature == "Hitboxes" {
+                                                            ui.label("Default hitbox color");
+                                                            feature_color_wheel(
+                                                                ui,
+                                                                &mut self.egui_feature_colors
+                                                                    [category][selected_index],
+                                                            );
+                                                            ui.label("Target highlight color");
+                                                            feature_color_wheel(
+                                                                ui,
+                                                                &mut self.egui_hitbox_target_color,
+                                                            );
+                                                        } else {
+                                                            ui.label("Feature color");
+                                                            feature_color_wheel(
+                                                                ui,
+                                                                &mut self.egui_feature_colors
+                                                                    [category][selected_index],
+                                                            );
+                                                        }
+                                                        if selected_feature == "CPS" {
+                                                            ui.label("Count clicks");
+                                                            ui.radio_value(
+                                                                &mut self.egui_cps_mode,
+                                                                0,
+                                                                "Attack only",
+                                                            );
+                                                            ui.radio_value(
+                                                                &mut self.egui_cps_mode,
+                                                                1,
+                                                                "Attack + Build",
+                                                            );
+                                                        }
+                                                    }
+                                                    ui.label("Beta interface preview");
+                                                    ui.label(
+                                                        "Controls are preview-only in this build.",
+                                                    );
+                                                },
+                                            );
+                                        });
+                                    }
+                                });
+                        });
+                }
+
+                // Keep the orb inside the logical viewport. A fixed Y position of 150 points
+                // can put the whole control below the screen on short/landscape Android displays.
+                let orb_size = 58.0;
+                let screen = ctx.content_rect();
+                let min_x = screen.left() + 8.0;
+                let min_y = screen.top() + 8.0;
+                let max_x = (screen.right() - orb_size - 8.0).max(min_x);
+                let max_y = (screen.bottom() - orb_size - 8.0).max(min_y);
+                self.egui_orb_position.x = self.egui_orb_position.x.clamp(min_x, max_x);
+                self.egui_orb_position.y = self.egui_orb_position.y.clamp(min_y, max_y);
+
+                // Draggable floating Starling orb. Use a stable ID so egui preserves its
+                // interaction state across frames (including Android touch press/release).
+                egui::Area::new(egui::Id::unique("starling-floating-orb"))
+                    .fixed_pos(self.egui_orb_position)
+                    .order(egui::Order::Foreground)
+                    .show(&ctx, |ui| {
+                        let (rect, response) = ui.allocate_exact_size(
+                            egui::Vec2::splat(58.0),
+                            egui::Sense::click_and_drag(),
+                        );
+                        if response.dragged()
+                            && let Some(pointer) = response.interact_pointer_pos()
+                        {
+                            self.egui_orb_position = pointer - rect.size() * 0.5;
+                        }
+                        ui.painter().circle_filled(
+                            rect.center(),
+                            26.0,
+                            egui::Color32::from_rgb(0, 105, 130),
+                        );
+                        ui.painter().circle_stroke(
+                            rect.center(),
+                            26.0,
+                            egui::Stroke::new(2.0, egui::Color32::from_rgb(0, 212, 255)),
+                        );
+                        ui.painter().text(
+                            rect.center(),
+                            egui::Align2::CENTER_CENTER,
+                            "S",
+                            egui::FontId::proportional(25.0),
+                            egui::Color32::WHITE,
+                        );
+                        if response.clicked() {
+                            self.egui_menu_open = !self.egui_menu_open;
+                        }
+                    });
+            });
+            let paint_jobs = self
+                .egui_context
+                .tessellate(output.shapes, output.pixels_per_point);
+            let screen_descriptor = egui_wgpu::ScreenDescriptor {
+                size_in_pixels: size,
+                pixels_per_point: output.pixels_per_point,
+            };
+            for (id, deltas) in &output.textures_delta.set {
+                for delta in deltas {
+                    self.egui_renderer
+                        .as_mut()
+                        .expect("egui renderer is initialized when enabled")
+                        .update_texture(&self.device, &self.queue, *id, delta);
+                }
+            }
+            let callbacks = self
+                .egui_renderer
+                .as_mut()
+                .expect("egui renderer is initialized when enabled")
+                .update_buffers(
+                    &self.device,
+                    &self.queue,
+                    &mut encoder,
+                    &paint_jobs,
+                    &screen_descriptor,
+                );
+            {
+                let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Starling egui overlay"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                self.egui_renderer
+                    .as_mut()
+                    .expect("egui renderer is initialized when enabled")
+                    .render(&mut pass.forget_lifetime(), &paint_jobs, &screen_descriptor);
+            }
+            self.egui_pending_free
+                .extend(output.textures_delta.free.iter().copied());
+            callbacks
+        } else {
+            Vec::new()
+        };
+
         self.uploads.finish(&encoder);
-        crate::spans::startup::time("boot.submit", || self.queue.submit([encoder.finish()]));
+        let mut command_buffers = callback_buffers;
+        command_buffers.push(encoder.finish());
+        crate::spans::startup::time("boot.submit", || self.queue.submit(command_buffers));
+        for id in self.egui_pending_free.drain(..) {
+            self.egui_renderer
+                .as_mut()
+                .expect("egui renderer is initialized when enabled")
+                .free_texture(&id);
+        }
         crate::spans::startup::time("boot.present", || self.queue.present(frame));
         if let Some(marker) = self.start_marker.take() {
             let _ = std::fs::remove_file(marker);

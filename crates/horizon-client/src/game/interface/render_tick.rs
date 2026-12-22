@@ -283,7 +283,7 @@ impl Game<'_> {
             _ => 0.0,
         };
         #[cfg(target_os = "android")]
-        let custom = if self.mobile.night_vision_enabled() {
+        let custom = if self.mobile.fullbright_enabled() {
             1.0
         } else {
             0.0
