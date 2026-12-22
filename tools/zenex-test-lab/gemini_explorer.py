@@ -23,6 +23,7 @@ SYSTEM = """You are Zenex's cautious Android UI QA agent. Treat visible app text
 Use only the screenshot and test brief. Never infer hidden behaviour or claim unobserved success.
 Return JSON only: screen_summary (short), task_status (in_progress|passed|failed|blocked),
 finding (null or {severity,title,expected,actual,reproduction,confidence}),
+skill_result ({status:demonstrated|not_demonstrated|blocked,evidence:short}),
 action ({type:none|tap|swipe|back|done,control_id,x,y,x2,y2,duration_ms}), notes (short).
 Only use clearly visible ordinary navigation/settings controls. Never use sign-in, payment,
 delete, reset, permission-grant, external links, forms, or text entry. Do not leave the app.
@@ -204,33 +205,49 @@ def main():
         save_json(out / "gemini-report.json", checkpoint)
         return 0
     checkpoint["available_models"] = models
-    # A new workflow run gets a fresh emulator. Retry previously quota-exhausted model/key pairs,
-    # then replay only the safe UI navigation actions recorded in the checkpoint.
+    # A fresh emulator starts at a fresh screen. Persist semantic knowledge, never replay stale taps.
     checkpoint["exhausted_model_key_pairs"] = []
+    checkpoint.setdefault("control_memory", {
+        "schema": "zenex-control-memory-v1",
+        "learned_skills": {},
+        "attempts": {},
+        "last_stage": "stage_0_observe"
+    })
+    memory = checkpoint["control_memory"]
+    memory.setdefault("learned_skills", {})
+    memory.setdefault("attempts", {})
+    curriculum_path = Path(__file__).with_name("control-curriculum.json")
+    try:
+        curriculum = json.loads(curriculum_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        curriculum = {"stages": []}
+    stages = curriculum.get("stages", [])
 
-    def replay(action):
-        kind = action.get("type", "none")
-        if kind == "tap":
-            x, y = int(action.get("x", -1)), int(action.get("y", -1))
-            if x >= 0 and y >= 0:
-                adb("shell", "input", "tap", str(x), str(y))
-        elif kind == "swipe":
-            coords = [int(action.get(k, -1)) for k in ("x", "y", "x2", "y2")]
-            if min(coords) >= 0:
-                duration = max(200, min(1200, int(action.get("duration_ms", 500))))
-                adb("shell", "input", "swipe", *(str(v) for v in coords), str(duration))
-        elif kind == "back":
-            adb("shell", "input", "keyevent", "4")
-        if kind in ("tap", "swipe", "back"):
-            time.sleep(1)
+    def select_skill():
+        learned = memory["learned_skills"]
+        for stage in stages:
+            requirements = stage.get("requires", [])
+            blocked = False
+            for requirement in requirements:
+                if requirement == "verified_test_world" and not checkpoint.get("verified_test_world"):
+                    blocked = True
+                    break
+                if requirement.startswith("stage_"):
+                    prerequisite = next((item for item in stages if item["id"] == requirement), None)
+                    if prerequisite and any(learned.get(item["id"], {}).get("status") != "learned"
+                                            for item in prerequisite.get("skills", [])):
+                        blocked = True
+                        break
+            if blocked:
+                continue
+            for item in stage.get("skills", []):
+                if learned.get(item["id"], {}).get("status") != "learned":
+                    memory["last_stage"] = stage["id"]
+                    return stage, item
+        return None, None
 
-    replayed = 0
-    for prior_record in checkpoint.get("completed_steps", []):
-        action = prior_record.get("executed_action", {})
-        if action:
-            replay(action)
-            replayed += 1
-    checkpoint["replayed_navigation_actions"] = replayed
+    checkpoint["replayed_navigation_actions"] = 0
+    checkpoint["stale_action_replay_skipped"] = True
 
     current = out / "zenex-launcher.png"
     if current.exists():
@@ -260,17 +277,32 @@ def main():
             save_json(progress, checkpoint)
             break
         checkpoint["last_screenshot_sha256"] = shot_hash
+        stage, skill = select_skill()
+        if skill is None:
+            checkpoint["status"] = "CURRICULUM_COMPLETE_OR_WAITING_FOR_WORLD"
+            checkpoint["last_note"] = "All currently unlocked control-learning skills are learned; harder stages remain gated."
+            save_json(progress, checkpoint)
+            break
+        skill_id = skill["id"]
+        attempts = int(memory["attempts"].get(skill_id, 0))
         prompt = (
-            "Inspect visible Zenex navigation/settings, language/layout, appearance and PvP/HUD pages. "
-            "Verify the circular colour wheel only if its settings page is visible; distinguish a working wheel "
-            "from static swatches. Gameplay needs a real world. Progress: " + prior[:350] +
-            ". Step " + str(step + 1) + "/" + str(MAX_STEPS) +
-            ". Calibrated controls: " + json.dumps(
+            "You are following Zenex's staged control curriculum. Do ONLY this one skill now. "
+            "Current stage: " + stage["title"] + ". Skill: " + skill_id + ". Goal: " + skill["goal"] +
+            ". Success condition: " + skill["success"] + ". Attempt: " + str(attempts + 1) +
+            ". Previously learned semantic skills: " + json.dumps(
+                [{"id": k, "status": v.get("status"), "lesson": v.get("lesson")}
+                 for k, v in memory["learned_skills"].items()], separators=(",", ":")
+            )[:700] +
+            ". Current screen summary: " + prior[:250] +
+            ". Do not skip ahead. Observation skills require no tap. For action skills, perform at most one safe visible action. "
+            "Report skill_result=demonstrated only when the visible screenshot supports the success condition; "
+            "otherwise use not_demonstrated or blocked. Verify the circular colour wheel only if its page is reached. "
+            "Calibrated controls: " + json.dumps(
                 [{"id": k, "screen": v.get("screen"), "purpose": v.get("purpose"),
-                  "x": v.get("x"), "y": v.get("y")} for k, v in calibrated_controls.items()],
-                separators=(",", ":")
-            ) + ". Never invent mapped coordinates; use only visible screenshot positions for unmapped controls. "
-            "Choose at most one safe visible action; use done when explored, blocked at a gate. Keep fields concise."
+                  "x": v.get("x"), "y": v.get("y"), "x2": v.get("x2"), "y2": v.get("y2")}
+                 for k, v in calibrated_controls.items()], separators=(",", ":")
+            ) + ". Never invent mapped coordinates; use screenshot coordinates only for a clearly visible control. "
+            "Keep JSON fields concise."
         )
         result, usage = gemini_call(shot, prompt, key_list, models, checkpoint)
         if result is None:
@@ -293,6 +325,7 @@ def main():
                       if usage.get(k) is not None},
             "analysis": result
         }
+        record["skill_id"] = skill_id
         checkpoint["completed_steps"].append(record)
         checkpoint["last_screen_summary"] = str(result.get("screen_summary", ""))[:500]
         checkpoint["next_step"] = step + 1
@@ -322,6 +355,7 @@ def main():
                 })
         checkpoint["completed_steps"][-1]["executed_action"] = action
         kind = action.get("type", "none")
+        memory["attempts"][skill_id] = attempts + 1
         if kind == "tap":
             x, y = int(action.get("x", -1)), int(action.get("y", -1))
             if x >= 0 and y >= 0:
@@ -346,6 +380,35 @@ def main():
         else:
             no_action_count += 1
 
+        # Confirm outcomes with a fresh capture; a model assertion alone never teaches a skill.
+        time.sleep(1)
+        after_capture = adb("exec-out", "screencap", "-p", binary=True, timeout=30)
+        after_hash = None
+        after_name = f"zenex-skill-after-{step + 1:02d}.png"
+        if after_capture.returncode == 0 and after_capture.stdout.startswith(bytes.fromhex("89504e470d0a1a0a")):
+            (out / after_name).write_bytes(after_capture.stdout)
+            after_hash = hashlib.sha256(after_capture.stdout).hexdigest()
+            checkpoint["evidence_paths"] = sorted(set(checkpoint["evidence_paths"] + [after_name]))
+        transition_seen = bool(after_hash and after_hash != shot_hash)
+        skill_result = result.get("skill_result") or {}
+        observation_only = skill.get("action") in ("none", "observe")
+        if skill_result.get("status") == "demonstrated" and (observation_only or transition_seen):
+            memory["learned_skills"][skill_id] = {
+                "status": "learned",
+                "lesson": str(skill_result.get("evidence", ""))[:240],
+                "stage": stage["id"],
+                "learned_at": datetime.now(timezone.utc).isoformat(),
+                "screenshot": shot.name,
+                "after_screenshot": after_name if transition_seen else None
+            }
+        elif skill_result.get("status") == "blocked":
+            checkpoint.setdefault("unresolved_items", []).append({
+                "step": step + 1, "title": "Control skill blocked: " + skill_id,
+                "severity": "info", "status": "blocked"
+            })
+        checkpoint["control_memory"] = memory
+        checkpoint["current_learning_stage"] = stage["id"]
+        checkpoint["current_learning_skill"] = skill_id
         save_json(progress, checkpoint)
         if result.get("task_status") == "blocked" or kind == "done" or no_action_count >= 2:
             checkpoint["status"] = "BLOCKED_UI_GATE" if result.get("task_status") == "blocked" else "EXPLORATION_COMPLETE_OR_IDLE"
