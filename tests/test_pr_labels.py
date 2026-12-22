@@ -124,7 +124,8 @@ class WorkflowTests(unittest.TestCase):
         text = (ROOT / ".github/workflows/pr-labels.yml").read_text()
         run_lines = [l.strip() for l in text.splitlines() if l.strip().startswith("run:")]
         self.assertEqual(run_lines, ['run: echo "PR labeling is managed by the upstream repository; no labeling action is required in this fork."'])
-        self.assertIn("pull_request_target", text)
+        self.assertIn("pull_request:", text)
+        self.assertNotIn("pull_request_target", text)
         self.assertIn("runs-on: ubuntu-latest", text)
         self.assertIn("contents: read", text)
         self.assertNotIn("pull-requests: write", text)
