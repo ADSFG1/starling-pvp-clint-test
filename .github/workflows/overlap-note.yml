@@ -1,8 +1,8 @@
 name: overlap note
 # Downstream fork: upstream overlap analysis is not configured here.
-# Keep pull_request_target harmless and avoid upstream-only runner labels or scripts.
+# This workflow is read-only, so the unprivileged pull_request event is sufficient.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 permissions:
   contents: read
