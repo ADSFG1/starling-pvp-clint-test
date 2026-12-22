@@ -142,29 +142,30 @@ jobs:
           adb start-server
 
           DEVICE_SEEN=0
-          for attempt in $(seq 1 120); do
-            if adb devices | grep -q '^emulator-5554[[:space:]]'; then
+          DEVICE_DEADLINE=$((SECONDS + 240))
+          while [ "$SECONDS" -lt "$DEVICE_DEADLINE" ]; do
+            if adb devices | awk '$1 == "emulator-5554" && $2 == "device" { found=1 } END { exit !found }'; then
               DEVICE_SEEN=1
               break
             fi
             if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
-              echo "Emulator process exited before ADB detected it."
+              echo "Emulator process exited before ADB reported the device as ready."
+              adb devices -l || true
               tail -n 250 "$EMULATOR_LOG" || true
               exit 1
             fi
             sleep 2
           done
           if [ "$DEVICE_SEEN" -ne 1 ]; then
-            echo "ADB did not detect emulator-5554 within 240 seconds."
+            echo "ADB did not report emulator-5554 as device within 240 seconds."
             adb devices -l || true
             tail -n 250 "$EMULATOR_LOG" || true
             exit 1
           fi
 
-          echo "Waiting for Android boot completion..."
-          adb -s emulator-5554 wait-for-device
+          echo "ADB device is ready; waiting for Android boot completion..."
           BOOTED=0
-          BOOT_DEADLINE=$((SECONDS + 420))
+          BOOT_DEADLINE=$((SECONDS + 600))
           while [ "$SECONDS" -lt "$BOOT_DEADLINE" ]; do
             if timeout 12s adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx "1"; then
               BOOTED=1
@@ -178,7 +179,7 @@ jobs:
             sleep 3
           done
           if [ "$BOOTED" -ne 1 ]; then
-            echo "Android did not finish booting within 360 seconds."
+            echo "Android did not finish booting within 600 seconds."
             adb devices -l || true
             adb -s emulator-5554 logcat -d -t 300 2>/dev/null > "$OUT/emulator-boot-logcat.txt" || true
             tail -n 250 "$EMULATOR_LOG" || true
@@ -200,6 +201,17 @@ jobs:
           GEMINI_API_KEY3: ${{ secrets.GEMINI_API_KEY3 }}
         run: |
           python tools/zenex-test-lab/gemini_explorer.py --out "$RUNNER_TEMP/zenex-evidence" --progress .zenex-progress/checkpoint.json
+
+      - name: Gemini API3 read-only failure analysis
+        if: failure()
+        env:
+          GEMINI_API_KEY3: ${{ secrets.GEMINI_API_KEY3 }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          python tools/zenex-test-lab/gemini_failure_analysis.py \
+            --out "$RUNNER_TEMP/zenex-evidence" \
+            --workflow .github/workflows/zenex-android-lab.yml
 
       - name: Finalize full Gemini session recording
         if: always()
