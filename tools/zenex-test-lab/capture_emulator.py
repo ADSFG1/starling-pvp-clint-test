@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import hashlib
 import json
 import os
@@ -101,6 +102,50 @@ def main() -> int:
         (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         return 1
 
+    # Record the emulator session independently of Gemini. ADB screenrecord has a
+    # hard 180-second cap; the resulting MP4 is pulled into the evidence directory.
+    recording_path = "/sdcard/zenex-session.mp4"
+    recording_pid = run([
+        "adb", "shell", "sh", "-c",
+        f"screenrecord --time-limit 180 {recording_path} >/dev/null 2>&1 & echo $!",
+    ], timeout=15)
+    pid_text = recording_pid.stdout.strip().splitlines()[-1] if recording_pid.stdout.strip() else ""
+    try:
+        recorder_pid = int(pid_text)
+    except ValueError:
+        recorder_pid = None
+
+    recording_result: dict = {"status": "NOT_STARTED", "device_path": recording_path}
+    def finish_recording() -> None:
+        if recorder_pid is not None:
+            # SIGINT asks Android screenrecord to finalize the MP4 container cleanly.
+            run(["adb", "shell", "kill", "-2", str(recorder_pid)], timeout=15)
+            time.sleep(2)
+        local_video = out / "zenex-session.mp4"
+        pulled = run(["adb", "pull", recording_path, str(local_video)], timeout=60)
+        if pulled.returncode == 0 and local_video.is_file() and local_video.stat().st_size > 1024:
+            recording_result.update({
+                "status": "PASS",
+                "path": local_video.name,
+                "bytes": local_video.stat().st_size,
+                "sha256": sha256(local_video),
+                "max_duration_seconds": 180,
+            })
+        else:
+            recording_result.update({
+                "status": "WARN",
+                "detail": pulled.stdout[-1500:] or "No valid MP4 was produced.",
+            })
+        report["screen_recording"] = recording_result
+        report["checks"]["screen_recording"] = {"status": recording_result["status"]}
+        (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    atexit.register(finish_recording)
+    if recorder_pid is not None:
+        recording_result["status"] = "RECORDING"
+    else:
+        recording_result["status"] = "NOT_STARTED"
+        recording_result["detail"] = recording_pid.stdout[-1000:]
     run(["adb", "logcat", "-c"])
     launch = run(["adb", "shell", "monkey", "-p", PACKAGE, "1"], timeout=60)
     report["checks"]["launcher_start_request"] = {
@@ -137,6 +182,10 @@ def main() -> int:
         "status": "BLOCKED",
         "detail": report["gameplay_reason"],
     }
+    # Stop and pull the MP4 before computing the final smoke result. The atexit
+    # registration remains as a fallback if an exception interrupts this path.
+    finish_recording()
+    atexit.unregister(finish_recording)
     report["overall_smoke"] = "PASS" if all(
         report["checks"].get(key, {}).get("status") == "PASS"
         for key in ("apk_found", "emulator_boot", "apk_install", "launcher_start_request",
