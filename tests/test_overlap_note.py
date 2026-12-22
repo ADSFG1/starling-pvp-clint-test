@@ -9,7 +9,7 @@ from tools.ci import overlap_note as ov
 
 ROOT = Path(__file__).resolve().parents[1]
 
-DIFF = """\\
+DIFF = """\
 diff --git a/crates/sunrise-client/src/game/mobs/dragon.rs b/crates/sunrise-client/src/game/mobs/dragon.rs
 index 1..2 100644
 --- a/crates/sunrise-client/src/game/mobs/dragon.rs
