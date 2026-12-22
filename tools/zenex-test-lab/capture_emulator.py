@@ -177,7 +177,11 @@ def main() -> int:
                    if any(term in line.lower() for term in ("fatal exception", "fatal signal", "vulkan", "crash", "unable to load"))]
     (out / "runtime-signals.txt").write_text("\n".join(diagnostics[-500:]), encoding="utf-8")
     report["runtime_signal_lines"] = len(diagnostics)
-    report["checks"]["runtime_log_capture"] = {"status": "PASS", "detail": "Full logcat and filtered signals saved."}
+    report["checks"]["runtime_log_capture"] = {
+        "status": "PASS" if logs.returncode == 0 else "FAIL",
+        "detail": "Full logcat and filtered signals saved." if logs.returncode == 0
+                  else f"adb logcat exited with status {logs.returncode}.",
+    }
     report["checks"]["gameplay_world"] = {
         "status": "BLOCKED",
         "detail": report["gameplay_reason"],
@@ -189,7 +193,7 @@ def main() -> int:
     report["overall_smoke"] = "PASS" if all(
         report["checks"].get(key, {}).get("status") == "PASS"
         for key in ("apk_found", "emulator_boot", "apk_install", "launcher_start_request",
-                    "launcher_process_alive", "screenshot", "runtime_log_capture")
+                    "launcher_process_alive", "screenshot", "runtime_log_capture", "screen_recording")
     ) else "FAIL"
     (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return 0 if report["overall_smoke"] == "PASS" else 1
