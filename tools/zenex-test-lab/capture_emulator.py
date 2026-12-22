@@ -91,19 +91,17 @@ def main() -> int:
         "detail": pid.stdout.strip() or "No process found for the preview package after launch.",
     }
     screenshot = out / "zenex-launcher.png"
-    shot = run(["adb", "exec-out", "screencap", "-p"], timeout=30)
-    if shot.returncode == 0 and shot.stdout:
-        # adb screencap is binary; capture it without text conversion below.
-        raw = subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, timeout=30, check=False)
-        if raw.returncode == 0 and raw.stdout.startswith(b"\\x89PNG"):
-            screenshot.write_bytes(raw.stdout)
-            report["screenshot"] = {"path": screenshot.name, "kind": "EMULATOR_CAPTURE"}
-            report["checks"]["screenshot"] = {"status": "PASS", "detail": screenshot.name}
-        else:
-            report["checks"]["screenshot"] = {"status": "FAIL", "detail": raw.stderr.decode(errors="replace")[-1000:]}
+    raw = subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, timeout=30, check=False)
+    if raw.returncode == 0 and raw.stdout.startswith(bytes.fromhex("89504e470d0a1a0a")):
+        screenshot.write_bytes(raw.stdout)
+        report["screenshot"] = {"path": screenshot.name, "kind": "EMULATOR_CAPTURE"}
+        report["checks"]["screenshot"] = {"status": "PASS", "detail": screenshot.name}
     else:
-        report["checks"]["screenshot"] = {"status": "FAIL", "detail": shot.stdout[-1000:]}
+        report["checks"]["screenshot"] = {
+            "status": "FAIL",
+            "detail": raw.stderr.decode(errors="replace")[-1000:] or "ADB did not return a valid PNG screenshot.",
+        }
 
     logs = run(["adb", "logcat", "-d", "-t", "6000"], timeout=45)
     (out / "logcat.txt").write_text(logs.stdout, encoding="utf-8")
