@@ -269,14 +269,6 @@ def main():
                 checkpoint["status"] = "BLOCKED_SCREEN_CAPTURE"
                 break
             shot.write_bytes(raw.stdout)
-        shot_hash = hashlib.sha256(shot.read_bytes()).hexdigest()
-        if checkpoint.get("last_screenshot_sha256") == shot_hash:
-            checkpoint["status"] = "EXPLORATION_NO_VISUAL_CHANGE"
-            checkpoint["last_note"] = "The emulator screen is unchanged; stopped without spending another Gemini request."
-            checkpoint["cursor"] = step
-            save_json(progress, checkpoint)
-            break
-        checkpoint["last_screenshot_sha256"] = shot_hash
         stage, skill = select_skill()
         if skill is None:
             checkpoint["status"] = "CURRICULUM_COMPLETE_OR_WAITING_FOR_WORLD"
@@ -284,6 +276,16 @@ def main():
             save_json(progress, checkpoint)
             break
         skill_id = skill["id"]
+        shot_hash = hashlib.sha256(shot.read_bytes()).hexdigest()
+        request_fingerprint = hashlib.sha256((shot_hash + ":" + skill_id).encode("utf-8")).hexdigest()
+        if checkpoint.get("last_request_fingerprint") == request_fingerprint:
+            checkpoint["status"] = "EXPLORATION_NO_VISUAL_CHANGE"
+            checkpoint["last_note"] = "The same screen and learning skill were already analyzed; stopped before a duplicate Gemini request."
+            checkpoint["cursor"] = step
+            save_json(progress, checkpoint)
+            break
+        checkpoint["last_screenshot_sha256"] = shot_hash
+        checkpoint["last_request_fingerprint"] = request_fingerprint
         attempts = int(memory["attempts"].get(skill_id, 0))
         prompt = (
             "You are following Zenex's staged control curriculum. Do ONLY this one skill now. "
