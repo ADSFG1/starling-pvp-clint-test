@@ -38,7 +38,7 @@ jobs:
 
       - name: Validate Zenex lab scripts and control map
         run: |
-          python -m py_compile tools/zenex-test-lab/gemini_explorer.py tools/zenex-test-lab/capture_emulator.py tools/zenex-test-lab/finalize_recording.py
+          python -m py_compile tools/zenex-test-lab/gemini_explorer.py tools/zenex-test-lab/capture_emulator.py tools/zenex-test-lab/finalize_recording.py tools/zenex-test-lab/gemini_failure_analysis.py
           python -m json.tool tools/zenex-test-lab/controls-map.json > /dev/null
           python -m json.tool tools/zenex-test-lab/control-curriculum.json > /dev/null
           python -m json.tool tools/zenex-test-lab/test-plan.json > /dev/null
