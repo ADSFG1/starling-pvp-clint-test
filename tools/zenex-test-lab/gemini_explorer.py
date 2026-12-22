@@ -41,7 +41,8 @@ def save_json(path: Path, data: dict):
     temp.replace(path)
 
 def keys():
-    return [os.getenv(name, "").strip() for name in ("GEMINI_API_KEY", "GEMINI_API_KEY2", "GEMINI_API_KEY3")
+    names = ("GEMINI_API_KEY", "GEMINI_API_KEY2", "GEMINI_API_KEY3")
+    return [(slot, os.getenv(name, "").strip()) for slot, name in enumerate(names, 1)
             if os.getenv(name, "").strip()]
 
 def list_models(key: str):
@@ -69,7 +70,7 @@ def gemini_call(image_path: Path, prompt: str, key_list: list[str], model_list: 
     invalid_keys = set(checkpoint.setdefault("invalid_key_slots", []))
     exhausted = set(checkpoint.setdefault("exhausted_model_key_pairs", []))
     for model in model_list:
-        for slot, key in enumerate(key_list, 1):
+        for slot, key in key_list:
             pair = f"{model}|key-slot-{slot}"
             if slot in invalid_keys or pair in exhausted:
                 continue
@@ -200,7 +201,7 @@ def main():
         return 0
 
     models = []
-    for slot, key in enumerate(key_list, 1):
+    for slot, key in key_list:
         try:
             for model in list_models(key):
                 if model not in models:
@@ -287,7 +288,18 @@ def main():
             save_json(progress, checkpoint)
             break
         skill_id = skill["id"]
-        shot_hash = hashlib.sha256(shot.read_bytes()).hexdigest()
+        shot_bytes = shot.read_bytes()
+        if len(shot_bytes) < 24 or not shot_bytes.startswith(bytes.fromhex("89504e470d0a1a0a")):
+            checkpoint["status"] = "BLOCKED_INVALID_SCREENSHOT"
+            save_json(progress, checkpoint)
+            break
+        shot_width = int.from_bytes(shot_bytes[16:20], "big")
+        shot_height = int.from_bytes(shot_bytes[20:24], "big")
+        if shot_width <= 0 or shot_height <= 0:
+            checkpoint["status"] = "BLOCKED_INVALID_SCREENSHOT"
+            save_json(progress, checkpoint)
+            break
+        shot_hash = hashlib.sha256(shot_bytes).hexdigest()
         request_fingerprint = hashlib.sha256((shot_hash + ":" + skill_id).encode("utf-8")).hexdigest()
         if checkpoint.get("last_request_fingerprint") == request_fingerprint:
             checkpoint["status"] = "EXPLORATION_NO_VISUAL_CHANGE"
@@ -361,7 +373,19 @@ def main():
         if control_id:
             mapped = calibrated_controls.get(control_id)
             if mapped:
-                action["x"], action["y"] = int(mapped["x"]), int(mapped["y"])
+                mapped_action = "swipe" if mapped.get("action") == "drag" else mapped.get("action")
+                required_coordinates = ("x", "y", "x2", "y2") if mapped_action == "swipe" else (
+                    ("x", "y") if mapped_action == "tap" else ()
+                )
+                if action.get("type") != mapped_action or any(mapped.get(key) is None for key in required_coordinates):
+                    action = {"type": "none"}
+                    checkpoint["unresolved_items"].append({
+                        "step": step + 1, "title": "Gemini action did not match the calibrated control contract",
+                        "severity": "info", "status": "needs_calibration", "control_id": str(control_id)[:80]
+                    })
+                else:
+                    for coordinate in required_coordinates:
+                        action[coordinate] = int(mapped[coordinate])
             else:
                 action = {"type": "none"}
                 checkpoint["unresolved_items"].append({
@@ -373,19 +397,29 @@ def main():
         memory["attempts"][skill_id] = attempts + 1
         if kind == "tap":
             x, y = int(action.get("x", -1)), int(action.get("y", -1))
-            if x >= 0 and y >= 0:
+            if 0 <= x < shot_width and 0 <= y < shot_height:
                 adb("shell", "input", "tap", str(x), str(y))
                 no_action_count = 0
             else:
+                checkpoint["unresolved_items"].append({
+                    "step": step + 1, "title": "Tap coordinates were outside the captured screen",
+                    "severity": "info", "status": "action_rejected"
+                })
                 no_action_count += 1
         elif kind == "swipe":
             x1, y1 = int(action.get("x", -1)), int(action.get("y", -1))
             x2, y2 = int(action.get("x2", -1)), int(action.get("y2", -1))
             duration = max(200, min(1200, int(action.get("duration_ms", 500))))
-            if min(x1, y1, x2, y2) >= 0:
+            points_valid = all(0 <= x < shot_width and 0 <= y < shot_height
+                               for x, y in ((x1, y1), (x2, y2)))
+            if points_valid:
                 adb("shell", "input", "swipe", str(x1), str(y1), str(x2), str(y2), str(duration))
                 no_action_count = 0
             else:
+                checkpoint["unresolved_items"].append({
+                    "step": step + 1, "title": "Swipe coordinates were outside the captured screen",
+                    "severity": "info", "status": "action_rejected"
+                })
                 no_action_count += 1
         elif kind == "back":
             adb("shell", "input", "keyevent", "4")

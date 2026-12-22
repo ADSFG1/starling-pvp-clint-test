@@ -6,7 +6,7 @@
     "persistence_file": "tools/zenex-test-lab/control-curriculum.json",
     "runtime_checkpoint": ".zenex-progress/checkpoint.json",
     "coordinate_authority": "controls-map.json only",
-    "learned_only_after": "Gemini reports demonstrated AND the next real emulator screenshot shows a consistent visible state transition.",
+    "learned_only_after": "Gemini reports demonstrated AND the next real emulator screenshot shows a consistent visible state transition for action skills; observation skills are evaluated from the current real screenshot.",
     "failed_attempts": "Record as attempted or blocked, not learned.",
     "reset_on": "App version, input layout, display profile, orientation, or relevant UI redesign changes."
   },
@@ -20,7 +20,7 @@
           "id": "identify_screen",
           "goal": "Recognize whether the visible screen is title, settings, world list, in-world HUD, dialog, or unknown.",
           "action": "none",
-          "success": "Correctly classifies two real screenshots."
+          "success": "Correctly classifies the current real screenshot."
         },
         {
           "id": "identify_navigation",
@@ -68,9 +68,15 @@
         },
         {
           "id": "open_subsection",
-          "goal": "Open one relevant subsection and return safely.",
-          "action": "tap_back",
-          "success": "Subsection appears, then prior settings page returns."
+          "goal": "Open one clearly visible relevant settings subsection.",
+          "action": "tap",
+          "success": "The selected subsection is visibly open."
+        },
+        {
+          "id": "return_from_subsection",
+          "goal": "Return to the prior settings page using Android Back.",
+          "action": "back",
+          "success": "The prior settings page is visibly restored."
         },
         {
           "id": "language_layout_observe",
@@ -98,8 +104,14 @@
         {
           "id": "inspect_create_world",
           "goal": "Open new-world setup and inspect options; do not create or overwrite a world until fixture setup is approved and ready.",
-          "action": "tap_back",
-          "success": "Creation options are observed and the prior list is restored."
+          "action": "tap",
+          "success": "Creation options are visible without changing or creating a world."
+        },
+        {
+          "id": "return_to_world_list",
+          "goal": "Return to the world list without creating or changing a world.",
+          "action": "back",
+          "success": "The prior world list is visibly restored."
         }
       ]
     },
@@ -120,9 +132,15 @@
         },
         {
           "id": "open_inventory",
-          "goal": "Open and close the inventory.",
-          "action": "tap_back",
-          "success": "Inventory visibly opens and closes."
+          "goal": "Open the inventory in the verified test world.",
+          "action": "tap",
+          "success": "The inventory is visibly open."
+        },
+        {
+          "id": "close_inventory",
+          "goal": "Close the inventory using Android Back.",
+          "action": "back",
+          "success": "The in-world view is visibly restored."
         },
         {
           "id": "move_short_distance",
@@ -163,7 +181,8 @@
           "id": "game_mode_cycle",
           "goal": "Use the approved test-world command path to switch Creative to Survival and back.",
           "action": "verified_command",
-          "success": "Both game-mode states are confirmed from in-game UI."
+          "success": "Both game-mode states are confirmed from in-game UI.",
+          "automation": "manual_only"
         }
       ]
     },
@@ -179,13 +198,15 @@
           "id": "inventory_search",
           "goal": "Find a known item using the actual creative inventory tabs/search.",
           "action": "tap_type",
-          "success": "The expected item appears in the real inventory; text entry only in this explicitly approved test."
+          "success": "The expected item appears in the real inventory; text entry only in this explicitly approved test.",
+          "automation": "manual_only"
         },
         {
           "id": "repeatable_ui_scenario",
           "goal": "Complete a short navigation/settings/inventory scenario from a clean known screen.",
           "action": "sequence",
-          "success": "Every step has a screenshot and verified expected state."
+          "success": "Every step has a screenshot and verified expected state.",
+          "automation": "manual_only"
         }
       ]
     }
