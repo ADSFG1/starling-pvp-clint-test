@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Capture reproducible Android emulator evidence for the Zenex client."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+PACKAGE = "io.github.juanluci.starling.preview"
+
+
+def run(args: list[str], *, timeout: int = 90, check: bool = False) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            timeout=timeout, check=False)
+    if check and result.returncode:
+        raise RuntimeError(f"Command failed ({result.returncode}): {' '.join(args)}\n{result.stdout[-4000:]}")
+    return result
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--apk-dir", required=True)
+    parser.add_argument("--out", required=True)
+    args = parser.parse_args()
+    apk_dir, out = Path(args.apk_dir), Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    report: dict = {
+        "schema": "zenex-android-lab-evidence-v1",
+        "evidence_kind": "EMULATOR_CAPTURE",
+        "client": "Zenex",
+        "package": PACKAGE,
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "commit": os.getenv("GITHUB_SHA"),
+        "run_id": os.getenv("GITHUB_RUN_ID"),
+        "checks": {},
+        "gameplay_status": "BLOCKED",
+        "gameplay_reason": "No user-owned Minecraft game files or prepared test world are provided to this CI job.",
+    }
+    apks = sorted(apk_dir.glob("*.apk"))
+    if not apks:
+        report["checks"]["apk_found"] = {"status": "FAIL", "detail": f"No APK found in {apk_dir}"}
+        (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        return 1
+
+    apk = apks[0]
+    report["apk"] = {"name": apk.name, "sha256": sha256(apk), "bytes": apk.stat().st_size}
+    report["checks"]["apk_found"] = {"status": "PASS", "detail": apk.name}
+
+    boot = run(["adb", "shell", "getprop", "sys.boot_completed"])
+    report["emulator_boot"] = boot.stdout.strip()
+    if boot.stdout.strip() != "1":
+        report["checks"]["emulator_boot"] = {"status": "FAIL", "detail": boot.stdout.strip()}
+        (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        return 1
+    report["checks"]["emulator_boot"] = {"status": "PASS"}
+
+    install = run(["adb", "install", "-r", str(apk)], timeout=180)
+    report["checks"]["apk_install"] = {
+        "status": "PASS" if install.returncode == 0 and "Success" in install.stdout else "FAIL",
+        "detail": install.stdout[-3000:],
+    }
+    if report["checks"]["apk_install"]["status"] != "PASS":
+        (out / "install-output.txt").write_text(install.stdout, encoding="utf-8")
+        (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        return 1
+
+    run(["adb", "logcat", "-c"])
+    launch = run(["adb", "shell", "monkey", "-p", PACKAGE, "1"], timeout=60)
+    report["checks"]["launcher_start_request"] = {
+        "status": "PASS" if launch.returncode == 0 else "FAIL",
+        "detail": launch.stdout[-2000:],
+    }
+    time.sleep(45)
+    pid = run(["adb", "shell", "pidof", PACKAGE])
+    report["checks"]["launcher_process_alive"] = {
+        "status": "PASS" if pid.stdout.strip() else "FAIL",
+        "detail": pid.stdout.strip() or "No process found for the preview package after launch.",
+    }
+    screenshot = out / "zenex-launcher.png"
+    shot = run(["adb", "exec-out", "screencap", "-p"], timeout=30)
+    if shot.returncode == 0 and shot.stdout:
+        # adb screencap is binary; capture it without text conversion below.
+        raw = subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, timeout=30, check=False)
+        if raw.returncode == 0 and raw.stdout.startswith(b"\\x89PNG"):
+            screenshot.write_bytes(raw.stdout)
+            report["screenshot"] = {"path": screenshot.name, "kind": "EMULATOR_CAPTURE"}
+            report["checks"]["screenshot"] = {"status": "PASS", "detail": screenshot.name}
+        else:
+            report["checks"]["screenshot"] = {"status": "FAIL", "detail": raw.stderr.decode(errors="replace")[-1000:]}
+    else:
+        report["checks"]["screenshot"] = {"status": "FAIL", "detail": shot.stdout[-1000:]}
+
+    logs = run(["adb", "logcat", "-d", "-t", "6000"], timeout=45)
+    (out / "logcat.txt").write_text(logs.stdout, encoding="utf-8")
+    diagnostics = [line for line in logs.stdout.splitlines()
+                   if any(term in line.lower() for term in ("fatal exception", "fatal signal", "vulkan", "crash", "unable to load"))]
+    (out / "runtime-signals.txt").write_text("\n".join(diagnostics[-500:]), encoding="utf-8")
+    report["runtime_signal_lines"] = len(diagnostics)
+    report["checks"]["runtime_log_capture"] = {"status": "PASS", "detail": "Full logcat and filtered signals saved."}
+    report["checks"]["gameplay_world"] = {
+        "status": "BLOCKED",
+        "detail": report["gameplay_reason"],
+    }
+    report["overall_smoke"] = "PASS" if all(
+        report["checks"].get(key, {}).get("status") == "PASS"
+        for key in ("apk_found", "emulator_boot", "apk_install", "launcher_start_request",
+                    "launcher_process_alive", "screenshot", "runtime_log_capture")
+    ) else "FAIL"
+    (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return 0 if report["overall_smoke"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:
+        print(f"Zenex emulator capture failed: {exc}", file=sys.stderr)
+        raise
