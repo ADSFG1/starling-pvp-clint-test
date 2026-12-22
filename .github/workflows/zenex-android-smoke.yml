@@ -1,0 +1,81 @@
+name: Zenex Android test lab
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zenex-android-test-lab
+  cancel-in-progress: false
+
+jobs:
+  emulator-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout isolated test-lab branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python and JDK
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install pinned Android SDK components
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+
+      - name: Install Rust Android target and cargo-ndk
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal --component rust-src --target x86_64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      - name: Build Preview APK for x86_64 emulator
+        run: |
+          python3 packaging/android/build_apk.py --abi x86_64 --profile quick --preview
+          apk="$(find target/android -maxdepth 1 -type f -name 'starling-*.apk' -print -quit)"
+          test -n "$apk"
+          echo "ZENEX_TEST_APK=$GITHUB_WORKSPACE/$apk" >> "$GITHUB_ENV"
+          sha256sum "$apk"
+
+      - name: Start Android emulator and run launch smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          cores: 2
+          ram-size: 4096M
+          disk-size: 8G
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash tools/zenex-test-lab/emulator-smoke.sh "$ZENEX_TEST_APK"
+
+      - name: Upload APK and emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenex-emulator-smoke-${{ github.run_id }}
+          path: |
+            target/android/starling-*.apk
+            ${{ runner.temp }}/zenex-emulator-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish report to workflow summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/zenex-emulator-evidence/REPORT.md" ]; then
+            cat "$RUNNER_TEMP/zenex-emulator-evidence/REPORT.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No smoke report was produced. Inspect the build/emulator step logs." >> "$GITHUB_STEP_SUMMARY"
+          fi
