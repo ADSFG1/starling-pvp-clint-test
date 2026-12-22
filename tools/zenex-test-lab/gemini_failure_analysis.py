@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import hashlib
 import os
 import urllib.error
 import urllib.parse
@@ -40,9 +41,16 @@ def main() -> int:
         return 0
 
     evidence = {}
+    evidence_hashes = {}
     for name in ("emulator-boot.log", "emulator-boot-logcat.txt"):
         path = out / name
-        evidence[name] = path.read_text(encoding="utf-8", errors="replace")[-45000:] if path.is_file() else "NOT CAPTURED"
+        if path.is_file():
+            raw = path.read_bytes()
+            evidence[name] = raw.decode("utf-8", errors="replace")[-45000:]
+            evidence_hashes[name] = hashlib.sha256(raw).hexdigest()
+        else:
+            evidence[name] = "NOT CAPTURED"
+            evidence_hashes[name] = "NOT CAPTURED"
     workflow_path = Path(args.workflow)
     workflow = workflow_path.read_text(encoding="utf-8", errors="replace")
     start = workflow.find("Boot Android emulator and capture a real runtime smoke test")
@@ -58,7 +66,7 @@ def main() -> int:
         "is evidenced. The APK build succeeded, ADB eventually listed the emulator as device, and the boot "
         "check failed. Consider unbounded waits, TCG software acceleration, first-boot dexopt and timeouts. "
         "Do not treat ordinary warnings as fatal without evidence.\n\n"
-        f"Run ID: {os.getenv('GITHUB_RUN_ID','unknown')}\nCommit: {os.getenv('GITHUB_SHA','unknown')}\n\n"
+        f"Run ID: {os.getenv('GITHUB_RUN_ID','unknown')}\nCommit: {os.getenv('GITHUB_SHA','unknown')}\n"\n        f"Evidence SHA256: {json.dumps(evidence_hashes, sort_keys=True)}\n\n"
         "WORKFLOW EXCERPT:\n" + workflow_excerpt[-18000:] +
         "\n\nEMULATOR BOOT LOG:\n" + evidence["emulator-boot.log"] +
         "\n\nANDROID LOGCAT:\n" + evidence["emulator-boot-logcat.txt"]
@@ -89,7 +97,7 @@ def main() -> int:
             raise RuntimeError("Gemini returned an empty analysis.")
         report_path.write_text(
             f"# Gemini API3 read-only failure analysis\n\nModel: {model}\n"
-            f"Run: {os.getenv('GITHUB_RUN_ID','unknown')}\nCommit: {os.getenv('GITHUB_SHA','unknown')}\n\n{text}\n",
+            f"Run: {os.getenv('GITHUB_RUN_ID','unknown')}\nCommit: {os.getenv('GITHUB_SHA','unknown')}\n"\n            f"Evidence SHA256: {json.dumps(evidence_hashes, sort_keys=True)}\n\n{text}\n",
             encoding="utf-8"
         )
         print(f"Gemini API3 analysis saved: {report_path.name} (model: {model})")
