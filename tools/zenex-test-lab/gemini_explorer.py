@@ -86,7 +86,7 @@ def gemini_call(image_path: Path, prompt: str, key_list: list[str], model_list: 
             body = {
                 "contents": [{"role": "user", "parts": [
                     {"text": SYSTEM + "\n\n" + prompt},
-                    {"inline_data": {"mime_type": "image/png", "data": image_b64}}
+                    {"inline_data": {"mimeType": "image/png", "data": image_b64}}
                 ]}],
                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1,
                                      "maxOutputTokens": 1800}
@@ -186,6 +186,33 @@ def main():
         save_json(out / "gemini-report.json", checkpoint)
         return 0
     checkpoint["available_models"] = models
+    # A new workflow run gets a fresh emulator. Retry previously quota-exhausted model/key pairs,
+    # then replay only the safe UI navigation actions recorded in the checkpoint.
+    checkpoint["exhausted_model_key_pairs"] = []
+
+    def replay(action):
+        kind = action.get("type", "none")
+        if kind == "tap":
+            x, y = int(action.get("x", -1)), int(action.get("y", -1))
+            if x >= 0 and y >= 0:
+                adb("shell", "input", "tap", str(x), str(y))
+        elif kind == "swipe":
+            coords = [int(action.get(k, -1)) for k in ("x", "y", "x2", "y2")]
+            if min(coords) >= 0:
+                duration = max(200, min(1200, int(action.get("duration_ms", 500))))
+                adb("shell", "input", "swipe", *(str(v) for v in coords), str(duration))
+        elif kind == "back":
+            adb("shell", "input", "keyevent", "4")
+        if kind in ("tap", "swipe", "back"):
+            time.sleep(1)
+
+    replayed = 0
+    for prior_record in checkpoint.get("completed_steps", []):
+        action = prior_record.get("executed_action", {})
+        if action:
+            replay(action)
+            replayed += 1
+    checkpoint["replayed_navigation_actions"] = replayed
 
     current = out / "zenex-launcher.png"
     if not current.exists():
@@ -239,6 +266,7 @@ def main():
             checkpoint["findings"].append(finding)
 
         action = result.get("action") or {}
+        checkpoint["completed_steps"][-1]["executed_action"] = action
         kind = action.get("type", "none")
         if kind == "tap":
             x, y = int(action.get("x", -1)), int(action.get("y", -1))
