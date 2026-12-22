@@ -39,6 +39,7 @@ jobs:
         run: |
           python -m py_compile tools/zenex-test-lab/gemini_explorer.py tools/zenex-test-lab/capture_emulator.py
           python -m json.tool tools/zenex-test-lab/controls-map.json > /dev/null
+          python -m json.tool tools/zenex-test-lab/control-curriculum.json > /dev/null
           python -m json.tool tools/zenex-test-lab/test-plan.json > /dev/null
           python -m json.tool tools/zenex-test-lab/world-fixture-plan.json > /dev/null
 
