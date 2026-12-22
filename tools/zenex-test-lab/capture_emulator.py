@@ -36,6 +36,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--apk-dir", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--defer-recording-finalize", action="store_true",
+                        help="Keep the emulator recording alive for the following Gemini step.")
     args = parser.parse_args()
     apk_dir, out = Path(args.apk_dir), Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -237,15 +239,30 @@ def main() -> int:
         "status": "BLOCKED",
         "detail": report["gameplay_reason"],
     }
-    # Stop and pull the MP4 before computing the final smoke result. The atexit
-    # registration remains as a fallback if an exception interrupts this path.
-    finish_recording()
-    atexit.unregister(finish_recording)
+    # Gemini runs in the next workflow step. Keep screenrecord alive until its analysis
+    # and input actions finish; a separate finalizer pulls the completed MP4 afterwards.
+    if args.defer_recording_finalize and recorder_pid is not None:
+        control = {
+            "device_path": recording_path,
+            "recorder_pid": recorder_pid,
+            "started_at": datetime.now(timezone.utc).isoformat(),
+            "max_duration_seconds": 180,
+        }
+        (out / "recording-control.json").write_text(json.dumps(control, indent=2), encoding="utf-8")
+        recording_result.update({"status": "DEFERRED", "max_duration_seconds": 180})
+        report["screen_recording"] = recording_result
+        report["checks"]["screen_recording"] = {"status": "DEFERRED"}
+        (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        atexit.unregister(finish_recording)
+    else:
+        finish_recording()
+        atexit.unregister(finish_recording)
+    passed_recording = recording_result.get("status") in ("PASS", "DEFERRED")
     report["overall_smoke"] = "PASS" if all(
         report["checks"].get(key, {}).get("status") == "PASS"
         for key in ("apk_found", "emulator_boot", "apk_install", "launcher_start_request",
-                    "launcher_process_alive", "screenshot", "runtime_log_capture", "screen_recording")
-    ) else "FAIL"
+                    "launcher_process_alive", "screenshot", "runtime_log_capture")
+    ) and passed_recording else "FAIL"
     (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return 0 if report["overall_smoke"] == "PASS" else 1
 
