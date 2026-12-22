@@ -132,7 +132,7 @@ def main() -> int:
             ("adb_devices", ["adb", "devices", "-l"]),
             ("device_state", ["adb", "get-state"]),
             ("data_partition", ["adb", "shell", "df", "-h", "/data"]),
-            ("package_manager", ["adb", "shell", "getprop", "init.svc installd"]),
+            ("package_manager", ["adb", "shell", "getprop", "init.svc.installd"]),
             ("package_manager_process", ["adb", "shell", "pidof", "system_server"]),
         ):
             try:
