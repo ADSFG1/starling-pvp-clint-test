@@ -85,9 +85,7 @@ jobs:
           GEMINI_API_KEY2: ${{ secrets.GEMINI_API_KEY2 }}
           GEMINI_API_KEY3: ${{ secrets.GEMINI_API_KEY3 }}
         run: |
-          python tools/zenex-test-lab/gemini_explorer.py \\
-            --out "$RUNNER_TEMP/zenex-evidence" \\
-            --progress .zenex-progress/checkpoint.json
+          python tools/zenex-test-lab/gemini_explorer.py --out "$RUNNER_TEMP/zenex-evidence" --progress .zenex-progress/checkpoint.json
 
       - name: Upload APK and emulator evidence
         if: always()
