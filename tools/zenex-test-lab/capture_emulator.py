@@ -50,9 +50,14 @@ def main() -> int:
         "gameplay_status": "BLOCKED",
         "gameplay_reason": "No user-owned Minecraft game files or prepared test world are provided to this CI job.",
     }
-    apks = sorted(apk_dir.glob("*.apk"))
-    if not apks:
-        report["checks"]["apk_found"] = {"status": "FAIL", "detail": f"No APK found in {apk_dir}"}
+    # build_apk.py leaves intermediate APK containers (base.apk, unsigned.apk, aligned.apk)
+    # beside the final signed variant. Never let the emulator install one of those by accident.
+    apks = sorted(p for p in apk_dir.glob("starling-preview-*.apk") if p.is_file())
+    if len(apks) != 1:
+        report["checks"]["apk_found"] = {
+            "status": "FAIL",
+            "detail": f"Expected exactly one signed Starling Preview APK in {apk_dir}; found {[p.name for p in apks]}",
+        }
         (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         return 1
 
