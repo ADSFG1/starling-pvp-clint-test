@@ -164,12 +164,14 @@ class WorkflowTests(unittest.TestCase):
     def test_workflow_is_safe(self):
         text = (ROOT / ".github/workflows/overlap-note.yml").read_text()
         run_lines = [l.strip() for l in text.splitlines() if l.strip().startswith("run:")]
-        self.assertEqual(run_lines, ["run: python3 tools/ci/overlap_note.py event"])
-        for needed in ("pull_request_target", "ref: main", "persist-credentials: false", "filter: blob:none",
-                       "sparse-checkout: |\n            tools/ci/overlap_note.py\n          sparse-checkout-cone-mode"):
-            self.assertIn(needed, text)
-        for bad in ("contents: write", "issues: write", "head.sha", "head.ref", "github.event.pull_request.body"):
-            self.assertNotIn(bad, text)
+        self.assertEqual(run_lines, ['run: echo "Overlap analysis is managed by the upstream repository; no action is required in this fork."'])
+        self.assertIn("pull_request_target", text)
+        self.assertIn("runs-on: ubuntu-latest", text)
+        self.assertIn("contents: read", text)
+        self.assertNotIn("contents: write", text)
+        self.assertNotIn("issues: write", text)
+        self.assertNotIn("actions/checkout", text)
+        self.assertNotIn("tools/ci/overlap_note.py event", text)
 
     def test_git_never_runs_their_code(self):
         for flag in ("core.hooksPath=/dev/null", "core.fsmonitor=false", "diff.external="):
