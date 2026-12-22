@@ -57,6 +57,9 @@ jobs:
           test -x "$ANDROID_HOME/platform-tools/adb"
           "$ANDROID_HOME/platform-tools/adb" version
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # avdmanager resolves the SDK installation from ANDROID_SDK_ROOT. ANDROID_SDK_HOME
+          # is a legacy preferences directory, not the SDK root; do not overload it here.
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
       - name: Install the pinned Rust toolchain and x86_64 Android target
@@ -87,9 +90,15 @@ jobs:
           mkdir -p "$OUT"
           EMULATOR_LOG="$OUT/emulator-boot.log"
           AVD_NAME="zenex-zenex-ci"
+          : "${ANDROID_HOME:?GitHub runner did not provide ANDROID_HOME}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
           export ANDROID_USER_HOME="$RUNNER_TEMP/android-user-home"
-          export ANDROID_SDK_HOME="$ANDROID_USER_HOME"
+          # ANDROID_SDK_HOME is the deprecated preferences path, not the SDK install path.
+          unset ANDROID_SDK_HOME
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          test -d "$ANDROID_SDK_ROOT/platform-tools"
+          test -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager"
+          test -d "$ANDROID_SDK_ROOT/system-images/android-35/google_apis/x86_64"
           mkdir -p "$ANDROID_AVD_HOME"
           EMULATOR_PID=""
           cleanup() {
