@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - test-lab/zenex-android-gemini
+      - test-lab/zenex-preflight
   workflow_dispatch:
 
 permissions:
