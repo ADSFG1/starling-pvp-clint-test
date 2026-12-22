@@ -136,7 +136,7 @@ jobs:
           # GitHub-hosted runners may lack KVM. The Android emulator requires an explicit opt-in
           # before it will use its TCG software CPU backend when hardware acceleration is unavailable.
           ANDROID_I_WANT_MY_TCG=yes "$ANDROID_HOME/emulator/emulator" -avd "$AVD_NAME" -port 5554 \
-            -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim \
+            -no-window -gpu swiftshader_indirect -feature -Vulkan -memory 1536 -cores 2 -no-snapshot -no-snapshot-save -noaudio -no-boot-anim \
             -no-metrics "${ACCEL_ARGS[@]}" >"$EMULATOR_LOG" 2>&1 &
           EMULATOR_PID=$!
           adb start-server
