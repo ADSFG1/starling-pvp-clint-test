@@ -1,0 +1,68 @@
+{
+  "schema": "zenex-world-fixture-plan-v1",
+  "client": "Zenex",
+  "minecraft_version": "26.3",
+  "status": "blocked_pending_real_game_resources_and_runtime_creation",
+  "world": {
+    "display_name": "Zenex Test Flat",
+    "folder_prefix": "zenex-test-flat",
+    "creation_method": "Use the game's own Create New World flow and integrated server; do not fabricate level.dat.",
+    "preset": "minecraft:flat",
+    "flat_settings": {
+      "biome": "minecraft:plains",
+      "features": false,
+      "lakes": false,
+      "layers": [
+        {
+          "block": "minecraft:bedrock",
+          "height": 1
+        },
+        {
+          "block": "minecraft:dirt",
+          "height": 2
+        },
+        {
+          "block": "minecraft:grass_block",
+          "height": 1
+        }
+      ],
+      "structure_overrides": [
+        "minecraft:strongholds",
+        "minecraft:villages"
+      ]
+    },
+    "initial_game_mode": "creative",
+    "allow_commands": true,
+    "game_mode_validation": [
+      "creative",
+      "survival",
+      "creative"
+    ],
+    "preserve_existing_worlds": true,
+    "unique_folder_required": true
+  },
+  "inventory": {
+    "expected_source": "The actual 26.3 creative inventory catalog loaded by sunrise_client::creative::Creative::load.",
+    "validation": "Open the creative inventory, inspect all available tabs and search results, and record catalog counts from the actual game resource set.",
+    "status": "blocked_without_game_resources"
+  },
+  "preservation": {
+    "saves_root": "<game-working-directory>/saves",
+    "old_world_action": "Do not modify or move the existing world.",
+    "optional_backup": {
+      "method": "Existing title::world_management::backup",
+      "destination": "<game-working-directory>/backups",
+      "format": "ZIP containing the world folder; excludes session.lock; refuses symlinks.",
+      "trigger": "Only if needed and after identifying the exact old-world folder."
+    }
+  },
+  "required_runtime_evidence": [
+    "World appears in Select World list under its own name.",
+    "World summary identifies Creative mode and commands enabled.",
+    "World loads and flat layers are visible in an EMULATOR_CAPTURE or REAL_DEVICE screenshot.",
+    "Creative inventory opens and actual resource-backed item tabs/search are available.",
+    "Commands switch Creative to Survival and back to Creative.",
+    "Exit and reopen preserves the new world and does not alter the old world."
+  ],
+  "blocked_reason": "The current Android CI job builds the APK but does not include user-owned Minecraft game files or a prepared resource root. A launcher smoke test cannot create or validate a playable world."
+}
