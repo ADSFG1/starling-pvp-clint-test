@@ -294,7 +294,7 @@ def main():
         checkpoint["last_request_fingerprint"] = request_fingerprint
         attempts = int(memory["attempts"].get(skill_id, 0))
         prompt = (
-            "Persistent control reference (follow its recovery rules):\\n" + control_reference + "\\n" +
+            "Persistent control reference (follow its recovery rules):\n" + control_reference + "\n" +
             "You are following Zenex's staged control curriculum. Do ONLY this one skill now. "
             "Current stage: " + stage["title"] + ". Skill: " + skill_id + ". Goal: " + skill["goal"] +
             ". Success condition: " + skill["success"] + ". Attempt: " + str(attempts + 1) +
