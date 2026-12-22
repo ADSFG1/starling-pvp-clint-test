@@ -49,11 +49,14 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Install pinned Android SDK, emulator and NDK
+      - name: Install pinned Android SDK, platform-tools, emulator and NDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "emulator" "system-images;android-35;google_apis;x86_64" \
+            "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" \
             "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          "$ANDROID_HOME/platform-tools/adb" version
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
       - name: Install the pinned Rust toolchain and x86_64 Android target
