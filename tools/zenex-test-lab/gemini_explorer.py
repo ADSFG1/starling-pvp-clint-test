@@ -261,7 +261,8 @@ def main():
 
     prior = checkpoint.get("last_screen_summary", "Initial emulator launcher screen.")
     no_action_count = 0
-    for step in range(int(checkpoint.get("next_step", 0)), MAX_STEPS):
+    run_start_step = int(checkpoint.get("next_step", 0))
+    for step in range(run_start_step, run_start_step + MAX_STEPS):
         shot = out / f"zenex-ui-step-{step + 1:02d}.png"
         if step == 0 or not shot.exists():
             raw = adb("exec-out", "screencap", "-p", binary=True, timeout=30)
