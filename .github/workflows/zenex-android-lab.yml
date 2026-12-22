@@ -37,7 +37,7 @@ jobs:
 
       - name: Validate Zenex lab scripts and control map
         run: |
-          python -m py_compile tools/zenex-test-lab/gemini_explorer.py tools/zenex-test-lab/capture_emulator.py
+          python -m py_compile tools/zenex-test-lab/gemini_explorer.py tools/zenex-test-lab/capture_emulator.py tools/zenex-test-lab/finalize_recording.py
           python -m json.tool tools/zenex-test-lab/controls-map.json > /dev/null
           python -m json.tool tools/zenex-test-lab/control-curriculum.json > /dev/null
           python -m json.tool tools/zenex-test-lab/test-plan.json > /dev/null
@@ -188,7 +188,7 @@ jobs:
           adb -s emulator-5554 shell settings put global animator_duration_scale 0.0
           echo "Emulator boot completed; starting Zenex capture."
           python tools/zenex-test-lab/capture_emulator.py \
-            --apk-dir target/android --out "$OUT"
+            --apk-dir target/android --out "$OUT" --defer-recording-finalize
 
       - name: Gemini visual exploration with quota-aware model handoff
         if: success()
@@ -198,6 +198,11 @@ jobs:
           GEMINI_API_KEY3: ${{ secrets.GEMINI_API_KEY3 }}
         run: |
           python tools/zenex-test-lab/gemini_explorer.py --out "$RUNNER_TEMP/zenex-evidence" --progress .zenex-progress/checkpoint.json
+
+      - name: Finalize full Gemini session recording
+        if: always()
+        run: |
+          python tools/zenex-test-lab/finalize_recording.py --out "$RUNNER_TEMP/zenex-evidence"
 
       - name: Upload APK and emulator evidence
         if: always()
