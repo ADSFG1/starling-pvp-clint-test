@@ -1,8 +1,8 @@
 name: pr labels
-# This fork does not carry the upstream-only PR labeling script or labels.
-# Run a harmless job so pull_request_target checks do not fail at startup.
+# Downstream fork: upstream-only PR labeling is not configured here.
+# This workflow is read-only, so the unprivileged pull_request event is sufficient.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, edited, ready_for_review]
 permissions:
   contents: read
