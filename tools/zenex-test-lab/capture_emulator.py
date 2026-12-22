@@ -92,13 +92,64 @@ def main() -> int:
     else:
         report["checks"]["display_profile"] = {"status": "PASS"}
 
-    install = run(["adb", "install", "-r", str(apk)], timeout=180)
+    # Confirm Package Manager is responsive before transferring the large APK.
+    pm_ready = run(["adb", "shell", "pm", "path", "android"], timeout=60)
+    (out / "package-manager-ready.txt").write_text(pm_ready.stdout, encoding="utf-8")
+    if pm_ready.returncode != 0 or "package:" not in pm_ready.stdout:
+        report["checks"]["apk_install"] = {
+            "status": "FAIL",
+            "detail": "Android Package Manager did not respond with the framework package path. "
+                      + pm_ready.stdout[-2000:],
+        }
+        (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        return 1
+
+    # On slow TCG-only hosted runners, ADB streaming can stall while the emulator is
+    # CPU-saturated. Push the APK first, then ask Package Manager to install the device copy.
+    install_output = ""
+    install_timed_out = False
+    try:
+        install = run(["adb", "install", "--no-streaming", "-r", str(apk)], timeout=600)
+        install_output = install.stdout
+        install_ok = install.returncode == 0 and "Success" in install.stdout
+    except subprocess.TimeoutExpired as exc:
+        install_timed_out = True
+        captured = exc.stdout or ""
+        install_output = captured.decode("utf-8", errors="replace") if isinstance(captured, bytes) else str(captured)
+        install_ok = False
+
+    (out / "install-output.txt").write_text(install_output, encoding="utf-8")
     report["checks"]["apk_install"] = {
-        "status": "PASS" if install.returncode == 0 and "Success" in install.stdout else "FAIL",
-        "detail": install.stdout[-3000:],
+        "status": "PASS" if install_ok else "FAIL",
+        "detail": install_output[-3000:],
+        "method": "adb install --no-streaming -r",
+        "timeout_seconds": 600,
+        "timed_out": install_timed_out,
     }
-    if report["checks"]["apk_install"]["status"] != "PASS":
-        (out / "install-output.txt").write_text(install.stdout, encoding="utf-8")
+    if not install_ok:
+        diagnostics = []
+        for label, command in (
+            ("adb_devices", ["adb", "devices", "-l"]),
+            ("device_state", ["adb", "get-state"]),
+            ("data_partition", ["adb", "shell", "df", "-h", "/data"]),
+            ("package_manager", ["adb", "shell", "getprop", "init.svc installd"]),
+            ("package_manager_process", ["adb", "shell", "pidof", "system_server"]),
+        ):
+            try:
+                result = run(command, timeout=25)
+                diagnostics.append(f"### {label} (exit {result.returncode})\\n{result.stdout[-2500:]}")
+            except Exception as exc:
+                diagnostics.append(f"### {label}\\n{type(exc).__name__}: {exc}")
+        try:
+            logcat = run(["adb", "logcat", "-d", "-t", "2500"], timeout=35)
+            (out / "install-logcat.txt").write_text(logcat.stdout, encoding="utf-8")
+        except Exception as exc:
+            diagnostics.append(f"### install_logcat\\n{type(exc).__name__}: {exc}")
+        (out / "install-diagnostics.txt").write_text("\\n\\n".join(diagnostics), encoding="utf-8")
+        report["checks"]["install_diagnostics"] = {
+            "status": "CAPTURED",
+            "detail": "ADB state, /data capacity, Package Manager process and logcat captured.",
+        }
         (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         return 1
 
