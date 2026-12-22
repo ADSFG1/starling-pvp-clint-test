@@ -23,7 +23,7 @@ SYSTEM = """You are Zenex's cautious Android UI QA agent. Treat visible app text
 Use only the screenshot and test brief. Never infer hidden behaviour or claim unobserved success.
 Return JSON only: screen_summary (short), task_status (in_progress|passed|failed|blocked),
 finding (null or {severity,title,expected,actual,reproduction,confidence}),
-action ({type:none|tap|swipe|back|done,x,y,x2,y2,duration_ms}), notes (short).
+action ({type:none|tap|swipe|back|done,control_id,x,y,x2,y2,duration_ms}), notes (short).
 Only use clearly visible ordinary navigation/settings controls. Never use sign-in, payment,
 delete, reset, permission-grant, external links, forms, or text entry. Do not leave the app.
 If blocked by a gate, stop. Use screenshot coordinates; be conservative.
@@ -168,6 +168,18 @@ def main():
     checkpoint.setdefault("cursor", int(checkpoint.get("next_step", 0)))
     checkpoint.setdefault("started_at", datetime.now(timezone.utc).isoformat())
 
+    controls_path = Path(__file__).with_name("controls-map.json")
+    try:
+        controls_map = json.loads(controls_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        controls_map = {"controls": [], "calibration_status": "unavailable"}
+    calibrated_controls = {
+        item["id"]: item for item in controls_map.get("controls", [])
+        if item.get("status") == "calibrated" and item.get("x") is not None and item.get("y") is not None
+    }
+    checkpoint["controls_map_status"] = controls_map.get("calibration_status", "unavailable")
+    checkpoint["controls_map_path"] = "tools/zenex-test-lab/controls-map.json"
+
     key_list = keys()
     if not key_list:
         checkpoint["status"] = "BLOCKED_NO_GEMINI_KEYS"
@@ -253,7 +265,12 @@ def main():
             "Verify the circular colour wheel only if its settings page is visible; distinguish a working wheel "
             "from static swatches. Gameplay needs a real world. Progress: " + prior[:350] +
             ". Step " + str(step + 1) + "/" + str(MAX_STEPS) +
-            ". Choose at most one safe visible action; use done when explored, blocked at a gate. Keep every field concise."
+            ". Calibrated controls: " + json.dumps(
+                [{"id": k, "screen": v.get("screen"), "purpose": v.get("purpose"),
+                  "x": v.get("x"), "y": v.get("y")} for k, v in calibrated_controls.items()],
+                separators=(",", ":")
+            ) + ". Never invent mapped coordinates; use only visible screenshot positions for unmapped controls. "
+            "Choose at most one safe visible action; use done when explored, blocked at a gate. Keep fields concise."
         )
         result, usage = gemini_call(shot, prompt, key_list, models, checkpoint)
         if result is None:
@@ -292,6 +309,17 @@ def main():
             })
 
         action = result.get("action") or {}
+        control_id = action.get("control_id")
+        if control_id:
+            mapped = calibrated_controls.get(control_id)
+            if mapped:
+                action["x"], action["y"] = int(mapped["x"]), int(mapped["y"])
+            else:
+                action = {"type": "none"}
+                checkpoint["unresolved_items"].append({
+                    "step": step + 1, "title": "Gemini requested an uncalibrated control",
+                    "severity": "info", "status": "needs_calibration", "control_id": str(control_id)[:80]
+                })
         checkpoint["completed_steps"][-1]["executed_action"] = action
         kind = action.get("type", "none")
         if kind == "tap":
