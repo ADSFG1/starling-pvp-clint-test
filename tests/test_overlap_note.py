@@ -9,7 +9,7 @@ from tools.ci import overlap_note as ov
 
 ROOT = Path(__file__).resolve().parents[1]
 
-DIFF = """\
+DIFF = """\\
 diff --git a/crates/sunrise-client/src/game/mobs/dragon.rs b/crates/sunrise-client/src/game/mobs/dragon.rs
 index 1..2 100644
 --- a/crates/sunrise-client/src/game/mobs/dragon.rs
@@ -166,7 +166,8 @@ class WorkflowTests(unittest.TestCase):
         text = (ROOT / ".github/workflows/overlap-note.yml").read_text()
         run_lines = [l.strip() for l in text.splitlines() if l.strip().startswith("run:")]
         self.assertEqual(run_lines, ['run: echo "Overlap analysis is managed by the upstream repository; no action is required in this fork."'])
-        self.assertIn("pull_request_target", text)
+        self.assertIn("pull_request:", text)
+        self.assertNotIn("pull_request_target", text)
         self.assertIn("runs-on: ubuntu-latest", text)
         self.assertIn("contents: read", text)
         self.assertNotIn("contents: write", text)
