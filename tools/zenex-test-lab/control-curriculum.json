@@ -1,0 +1,201 @@
+{
+  "schema": "zenex-control-curriculum-v1",
+  "client": "Zenex",
+  "principle": "Teach one small observable skill at a time. Store semantic knowledge across runs; never store guessed coordinates as learned controls.",
+  "memory_policy": {
+    "persistence_file": "tools/zenex-test-lab/control-curriculum.json",
+    "runtime_checkpoint": ".zenex-progress/checkpoint.json",
+    "coordinate_authority": "controls-map.json only",
+    "learned_only_after": "Gemini reports demonstrated AND the next real emulator screenshot shows a consistent visible state transition.",
+    "failed_attempts": "Record as attempted or blocked, not learned.",
+    "reset_on": "App version, input layout, display profile, orientation, or relevant UI redesign changes."
+  },
+  "stages": [
+    {
+      "id": "stage_0_observe",
+      "level": "very_easy",
+      "title": "Observe without touching",
+      "skills": [
+        {
+          "id": "identify_screen",
+          "goal": "Recognize whether the visible screen is title, settings, world list, in-world HUD, dialog, or unknown.",
+          "action": "none",
+          "success": "Correctly classifies two real screenshots."
+        },
+        {
+          "id": "identify_navigation",
+          "goal": "Identify clearly visible back/navigation affordances without activating them.",
+          "action": "none",
+          "success": "Names only controls visibly present."
+        }
+      ]
+    },
+    {
+      "id": "stage_1_basic_navigation",
+      "level": "easy",
+      "title": "Basic navigation",
+      "skills": [
+        {
+          "id": "tap_visible_menu",
+          "goal": "Tap one clearly visible ordinary navigation control.",
+          "action": "tap",
+          "success": "A different expected screen is visible in the next capture."
+        },
+        {
+          "id": "go_back",
+          "goal": "Return to the prior screen using the visible back control or Android Back.",
+          "action": "back",
+          "success": "The prior screen is visibly restored."
+        },
+        {
+          "id": "scroll_simple_list",
+          "goal": "Scroll a visible ordinary list a small amount.",
+          "action": "swipe",
+          "success": "List content visibly changes without activating an item."
+        }
+      ]
+    },
+    {
+      "id": "stage_2_settings",
+      "level": "easy_to_medium",
+      "title": "Settings navigation",
+      "skills": [
+        {
+          "id": "open_settings",
+          "goal": "Open settings and identify visible categories.",
+          "action": "tap",
+          "success": "Settings screen appears and category labels are visible."
+        },
+        {
+          "id": "open_subsection",
+          "goal": "Open one relevant subsection and return safely.",
+          "action": "tap_back",
+          "success": "Subsection appears, then prior settings page returns."
+        },
+        {
+          "id": "language_layout_observe",
+          "goal": "Inspect Arabic/English layout and text direction without changing preferences.",
+          "action": "observe",
+          "success": "Direction and visible labels are recorded from screenshot."
+        }
+      ]
+    },
+    {
+      "id": "stage_3_world_menus",
+      "level": "medium",
+      "title": "World menu navigation",
+      "requires": [
+        "stage_1_basic_navigation",
+        "stage_2_settings"
+      ],
+      "skills": [
+        {
+          "id": "open_world_list",
+          "goal": "Open the saved-world list without selecting destructive actions.",
+          "action": "tap",
+          "success": "World list is visible."
+        },
+        {
+          "id": "inspect_create_world",
+          "goal": "Open new-world setup and inspect options; do not create or overwrite a world until fixture setup is approved and ready.",
+          "action": "tap_back",
+          "success": "Creation options are observed and the prior list is restored."
+        }
+      ]
+    },
+    {
+      "id": "stage_4_touch_controls",
+      "level": "medium",
+      "title": "Basic in-world touch",
+      "requires": [
+        "stage_3_world_menus",
+        "verified_test_world"
+      ],
+      "skills": [
+        {
+          "id": "open_pause_menu",
+          "goal": "Open the in-world pause menu.",
+          "action": "tap",
+          "success": "Pause menu appears in a real world."
+        },
+        {
+          "id": "open_inventory",
+          "goal": "Open and close the inventory.",
+          "action": "tap_back",
+          "success": "Inventory visibly opens and closes."
+        },
+        {
+          "id": "move_short_distance",
+          "goal": "Use a short, low-risk movement-stick drag in a safe flat area.",
+          "action": "swipe",
+          "success": "Player position changes as seen in subsequent screenshots."
+        },
+        {
+          "id": "camera_small_turn",
+          "goal": "Make a small camera-look drag and observe the view change.",
+          "action": "swipe",
+          "success": "View direction visibly changes."
+        }
+      ]
+    },
+    {
+      "id": "stage_5_gameplay_basics",
+      "level": "hard",
+      "title": "Gameplay controls",
+      "requires": [
+        "stage_4_touch_controls",
+        "verified_test_world"
+      ],
+      "skills": [
+        {
+          "id": "jump_once",
+          "goal": "Tap jump once in a safe test area.",
+          "action": "tap",
+          "success": "Jump state is visible in consecutive screenshots."
+        },
+        {
+          "id": "interact_safe",
+          "goal": "Use a harmless test interaction in the prepared world.",
+          "action": "tap",
+          "success": "Expected interaction is visibly confirmed."
+        },
+        {
+          "id": "game_mode_cycle",
+          "goal": "Use the approved test-world command path to switch Creative to Survival and back.",
+          "action": "verified_command",
+          "success": "Both game-mode states are confirmed from in-game UI."
+        }
+      ]
+    },
+    {
+      "id": "stage_6_compound_tasks",
+      "level": "advanced",
+      "title": "Multi-step scenarios",
+      "requires": [
+        "stage_5_gameplay_basics"
+      ],
+      "skills": [
+        {
+          "id": "inventory_search",
+          "goal": "Find a known item using the actual creative inventory tabs/search.",
+          "action": "tap_type",
+          "success": "The expected item appears in the real inventory; text entry only in this explicitly approved test."
+        },
+        {
+          "id": "repeatable_ui_scenario",
+          "goal": "Complete a short navigation/settings/inventory scenario from a clean known screen.",
+          "action": "sequence",
+          "success": "Every step has a screenshot and verified expected state."
+        }
+      ]
+    }
+  ],
+  "safety": {
+    "never_guess_coordinates": true,
+    "never_replay_old_raw_coordinates_on_a_fresh_emulator": true,
+    "never_delete_reset_or_overwrite_worlds": true,
+    "never_enter_credentials_or_payment_details": true,
+    "never_claim_success_without_screenshot_evidence": true,
+    "do_not_attempt_harder_stage_until_prerequisites_are_verified": true
+  }
+}
