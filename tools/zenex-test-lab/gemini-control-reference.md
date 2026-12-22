@@ -35,6 +35,17 @@ Test one jump in a safe area, a harmless interaction, and only the approved game
 ### Level 6 — Compound tasks
 Search for an item in the real creative inventory and perform short repeatable multi-step UI scenarios. Capture important transitions and stop on unexpected state.
 
+## Input method: Android touch first, keyboard as a verified fallback
+
+The emulator is controlled through ADB; Gemini does not physically touch a device itself.
+- For ordinary Android/game UI buttons, use a screenshot-grounded ADB tap.
+- For scroll, camera-look, and virtual joystick movement, use a screenshot-grounded ADB swipe. A short drag beginning inside the visible movement stick is the expected touch-style movement method when that control is present.
+- For Android Back, use the ADB Back key event.
+- Keyboard input is possible only when the Android app/window accepts that key event and the current screen has the expected focus. Treat it as a secondary path, not the assumed control scheme.
+- Do not assume desktop WASD or mouse bindings work on the Android build. Verify each key on-screen before relying on it.
+- Never send a keyboard shortcut or touch gesture to an uncertain screen. Capture the result immediately after each action.
+- Calibrate movement-stick and look-area positions separately from actual emulator screenshots; do not infer them from desktop layouts.
+
 ## Recovery when unsure or an action fails
 - Stop; do not guess a nearby coordinate.
 - Capture and inspect the current screen again.
