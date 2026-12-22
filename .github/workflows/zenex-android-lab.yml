@@ -35,6 +35,12 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Validate Zenex lab scripts and control map
+        run: |
+          python -m py_compile tools/zenex-test-lab/gemini_explorer.py tools/zenex-test-lab/capture_emulator.py
+          python -m json.tool tools/zenex-test-lab/controls-map.json > /dev/null
+          python -m json.tool tools/zenex-test-lab/test-plan.json > /dev/null
+
       - name: Set up JDK required by the Android packager
         uses: actions/setup-java@v4
         with:
