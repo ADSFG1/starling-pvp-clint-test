@@ -68,6 +68,24 @@ def main() -> int:
         return 1
     report["checks"]["emulator_boot"] = {"status": "PASS"}
 
+    # Keep approximately the same logical viewport as a Pixel 2 while reducing screenshot
+    # pixels sent to Gemini. This affects emulator evidence only, not the user's device.
+    size = run(["adb", "shell", "wm", "size", "720x1280"])
+    density = run(["adb", "shell", "wm", "density", "280"])
+    report["display_profile"] = {
+        "requested_size": "720x1280",
+        "requested_density_dpi": 280,
+        "size_output": size.stdout.strip(),
+        "density_output": density.stdout.strip(),
+        "purpose": "Lower visual token cost while preserving approximate logical dp viewport.",
+    }
+    if size.returncode or density.returncode:
+        report["checks"]["display_profile"] = {
+            "status": "WARN", "detail": "Could not apply the reduced emulator capture profile."
+        }
+    else:
+        report["checks"]["display_profile"] = {"status": "PASS"}
+
     install = run(["adb", "install", "-r", str(apk)], timeout=180)
     report["checks"]["apk_install"] = {
         "status": "PASS" if install.returncode == 0 and "Success" in install.stdout else "FAIL",
