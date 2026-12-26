@@ -3,7 +3,6 @@ name: Zenex Android test lab
 on:
   push:
     branches:
-      - test-lab/zenex-android-gemini
       - test-lab/zenex-preflight
       - test-lab/zenex-gameplay-automation
   workflow_dispatch:
