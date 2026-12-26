@@ -226,9 +226,14 @@ jobs:
           TELEMETRY_PID=""
           sample_boot_state boot-complete
 
-          adb -s emulator-5554 shell settings put global window_animation_scale 0.0
-          adb -s emulator-5554 shell settings put global transition_animation_scale 0.0
-          adb -s emulator-5554 shell settings put global animator_duration_scale 0.0
+          # These animation-scale tweaks are optional. On a slow TCG boot the
+          # Settings binder service can briefly return EPIPE even after
+          # sys.boot_completed=1; never abort the actual app smoke test for this.
+          for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+            if ! timeout 15s adb -s emulator-5554 shell settings put global "$setting" 0.0; then
+              echo "WARN: could not set optional animation setting $setting; continuing."
+            fi
+          done
           echo "Emulator boot completed; starting Zenex capture."
           python tools/zenex-test-lab/capture_emulator.py \
             --apk-dir target/android --out "$OUT" --defer-recording-finalize
