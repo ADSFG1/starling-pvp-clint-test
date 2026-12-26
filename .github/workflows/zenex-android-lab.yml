@@ -23,14 +23,6 @@ jobs:
       - name: Checkout exact Zenex lab commit
         uses: actions/checkout@v4
 
-      - name: Restore resumable Gemini test checkpoint
-        uses: actions/cache@v4
-        with:
-          path: .zenex-progress
-          key: zenex-progress-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: |
-            zenex-progress-${{ github.ref_name }}-
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -38,7 +30,7 @@ jobs:
 
       - name: Validate Zenex lab scripts and control map
         run: |
-          python -m py_compile tools/zenex-test-lab/gemini_explorer.py tools/zenex-test-lab/capture_emulator.py tools/zenex-test-lab/finalize_recording.py tools/zenex-test-lab/gemini_failure_analysis.py
+          python -m py_compile tools/zenex-test-lab/capture_emulator.py tools/zenex-test-lab/finalize_recording.py
           python -m json.tool tools/zenex-test-lab/controls-map.json > /dev/null
           python -m json.tool tools/zenex-test-lab/control-curriculum.json > /dev/null
           python -m json.tool tools/zenex-test-lab/test-plan.json > /dev/null
@@ -193,27 +185,7 @@ jobs:
           python tools/zenex-test-lab/capture_emulator.py \
             --apk-dir target/android --out "$OUT" --defer-recording-finalize
 
-      - name: Gemini visual exploration with quota-aware model handoff
-        if: success()
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_API_KEY2: ${{ secrets.GEMINI_API_KEY2 }}
-          GEMINI_API_KEY3: ${{ secrets.GEMINI_API_KEY3 }}
-        run: |
-          python tools/zenex-test-lab/gemini_explorer.py --out "$RUNNER_TEMP/zenex-evidence" --progress .zenex-progress/checkpoint.json
-
-      - name: Gemini API3 read-only failure analysis
-        if: failure()
-        env:
-          GEMINI_API_KEY3: ${{ secrets.GEMINI_API_KEY3 }}
-          GITHUB_SHA: ${{ github.sha }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-        run: |
-          python tools/zenex-test-lab/gemini_failure_analysis.py \
-            --out "$RUNNER_TEMP/zenex-evidence" \
-            --workflow .github/workflows/zenex-android-lab.yml
-
-      - name: Finalize full Gemini session recording
+      - name: Finalize emulator recording
         if: always()
         run: |
           python tools/zenex-test-lab/finalize_recording.py --out "$RUNNER_TEMP/zenex-evidence"
@@ -226,6 +198,5 @@ jobs:
           path: |
             target/android/*.apk
             ${{ runner.temp }}/zenex-evidence/
-            .zenex-progress/
           if-no-files-found: warn
           retention-days: 14
