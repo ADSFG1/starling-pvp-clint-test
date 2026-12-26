@@ -11,29 +11,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: zenex-android-lab-${{ github.ref }}
+  group: zenex-android-lab-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-and-emulator-smoke:
+  build-preview-apk:
+    name: Build Preview APK
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 120
     steps:
       - name: Checkout exact Zenex lab commit
         uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Validate Zenex lab scripts and control map
-        run: |
-          python -m py_compile tools/zenex-test-lab/capture_emulator.py tools/zenex-test-lab/finalize_recording.py
-          python -m json.tool tools/zenex-test-lab/controls-map.json > /dev/null
-          python -m json.tool tools/zenex-test-lab/control-curriculum.json > /dev/null
-          python -m json.tool tools/zenex-test-lab/test-plan.json > /dev/null
-          python -m json.tool tools/zenex-test-lab/world-fixture-plan.json > /dev/null
 
       - name: Set up JDK required by the Android packager
         uses: actions/setup-java@v4
@@ -41,16 +29,13 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Install pinned Android SDK, platform-tools, emulator and NDK
+      - name: Install pinned Android SDK and NDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" \
-            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+            "platform-tools" "build-tools;35.0.0" "platforms;android-36" \
+            "ndk;28.2.13676358" > /dev/null
           test -x "$ANDROID_HOME/platform-tools/adb"
-          "$ANDROID_HOME/platform-tools/adb" version
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          # avdmanager resolves the SDK installation from ANDROID_SDK_ROOT. ANDROID_SDK_HOME
-          # is a legacy preferences directory, not the SDK root; do not overload it here.
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
@@ -65,15 +50,77 @@ jobs:
           shared-key: zenex-lab-x86_64
           cache-on-failure: true
 
+      - name: Validate Zenex lab scripts and control map
+        run: |
+          python3 -m py_compile tools/zenex-test-lab/capture_emulator.py tools/zenex-test-lab/finalize_recording.py
+          python3 -m json.tool tools/zenex-test-lab/controls-map.json > /dev/null
+          python3 -m json.tool tools/zenex-test-lab/control-curriculum.json > /dev/null
+          python3 -m json.tool tools/zenex-test-lab/test-plan.json > /dev/null
+          python3 -m json.tool tools/zenex-test-lab/world-fixture-plan.json > /dev/null
+
       - name: Build the Preview APK for the emulator ABI
         env:
           ABI: x86_64
         run: |
-          python packaging/android/build_apk.py --abi "$ABI" --profile quick --preview
-          mkdir -p "$RUNNER_TEMP/zenex-evidence"
-          find target/android -maxdepth 1 -type f -name '*.apk' -print -exec sha256sum {} \; | tee "$RUNNER_TEMP/zenex-evidence/apk-build.txt"
+          set -Eeuo pipefail
+          python3 packaging/android/build_apk.py --abi "$ABI" --profile quick --preview
+          mkdir -p "$RUNNER_TEMP/zenex-build-evidence"
+          mapfile -t APKS < <(find target/android -maxdepth 1 -type f -name 'starling-preview-*.apk' -print)
+          if [ "\${#APKS[@]}" -ne 1 ]; then
+            echo "Expected exactly one signed Preview APK; found \${#APKS[@]}."
+            printf '%s\n' "\${APKS[@]}"
+            exit 1
+          fi
+          sha256sum "\${APKS[0]}" | tee "$RUNNER_TEMP/zenex-build-evidence/apk-build.txt"
+          stat "\${APKS[0]}" >> "$RUNNER_TEMP/zenex-build-evidence/apk-build.txt"
 
-      - name: Boot Android emulator and capture a real runtime smoke test
+      - name: Publish reusable APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenex-apk-\${{ github.sha }}
+          path: |
+            target/android/starling-preview-*.apk
+            \${{ runner.temp }}/zenex-build-evidence/apk-build.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  emulator-runtime-smoke:
+    name: Emulator runtime smoke test
+    needs: build-preview-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact Zenex lab commit
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate Zenex capture scripts and control map
+        run: |
+          python -m py_compile tools/zenex-test-lab/capture_emulator.py tools/zenex-test-lab/finalize_recording.py
+          python -m json.tool tools/zenex-test-lab/controls-map.json > /dev/null
+          python -m json.tool tools/zenex-test-lab/control-curriculum.json > /dev/null
+          python -m json.tool tools/zenex-test-lab/test-plan.json > /dev/null
+          python -m json.tool tools/zenex-test-lab/world-fixture-plan.json > /dev/null
+
+      - name: Install pinned Android emulator and platform tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Download the exact APK built by the upstream job
+        uses: actions/download-artifact@v4
+        with:
+          name: zenex-apk-\${{ github.sha }}
+          path: target/android
+
+      - name: Boot emulator, run smoke test, and finalize recording before shutdown
         env:
           ANDROID_SERIAL: emulator-5554
         run: |
@@ -82,19 +129,20 @@ jobs:
           mkdir -p "$OUT/boot-samples"
           EMULATOR_LOG="$OUT/emulator-boot.log"
           AVD_NAME="zenex-zenex-ci"
-          : "${ANDROID_HOME:?GitHub runner did not provide ANDROID_HOME}"
+          if [ -z "$ANDROID_HOME" ]; then
+            echo "GitHub runner did not provide ANDROID_HOME."
+            exit 1
+          fi
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           export ANDROID_USER_HOME="$RUNNER_TEMP/android-user-home"
           unset ANDROID_SDK_HOME
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
-          test -d "$ANDROID_SDK_ROOT/platform-tools"
           test -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager"
           test -d "$ANDROID_SDK_ROOT/system-images/android-35/google_apis/x86_64"
           mkdir -p "$ANDROID_AVD_HOME"
+
           EMULATOR_PID=""
-          TELEMETRY_PID=""
           cleanup() {
-            if [ -n "$TELEMETRY_PID" ]; then kill "$TELEMETRY_PID" >/dev/null 2>&1 || true; fi
             adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
             if [ -n "$EMULATOR_PID" ]; then
               kill "$EMULATOR_PID" >/dev/null 2>&1 || true
@@ -108,17 +156,15 @@ jobs:
           df -h "$RUNNER_TEMP" "$ANDROID_HOME"
           if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
             echo "KVM is available; using hardware acceleration."
-            ACCEL_ARGS=(-accel on)
+            ACCEL="-accel on"
           else
             echo "KVM is unavailable; using software CPU emulation (TCG)."
-            ACCEL_ARGS=(-accel off)
+            ACCEL="-accel off"
           fi
 
-          echo "Creating AVD..."
           printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
             --force -n "$AVD_NAME" -k "system-images;android-35;google_apis;x86_64" \
             -d pixel_2 --path "$ANDROID_AVD_HOME/$AVD_NAME.avd"
-          ls -la "$ANDROID_AVD_HOME"
           test -s "$ANDROID_AVD_HOME/$AVD_NAME.ini"
           test -s "$ANDROID_AVD_HOME/$AVD_NAME.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx "$AVD_NAME"
@@ -126,7 +172,7 @@ jobs:
           echo "Starting emulator; boot log: $EMULATOR_LOG"
           ANDROID_I_WANT_MY_TCG=yes "$ANDROID_HOME/emulator/emulator" -avd "$AVD_NAME" -port 5554 \
             -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim \
-            -no-metrics "${ACCEL_ARGS[@]}" >"$EMULATOR_LOG" 2>&1 &
+            -no-metrics $ACCEL >"$EMULATOR_LOG" 2>&1 &
           EMULATOR_PID=$!
           adb start-server
 
@@ -152,55 +198,7 @@ jobs:
             exit 1
           fi
 
-          echo "ADB device is ready; starting bounded boot telemetry."
-          sample_boot_state() {
-            local stamp="$1" dir="$OUT/boot-samples/$1"
-            mkdir -p "$dir"
-            {
-              echo "timestamp=$stamp"
-              echo "runner_seconds=$SECONDS"
-              echo "--- host memory ---"
-              free -h || true
-              echo "--- host pressure ---"
-              for p in /proc/pressure/cpu /proc/pressure/memory /proc/pressure/io; do
-                [ ! -r "$p" ] || { echo "[$p]"; cat "$p"; }
-              done
-              echo "--- top host processes ---"
-              ps -eo pid,ppid,stat,%cpu,%mem,etime,comm --sort=-%cpu | head -n 20 || true
-              echo "--- emulator process ---"
-              ps -p "$EMULATOR_PID" -o pid,stat,%cpu,%mem,etime,cmd || true
-            } > "$dir/host.txt" 2>&1
-            timeout 12s adb -s emulator-5554 shell '
-              echo "sys.boot_completed=$(getprop sys.boot_completed)"
-              echo "dev.bootcomplete=$(getprop dev.bootcomplete)"
-              echo "init.svc.bootanim=$(getprop init.svc.bootanim)"
-              echo "ro.build.version.release=$(getprop ro.build.version.release)"
-              echo "ro.build.version.sdk=$(getprop ro.build.version.sdk)"
-              echo "--- uptime ---"
-              cat /proc/uptime
-              echo "--- memory ---"
-              cat /proc/meminfo | head -n 20
-            ' > "$dir/android-state.txt" 2>&1 || echo "Android state query timed out or ADB unavailable." >> "$dir/android-state.txt"
-            timeout 18s adb -s emulator-5554 logcat -d -t 350 > "$dir/logcat.txt" 2>&1 || true
-            if [ "$stamp" = "t0000" ] || [ "$stamp" = "timeout" ]; then
-              timeout 20s adb -s emulator-5554 shell dumpsys activity processes > "$dir/activity-processes.txt" 2>&1 || true
-              timeout 20s adb -s emulator-5554 shell dumpsys activity services > "$dir/activity-services.txt" 2>&1 || true
-              timeout 20s adb -s emulator-5554 shell dumpsys meminfo > "$dir/meminfo.txt" 2>&1 || true
-            fi
-          }
-
-          sample_boot_state t0000
-          (
-            n=1
-            while sleep 60; do
-              printf -v stamp 't%04d' "$((n * 60))"
-              sample_boot_state "$stamp"
-              n=$((n + 1))
-            done
-          ) &
-          TELEMETRY_PID=$!
-
-          echo "Waiting up to 1200 seconds for Android boot completion..."
+          echo "ADB device is ready; waiting up to 1200 seconds for Android boot."
           BOOTED=0
           BOOT_DEADLINE=$((SECONDS + 1200))
           while [ "$SECONDS" -lt "$BOOT_DEADLINE" ]; do
@@ -217,39 +215,58 @@ jobs:
           done
           if [ "$BOOTED" -ne 1 ]; then
             echo "Android did not finish booting within 1200 seconds."
-            sample_boot_state timeout
             adb devices -l || true
             tail -n 300 "$EMULATOR_LOG" || true
             exit 1
           fi
-          kill "$TELEMETRY_PID" >/dev/null 2>&1 || true
-          TELEMETRY_PID=""
-          sample_boot_state boot-complete
 
-          # These animation-scale tweaks are optional. On a slow TCG boot the
-          # Settings binder service can briefly return EPIPE even after
-          # sys.boot_completed=1; never abort the actual app smoke test for this.
+          echo "Android boot completed; capturing basic diagnostics."
+          {
+            echo "sys.boot_completed=$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')"
+            echo "android_release=$(adb -s emulator-5554 shell getprop ro.build.version.release | tr -d '\r')"
+            echo "android_sdk=$(adb -s emulator-5554 shell getprop ro.build.version.sdk | tr -d '\r')"
+            echo "runner_seconds=$SECONDS"
+            free -h || true
+            df -h "$RUNNER_TEMP" || true
+          } > "$OUT/runtime-environment.txt" 2>&1
+          timeout 20s adb -s emulator-5554 logcat -d -t 500 > "$OUT/pre-install-logcat.txt" 2>&1 || true
+
+          # These tweaks are optional; a transient Settings binder failure must not
+          # prevent the actual APK smoke test.
           for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
             if ! timeout 15s adb -s emulator-5554 shell settings put global "$setting" 0.0; then
-              echo "WARN: could not set optional animation setting $setting; continuing."
+              echo "WARN: optional animation setting $setting could not be changed." | tee -a "$OUT/runtime-warnings.txt"
             fi
           done
-          echo "Emulator boot completed; starting Zenex capture."
-          python tools/zenex-test-lab/capture_emulator.py \
-            --apk-dir target/android --out "$OUT" --defer-recording-finalize
 
-      - name: Finalize emulator recording
-        if: always()
-        run: |
-          python tools/zenex-test-lab/finalize_recording.py --out "$RUNNER_TEMP/zenex-evidence"
+          mapfile -t APKS < <(find target/android -maxdepth 1 -type f -name 'starling-preview-*.apk' -print)
+          if [ "\${#APKS[@]}" -ne 1 ]; then
+            echo "Expected exactly one downloaded Preview APK; found \${#APKS[@]}."
+            printf '%s\n' "\${APKS[@]}"
+            exit 1
+          fi
+          echo "Running Zenex capture. Recording will be finalized while the emulator is still online."
+          python tools/zenex-test-lab/capture_emulator.py \
+            --apk-dir target/android --out "$OUT"
+
+          echo "Capture script completed; checking recording evidence."
+          python - "$OUT/evidence.json" <<'PY'
+          import json, pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          data = json.loads(p.read_text())
+          rec = data.get("checks", {}).get("screen_recording", {}).get("status")
+          print(f"screen_recording={rec}")
+          if rec != "PASS":
+              raise SystemExit("Screen recording was not finalized successfully before emulator shutdown.")
+          PY
 
       - name: Upload APK and emulator evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: zenex-android-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          name: zenex-android-evidence-\${{ github.run_id }}-\${{ github.run_attempt }}
           path: |
-            target/android/*.apk
-            ${{ runner.temp }}/zenex-evidence/
+            target/android/starling-preview-*.apk
+            \${{ runner.temp }}/zenex-evidence/
           if-no-files-found: warn
           retention-days: 14
