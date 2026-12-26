@@ -79,13 +79,12 @@ jobs:
         run: |
           set -Eeuo pipefail
           OUT="$RUNNER_TEMP/zenex-evidence"
-          mkdir -p "$OUT"
+          mkdir -p "$OUT/boot-samples"
           EMULATOR_LOG="$OUT/emulator-boot.log"
           AVD_NAME="zenex-zenex-ci"
           : "${ANDROID_HOME:?GitHub runner did not provide ANDROID_HOME}"
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           export ANDROID_USER_HOME="$RUNNER_TEMP/android-user-home"
-          # ANDROID_SDK_HOME is the deprecated preferences path, not the SDK install path.
           unset ANDROID_SDK_HOME
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
           test -d "$ANDROID_SDK_ROOT/platform-tools"
@@ -93,7 +92,9 @@ jobs:
           test -d "$ANDROID_SDK_ROOT/system-images/android-35/google_apis/x86_64"
           mkdir -p "$ANDROID_AVD_HOME"
           EMULATOR_PID=""
+          TELEMETRY_PID=""
           cleanup() {
+            if [ -n "$TELEMETRY_PID" ]; then kill "$TELEMETRY_PID" >/dev/null 2>&1 || true; fi
             adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
             if [ -n "$EMULATOR_PID" ]; then
               kill "$EMULATOR_PID" >/dev/null 2>&1 || true
@@ -109,7 +110,7 @@ jobs:
             echo "KVM is available; using hardware acceleration."
             ACCEL_ARGS=(-accel on)
           else
-            echo "KVM is unavailable; using software CPU emulation."
+            echo "KVM is unavailable; using software CPU emulation (TCG)."
             ACCEL_ARGS=(-accel off)
           fi
 
@@ -117,15 +118,12 @@ jobs:
           printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
             --force -n "$AVD_NAME" -k "system-images;android-35;google_apis;x86_64" \
             -d pixel_2 --path "$ANDROID_AVD_HOME/$AVD_NAME.avd"
-          echo "AVD files:"
           ls -la "$ANDROID_AVD_HOME"
           test -s "$ANDROID_AVD_HOME/$AVD_NAME.ini"
           test -s "$ANDROID_AVD_HOME/$AVD_NAME.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx "$AVD_NAME"
 
           echo "Starting emulator; boot log: $EMULATOR_LOG"
-          # GitHub-hosted runners may lack KVM. The Android emulator requires an explicit opt-in
-          # before it will use its TCG software CPU backend when hardware acceleration is unavailable.
           ANDROID_I_WANT_MY_TCG=yes "$ANDROID_HOME/emulator/emulator" -avd "$AVD_NAME" -port 5554 \
             -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim \
             -no-metrics "${ACCEL_ARGS[@]}" >"$EMULATOR_LOG" 2>&1 &
@@ -154,9 +152,57 @@ jobs:
             exit 1
           fi
 
-          echo "ADB device is ready; waiting for Android boot completion..."
+          echo "ADB device is ready; starting bounded boot telemetry."
+          sample_boot_state() {
+            local stamp="$1" dir="$OUT/boot-samples/$1"
+            mkdir -p "$dir"
+            {
+              echo "timestamp=$stamp"
+              echo "runner_seconds=$SECONDS"
+              echo "--- host memory ---"
+              free -h || true
+              echo "--- host pressure ---"
+              for p in /proc/pressure/cpu /proc/pressure/memory /proc/pressure/io; do
+                [ ! -r "$p" ] || { echo "[$p]"; cat "$p"; }
+              done
+              echo "--- top host processes ---"
+              ps -eo pid,ppid,stat,%cpu,%mem,etime,comm --sort=-%cpu | head -n 20 || true
+              echo "--- emulator process ---"
+              ps -p "$EMULATOR_PID" -o pid,stat,%cpu,%mem,etime,cmd || true
+            } > "$dir/host.txt" 2>&1
+            timeout 12s adb -s emulator-5554 shell '
+              echo "sys.boot_completed=$(getprop sys.boot_completed)"
+              echo "dev.bootcomplete=$(getprop dev.bootcomplete)"
+              echo "init.svc.bootanim=$(getprop init.svc.bootanim)"
+              echo "ro.build.version.release=$(getprop ro.build.version.release)"
+              echo "ro.build.version.sdk=$(getprop ro.build.version.sdk)"
+              echo "--- uptime ---"
+              cat /proc/uptime
+              echo "--- memory ---"
+              cat /proc/meminfo | head -n 20
+            ' > "$dir/android-state.txt" 2>&1 || echo "Android state query timed out or ADB unavailable." >> "$dir/android-state.txt"
+            timeout 18s adb -s emulator-5554 logcat -d -t 350 > "$dir/logcat.txt" 2>&1 || true
+            if [ "$stamp" = "t0000" ] || [ "$stamp" = "timeout" ]; then
+              timeout 20s adb -s emulator-5554 shell dumpsys activity processes > "$dir/activity-processes.txt" 2>&1 || true
+              timeout 20s adb -s emulator-5554 shell dumpsys activity services > "$dir/activity-services.txt" 2>&1 || true
+              timeout 20s adb -s emulator-5554 shell dumpsys meminfo > "$dir/meminfo.txt" 2>&1 || true
+            fi
+          }
+
+          sample_boot_state t0000
+          (
+            n=1
+            while sleep 60; do
+              printf -v stamp 't%04d' "$((n * 60))"
+              sample_boot_state "$stamp"
+              n=$((n + 1))
+            done
+          ) &
+          TELEMETRY_PID=$!
+
+          echo "Waiting up to 1200 seconds for Android boot completion..."
           BOOTED=0
-          BOOT_DEADLINE=$((SECONDS + 600))
+          BOOT_DEADLINE=$((SECONDS + 1200))
           while [ "$SECONDS" -lt "$BOOT_DEADLINE" ]; do
             if timeout 12s adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx "1"; then
               BOOTED=1
@@ -167,15 +213,18 @@ jobs:
               tail -n 250 "$EMULATOR_LOG" || true
               exit 1
             fi
-            sleep 3
+            sleep 5
           done
           if [ "$BOOTED" -ne 1 ]; then
-            echo "Android did not finish booting within 600 seconds."
+            echo "Android did not finish booting within 1200 seconds."
+            sample_boot_state timeout
             adb devices -l || true
-            adb -s emulator-5554 logcat -d -t 300 2>/dev/null > "$OUT/emulator-boot-logcat.txt" || true
-            tail -n 250 "$EMULATOR_LOG" || true
+            tail -n 300 "$EMULATOR_LOG" || true
             exit 1
           fi
+          kill "$TELEMETRY_PID" >/dev/null 2>&1 || true
+          TELEMETRY_PID=""
+          sample_boot_state boot-complete
 
           adb -s emulator-5554 shell settings put global window_animation_scale 0.0
           adb -s emulator-5554 shell settings put global transition_animation_scale 0.0
