@@ -70,14 +70,15 @@ jobs:
           set -Eeuo pipefail
           python3 packaging/android/build_apk.py --abi "$ABI" --profile quick --preview
           mkdir -p "$RUNNER_TEMP/zenex-build-evidence"
-          mapfile -t APKS < <(find target/android -maxdepth 1 -type f -name 'starling-preview-*.apk' -print)
-          if [ "\${#APKS[@]}" -ne 1 ]; then
-            echo "Expected exactly one signed Preview APK; found \${#APKS[@]}."
-            printf '%s\n' "\${APKS[@]}"
+          APK_COUNT=$(find target/android -maxdepth 1 -type f -name 'starling-preview-*.apk' | wc -l)
+          APK_PATH=$(find target/android -maxdepth 1 -type f -name 'starling-preview-*.apk' -print -quit)
+          if [ "$APK_COUNT" -ne 1 ] || [ -z "$APK_PATH" ]; then
+            echo "Expected exactly one signed Preview APK; found $APK_COUNT."
+            find target/android -maxdepth 1 -type f -name 'starling-preview-*.apk' -print
             exit 1
           fi
-          sha256sum "\${APKS[0]}" | tee "$RUNNER_TEMP/zenex-build-evidence/apk-build.txt"
-          stat "\${APKS[0]}" >> "$RUNNER_TEMP/zenex-build-evidence/apk-build.txt"
+          sha256sum "$APK_PATH" | tee "$RUNNER_TEMP/zenex-build-evidence/apk-build.txt"
+          stat "$APK_PATH" >> "$RUNNER_TEMP/zenex-build-evidence/apk-build.txt"
 
       - name: Publish reusable APK artifact
         uses: actions/upload-artifact@v4
