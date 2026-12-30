@@ -213,7 +213,7 @@ def main() -> int:
     else:
         start_log = run(["adb", "shell", "cat", recording_log_path], timeout=15)
         recording_result["status"] = "NOT_STARTED"
-        recording_result["detail"] = (recording_start.stdout[-1000:] + "\\n" + start_log.stdout[-1500:]).strip()
+        recording_result["detail"] = (recording_start.stdout[-1000:] + "\n" + start_log.stdout[-1500:]).strip()
     run(["adb", "logcat", "-c"])
     launch = run(["adb", "shell", "monkey", "-p", PACKAGE, "1"], timeout=60)
     report["checks"]["launcher_start_request"] = {
