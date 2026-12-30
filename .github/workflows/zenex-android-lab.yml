@@ -124,7 +124,21 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: zenex-apk-${{ github.sha }}
-          path: target/android
+          path: downloaded-apk
+
+      - name: Normalize the downloaded APK path
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mapfile -t DOWNLOADED_APKS < <(find downloaded-apk -type f -name 'starling-preview-*.apk' -print)
+          if [ "${#DOWNLOADED_APKS[@]}" -ne 1 ]; then
+            echo "Expected exactly one signed Preview APK in downloaded artifact; found ${#DOWNLOADED_APKS[@]}."
+            find downloaded-apk -type f -print
+            exit 1
+          fi
+          mkdir -p target/android
+          install -m 0644 "${DOWNLOADED_APKS[0]}" target/android/
+          test -s "target/android/$(basename "${DOWNLOADED_APKS[0]}")"
 
       - name: Boot emulator, run smoke test, and finalize recording before shutdown
         env:
