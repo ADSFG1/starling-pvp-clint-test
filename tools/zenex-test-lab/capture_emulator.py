@@ -200,7 +200,7 @@ def main() -> int:
             recording_result.update({
                 "status": "WARN",
                 "detail": (pulled.stdout[-1000:] or "No valid MP4 was produced.")
-                          + "\\nScreenrecord output: " + log_result.stdout[-1500:],
+                          + "\nScreenrecord output: " + log_result.stdout[-1500:],
             })
         report["screen_recording"] = recording_result
         report["checks"]["screen_recording"] = {"status": recording_result["status"]}
