@@ -159,11 +159,14 @@ def main() -> int:
     # Android process is running before treating the recording as started.
     recording_path = "/sdcard/zenex-session.mp4"
     recording_log_path = "/sdcard/zenex-screenrecord.log"
+    # Android's minimal shell may not provide nohup. Start screenrecord directly
+    # in the background and return its PID from the same shell invocation.
     recording_start = run([
         "adb", "shell", "sh", "-c",
-        f"nohup screenrecord --time-limit 180 {recording_path} >{recording_log_path} 2>&1 </dev/null &",
+        f"screenrecord --time-limit 180 {recording_path} >{recording_log_path} 2>&1 </dev/null & echo $!",
     ], timeout=15)
-    recorder_pid = None
+    shell_pid = recording_start.stdout.strip().splitlines()
+    recorder_pid = int(shell_pid[-1]) if shell_pid and shell_pid[-1].isdigit() else None
     for _ in range(10):
         probe = run(["adb", "shell", "pidof", "screenrecord"], timeout=10)
         pid_candidates = probe.stdout.strip().split()
