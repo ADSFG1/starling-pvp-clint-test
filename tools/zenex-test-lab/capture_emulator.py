@@ -155,28 +155,39 @@ def main() -> int:
         (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         return 1
 
-    # Record the emulator session independently of Gemini. ADB screenrecord has a
-    # hard 180-second cap; the resulting MP4 is pulled into the evidence directory.
+    # Detach screenrecord from the short-lived adb shell and verify the real
+    # Android process is running before treating the recording as started.
     recording_path = "/sdcard/zenex-session.mp4"
-    recording_pid = run([
+    recording_log_path = "/sdcard/zenex-screenrecord.log"
+    recording_start = run([
         "adb", "shell", "sh", "-c",
-        f"screenrecord --time-limit 180 {recording_path} >/dev/null 2>&1 & echo $!",
+        f"nohup screenrecord --time-limit 180 {recording_path} >{recording_log_path} 2>&1 </dev/null &",
     ], timeout=15)
-    pid_text = recording_pid.stdout.strip().splitlines()[-1] if recording_pid.stdout.strip() else ""
-    try:
-        recorder_pid = int(pid_text)
-    except ValueError:
-        recorder_pid = None
+    recorder_pid = None
+    for _ in range(10):
+        probe = run(["adb", "shell", "pidof", "screenrecord"], timeout=10)
+        pid_candidates = probe.stdout.strip().split()
+        if probe.returncode == 0 and pid_candidates and pid_candidates[0].isdigit():
+            recorder_pid = int(pid_candidates[0])
+            break
+        time.sleep(1)
 
     recording_result: dict = {"status": "NOT_STARTED", "device_path": recording_path}
     def finish_recording() -> None:
         if recorder_pid is not None:
             # SIGINT asks Android screenrecord to finalize the MP4 container cleanly.
-            run(["adb", "shell", "kill", "-2", str(recorder_pid)], timeout=15)
+            stop = run(["adb", "shell", "kill", "-2", str(recorder_pid)], timeout=15)
+            recording_result["stop_output"] = stop.stdout[-1000:]
             time.sleep(2)
         local_video = out / "zenex-session.mp4"
         pulled = run(["adb", "pull", recording_path, str(local_video)], timeout=60)
         if pulled.returncode == 0 and local_video.is_file() and local_video.stat().st_size > 1024:
+            with local_video.open("rb") as stream:
+                header = stream.read(12)
+            valid_mp4 = len(header) == 12 and header[4:8] == b"ftyp"
+        else:
+            valid_mp4 = False
+        if valid_mp4:
             recording_result.update({
                 "status": "PASS",
                 "path": local_video.name,
@@ -185,9 +196,11 @@ def main() -> int:
                 "max_duration_seconds": 180,
             })
         else:
+            log_result = run(["adb", "shell", "cat", recording_log_path], timeout=15)
             recording_result.update({
                 "status": "WARN",
-                "detail": pulled.stdout[-1500:] or "No valid MP4 was produced.",
+                "detail": (pulled.stdout[-1000:] or "No valid MP4 was produced.")
+                          + "\\nScreenrecord output: " + log_result.stdout[-1500:],
             })
         report["screen_recording"] = recording_result
         report["checks"]["screen_recording"] = {"status": recording_result["status"]}
@@ -196,9 +209,11 @@ def main() -> int:
     atexit.register(finish_recording)
     if recorder_pid is not None:
         recording_result["status"] = "RECORDING"
+        recording_result["recorder_pid"] = recorder_pid
     else:
+        start_log = run(["adb", "shell", "cat", recording_log_path], timeout=15)
         recording_result["status"] = "NOT_STARTED"
-        recording_result["detail"] = recording_pid.stdout[-1000:]
+        recording_result["detail"] = (recording_start.stdout[-1000:] + "\\n" + start_log.stdout[-1500:]).strip()
     run(["adb", "logcat", "-c"])
     launch = run(["adb", "shell", "monkey", "-p", PACKAGE, "1"], timeout=60)
     report["checks"]["launcher_start_request"] = {
