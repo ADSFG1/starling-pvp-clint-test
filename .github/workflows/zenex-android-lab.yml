@@ -90,6 +90,64 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  build-phone-apk:
+    name: Build ARM64 APK for physical Android devices
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout exact Zenex lab commit
+        uses: actions/checkout@v4
+
+      - name: Set up JDK required by the Android packager
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install pinned Android SDK and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platform-tools" "build-tools;35.0.0" "platforms;android-36" \
+            "ndk;28.2.13676358" > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Install the pinned Rust toolchain and ARM64 Android target
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal --component rust-src --target aarch64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      - name: Restore ARM64 Rust build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: zenex-lab-arm64-v8a
+          cache-on-failure: true
+
+      - name: Build the Preview APK for physical Android devices
+        run: |
+          set -Eeuo pipefail
+          python3 packaging/android/build_apk.py --abi arm64-v8a --profile quick --preview
+          mkdir -p "$RUNNER_TEMP/zenex-phone-build-evidence"
+          APK_PATH=$(find target/android -maxdepth 1 -type f -name 'starling-preview-*-arm64-v8a.apk' -print -quit)
+          if [ -z "$APK_PATH" ]; then
+            echo "Expected signed ARM64 Preview APK was not produced."
+            find target/android -maxdepth 1 -type f -name '*.apk' -print
+            exit 1
+          fi
+          sha256sum "$APK_PATH" | tee "$RUNNER_TEMP/zenex-phone-build-evidence/apk-build.txt"
+          stat "$APK_PATH" >> "$RUNNER_TEMP/zenex-phone-build-evidence/apk-build.txt"
+
+      - name: Publish installable ARM64 APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenex-phone-apk-${{ github.sha }}
+          path: |
+            target/android/starling-preview-*-arm64-v8a.apk
+            ${{ runner.temp }}/zenex-phone-build-evidence/apk-build.txt
+          if-no-files-found: error
+          retention-days: 14
+
   emulator-runtime-smoke:
     name: Emulator runtime smoke test
     needs: build-preview-apk
