@@ -155,33 +155,48 @@ def main() -> int:
         (out / "evidence.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         return 1
 
-    # Detach screenrecord from the short-lived adb shell and verify the real
-    # Android process is running before treating the recording as started.
+    # Keep the adb shell process attached to the host runner. Backgrounding
+    # screenrecord inside Android's short-lived shell causes Android to reap it
+    # when the shell exits, leaving no MP4 to pull.
     recording_path = "/sdcard/zenex-session.mp4"
-    recording_log_path = "/sdcard/zenex-screenrecord.log"
-    # Android's minimal shell may not provide nohup. Start screenrecord directly
-    # in the background and return its PID from the same shell invocation.
-    recording_start = run([
-        "adb", "shell", "sh", "-c",
-        f"screenrecord --time-limit 180 {recording_path} >{recording_log_path} 2>&1 </dev/null & echo $!",
-    ], timeout=15)
-    shell_pid = recording_start.stdout.strip().splitlines()
-    recorder_pid = int(shell_pid[-1]) if shell_pid and shell_pid[-1].isdigit() else None
-    for _ in range(10):
+    recording_log_path = out / "zenex-screenrecord.log"
+    recording_log = recording_log_path.open("w", encoding="utf-8")
+    recording_process = subprocess.Popen(
+        ["adb", "shell", "screenrecord", "--time-limit", "180", recording_path],
+        stdin=subprocess.DEVNULL,
+        stdout=recording_log,
+        stderr=subprocess.STDOUT,
+        text=True,
+        start_new_session=True,
+    )
+    recorder_pid = None
+    for _ in range(20):
         probe = run(["adb", "shell", "pidof", "screenrecord"], timeout=10)
         pid_candidates = probe.stdout.strip().split()
         if probe.returncode == 0 and pid_candidates and pid_candidates[0].isdigit():
             recorder_pid = int(pid_candidates[0])
+            break
+        if recording_process.poll() is not None:
             break
         time.sleep(1)
 
     recording_result: dict = {"status": "NOT_STARTED", "device_path": recording_path}
     def finish_recording() -> None:
         if recorder_pid is not None:
-            # SIGINT asks Android screenrecord to finalize the MP4 container cleanly.
+            # SIGINT makes screenrecord finalize the MP4 container cleanly.
             stop = run(["adb", "shell", "kill", "-2", str(recorder_pid)], timeout=15)
             recording_result["stop_output"] = stop.stdout[-1000:]
-            time.sleep(2)
+        try:
+            recording_process.wait(timeout=25)
+        except subprocess.TimeoutExpired:
+            recording_process.terminate()
+            try:
+                recording_process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                recording_process.kill()
+                recording_process.wait(timeout=5)
+        recording_log.flush()
+        recording_log.close()
         local_video = out / "zenex-session.mp4"
         pulled = run(["adb", "pull", recording_path, str(local_video)], timeout=60)
         if pulled.returncode == 0 and local_video.is_file() and local_video.stat().st_size > 1024:
@@ -199,11 +214,10 @@ def main() -> int:
                 "max_duration_seconds": 180,
             })
         else:
-            log_result = run(["adb", "shell", "cat", recording_log_path], timeout=15)
             recording_result.update({
                 "status": "WARN",
                 "detail": (pulled.stdout[-1000:] or "No valid MP4 was produced.")
-                          + "\nScreenrecord output: " + log_result.stdout[-1500:],
+                          + "\\nScreenrecord output: " + recording_log_path.read_text(encoding="utf-8")[-1500:],
             })
         report["screen_recording"] = recording_result
         report["checks"]["screen_recording"] = {"status": recording_result["status"]}
