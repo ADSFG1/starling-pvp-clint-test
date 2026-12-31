@@ -445,7 +445,6 @@ impl crate::game::ClientGame<'_> {
     pub(in crate::game) fn mobile_draw(&self, b: &mut HudBatch) {
         use sunrise_client::android_control_ui as ui;
         let orb_visible = self.client.screen == Screen::Playing
-            && self.player.is_some()
             && !self.pad_in_menu()
             && self.client.mobile.controls.editor.is_none()
             && !self.client.mobile.ui.floating_menu
@@ -542,7 +541,6 @@ impl crate::game::ClientGame<'_> {
             t.location.y as f32 / h.max(1) as f32,
         ];
         let orb_can_start = self.client.screen == Screen::Playing
-            && self.player.is_some()
             && !self.pad_in_menu()
             && self.client.mobile.controls.editor.is_none()
             && !self.client.mobile.ui.floating_menu
