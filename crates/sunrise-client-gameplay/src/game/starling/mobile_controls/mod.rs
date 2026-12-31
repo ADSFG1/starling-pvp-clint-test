@@ -14,12 +14,14 @@ use sunrise_gameplay_common::game::held_items::HeldItemsGameExt1 as _;
 use sunrise_gameplay_common::game::pick_ray::PickRayGameExt1 as _;
 use winit::event::{Touch, TouchPhase};
 mod mobile_platform;
+mod orb;
 
 #[derive(Default)]
 pub(super) struct MobileControls {
     pub controls: sunrise_client::android_controls::TouchControls,
     pub keypad: sunrise_client::keypad::Keypad,
     pub ui: sunrise_client::android_control_ui::TouchUi,
+    orb: orb::Orb,
     custom_keys: std::collections::HashSet<KeyCode>,
     custom_pressed_at: std::collections::HashMap<String, u64>,
     late_custom_releases: Vec<String>,
@@ -254,6 +256,7 @@ impl crate::game::ClientGame<'_> {
         self.client.mobile.controls.settings = self.client.settings.touch.clone();
         self.client.settings.touch.virtual_mouse_hidden = true;
         self.client.mobile.controls.settings.virtual_mouse_hidden = true;
+        self.client.mobile.orb = orb::Orb::default();
         self.client.mobile.ui.menu_direct_pointer = true;
         self.client.mobile.ui.goy_in_game_mouse = false;
         self.client
@@ -441,7 +444,13 @@ impl crate::game::ClientGame<'_> {
     }
     pub(in crate::game) fn mobile_draw(&self, b: &mut HudBatch) {
         use sunrise_client::android_control_ui as ui;
-        if !self.has_touch()
+        let orb_visible = self.client.screen == Screen::Playing
+            && self.player.is_some()
+            && !self.pad_in_menu()
+            && self.client.mobile.controls.editor.is_none()
+            && !self.client.mobile.ui.floating_menu
+            && !mobile_platform::active();
+        if !orb_visible && !self.has_touch()
             && !self.client.settings.keypad.enabled
             && self.client.mobile.controls.editor.is_none()
             && !self.client.mobile.ui.floating_menu
@@ -449,6 +458,7 @@ impl crate::game::ClientGame<'_> {
             return;
         }
         if self.client.chat_ui.hide_gui
+            && !orb_visible
             && self.client.mobile.controls.editor.is_none()
             && !self.client.mobile.ui.floating_menu
         {
@@ -500,6 +510,9 @@ impl crate::game::ClientGame<'_> {
             .mobile
             .ui
             .draw_keyboard(b, &self.client.gui.atlas);
+        if orb_visible {
+            self.client.mobile.orb.draw(b, &self.client.gui.atlas);
+        }
         if self.client.mobile.ui.virtual_mouse {
             let [x, y] = self.interface_origin();
             ui::draw_pointer(
@@ -528,6 +541,24 @@ impl crate::game::ClientGame<'_> {
             t.location.x as f32 / w.max(1) as f32,
             t.location.y as f32 / h.max(1) as f32,
         ];
+        let orb_can_start = self.client.screen == Screen::Playing
+            && self.player.is_some()
+            && !self.pad_in_menu()
+            && self.client.mobile.controls.editor.is_none()
+            && !self.client.mobile.ui.floating_menu
+            && !mobile_platform::active();
+        let logical_size = {
+            let mut orb_batch = HudBatch::new([w, h], self.client.settings.gui_scale_inputs());
+            let orb_ui = sunrise_client::android_control_theme::Ui::mobile(
+                &self.client.gui.atlas,
+                &mut orb_batch,
+                (0.0, 0.0),
+            );
+            [orb_ui.w, orb_ui.h]
+        };
+        if self.client.mobile.orb.touch(t.id, t.phase, n, [w, h], logical_size, orb_can_start) {
+            return;
+        }
         if self.client.mobile.controls.editor.is_some() {
             sunrise_client::android_control_ui::touch_hud_editor(
                 &mut self.client.mobile.controls,
