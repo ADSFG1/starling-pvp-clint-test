@@ -195,17 +195,17 @@ fn screen_record_lines() -> Vec<String> {
                 });
                 lines.push(format!("{base} ({})", screen_clock(elapsed)));
                 if !path.is_empty() {
-                    lines.push(lang::tr("starling.screen.path", &[path]));
+                    lines.push(lang::tr("starling.screen.path", &[&path]));
                 }
             }
             "stopping" => lines.push(lang::get("starling.screen.stopping")),
             "error" => {
                 let message = if error.is_empty() { "unknown" } else { error };
-                lines.push(lang::tr("starling.screen.error", &[message]));
+                lines.push(lang::tr("starling.screen.error", &[&message]));
             }
             _ => {
                 if !saved.is_empty() {
-                    lines.push(lang::tr("starling.screen.saved", &[saved]));
+                    lines.push(lang::tr("starling.screen.saved", &[&saved]));
                 } else {
                     lines.push(lang::get("starling.screen.idle"));
                 }
