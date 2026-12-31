@@ -15,6 +15,7 @@ on:
       - 'crates/sunrise-client/src/ha_launcher/**'
       - 'crates/sunrise-client-render/src/options_ui.rs'
       - 'crates/sunrise-client-render/src/options_ui/**'
+      - 'crates/sunrise-client-gameplay/src/game/starling/mobile_controls/**'
       - 'crates/sunrise-client-gameplay/src/game/starling/diagnostics.rs'
       - 'crates/sunrise-client-gameplay/src/game/interface/options.rs'
       - 'crates/sunrise-client-gameplay/src/game/interface/startup_menu.rs'
