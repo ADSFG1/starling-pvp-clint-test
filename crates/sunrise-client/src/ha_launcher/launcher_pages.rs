@@ -266,6 +266,8 @@ pub(super) enum Action {
     RecordPerformance,
     ExportPerformance,
     ExportDiagnostics,
+    ScreenRecord,
+    ScreenRecordMic,
     Account,
     AddAccount,
     SignIn,
@@ -5278,7 +5280,7 @@ impl Launcher {
             }
             SettingsCategory::Diagnostics => {
                 let c = &self.catalog.config;
-                let count = 7;
+                let count = 10;
                 let max_scroll = (count as f32 * step_y - (list_bottom - list_top)).max(0.0);
                 self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
                 self.list_view = Some([list_top, list_bottom, max_scroll]);
@@ -5290,7 +5292,7 @@ impl Launcher {
                     "Runtime Healthy"
                 };
 
-                let rows: [(&str, &str, SettingControl<'_>); 7] = [
+                let rows: [(&str, &str, SettingControl<'_>); 10] = [
                     (
                         "RUNTIME HEALTH & CRASH DIAGNOSTICS",
                         "Live engine summary, shader/Vulkan health check, crash logs & ZIP bundle export",
@@ -5326,6 +5328,21 @@ impl Launcher {
                         "Open worlds folder in system Files to back up or copy saves",
                         SettingControl::Button("World Files", Action::WorldFiles, false),
                     ),
+                    (
+                        "SCREEN RECORDING & CAPTURE",
+                        "Record this device's screen to an MP4 in Movies/Zenex with Android MediaProjection",
+                        SettingControl::SectionHeader("Screen recorder", Icon::Monitor),
+                    ),
+                    (
+                        "Record screen (video)",
+                        "Approve Android's screen capture dialog to start; tap again or use the notification to stop and save",
+                        SettingControl::Button("Start / Stop", Action::ScreenRecord, true),
+                    ),
+                    (
+                        "Record screen with microphone",
+                        "Also records the microphone (Android asks for microphone permission); tap again to stop",
+                        SettingControl::Button("Start / Stop", Action::ScreenRecordMic, false),
+                    ),
                 ];
 
                 ui.set_clip(Some([
@@ -5356,6 +5373,29 @@ impl Launcher {
             }
             // Not reachable from the category grid yet.
             SettingsCategory::Overview | SettingsCategory::Account => {}
+        }
+    }
+
+    /// The Diagnostics page's screen recorder buttons (ScreenRecordService, MediaProjection).
+    fn toggle_screen_record(&mut self, with_audio: bool) {
+        let active = crate::android::screen_recording_status()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+            .and_then(|status| status.get("active").and_then(|v| v.as_bool()))
+            .unwrap_or(false);
+        if active {
+            if crate::android::stop_screen_recording() {
+                self.catalog.status = "Stopping screen recording and saving the MP4...".into();
+            } else {
+                self.catalog.status = "Could not stop the screen recording.".into();
+            }
+        } else if crate::android::start_screen_recording(with_audio) {
+            self.catalog.status = if with_audio {
+                "Screen recording requested: approve Android's screen capture and microphone permission...".into()
+            } else {
+                "Screen recording requested: approve Android's screen capture permission...".into()
+            };
+        } else {
+            self.catalog.status = "Could not request screen recording on this device.".into();
         }
     }
 
@@ -6365,6 +6405,8 @@ impl Launcher {
                 });
             }
             Some(Action::ExportDiagnostics) => {}
+            Some(Action::ScreenRecord) => self.toggle_screen_record(false),
+            Some(Action::ScreenRecordMic) => self.toggle_screen_record(true),
             Some(Action::RecordPerformance) => {
                 self.catalog.config.record_performance = !self.catalog.config.record_performance;
                 if !self.catalog.config.record_performance {

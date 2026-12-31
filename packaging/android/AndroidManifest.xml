@@ -22,11 +22,15 @@
          or the game files download, which many phones would otherwise cut off the internet. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- ScreenRecordService: the player's own screen recording (MediaProjection, optional mic). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- A controller's motors (StarlingActivity.vibratePad): hits, explosions, a totem. -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- For native mods that capture sound (a voice chat): asked only when the running build has
-         one, which native_build.sh finds in the mod's source (StarlingActivity.askModPermissions). -->
+    <!-- Microphone for the optional in-app screen recording sound, and for native mods that
+         capture sound (a voice chat): the mods' permission is asked only when the running build
+         has one, which native_build.sh finds in the mod's source (StarlingActivity.askModPermissions). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x400003" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -131,6 +135,12 @@
             android:name="io.github.juanluci.starling.WorkService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- The player's screen recording (MediaProjection + MediaRecorder, optional microphone),
+             started from the game's Diagnostics page after Android's consent dialog. -->
+        <service
+            android:name="io.github.juanluci.starling.ScreenRecordService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone" />
         <!-- The downloaded update, for the installer only (UpdateProvider). -->
         <provider
             android:name="io.github.juanluci.starling.UpdateProvider"

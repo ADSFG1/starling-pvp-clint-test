@@ -63,20 +63,24 @@ impl crate::game::ClientGame<'_> {
     }
 
     pub(super) fn poll_diagnostics(&mut self) {
-        self.client.chat_ui.options.diagnostics_status = status();
+        let mut lines = status();
         if let Some(r) = &self.client.renderer.0 {
-            self.client
-                .chat_ui
-                .options
-                .diagnostics_status
-                .push(lang::tr(
-                    "starling.diagnostics.hardware",
-                    &[&r.info.name, &format!("{:?}", r.info.backend)],
-                ));
+            lines.push(lang::tr(
+                "starling.diagnostics.hardware",
+                &[&r.info.name, &format!("{:?}", r.info.backend)],
+            ));
+        }
+        if self.client.chat_ui.options.diagnostics_status != lines {
+            self.client.chat_ui.options.diagnostics_status = lines;
+            self.client.chat_ui.options.layout_changed();
         }
         let (buttons, notes) = self.perf_lab_page();
         self.client.chat_ui.options.perf_lab = buttons;
         self.client.chat_ui.options.perf_lab_notes = notes;
+    }
+
+    pub(super) fn toggle_diagnostic_screen_recording(&mut self, with_audio: bool) {
+        toggle_screen_recording(with_audio);
     }
 
     pub(super) fn toggle_diagnostic_recording(&mut self) {
@@ -148,6 +152,83 @@ pub(super) fn open_diagnostics() {
     }
 }
 
+/// Start or stop the in-app screen recorder (Android MediaProjection, ScreenRecordService):
+/// active when the game's status says so, else start with the chosen microphone option.
+pub(super) fn toggle_screen_recording(with_audio: bool) {
+    #[cfg(target_os = "android")]
+    {
+        let active = crate::android::screen_recording_status()
+            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+            .and_then(|status| status.get("active").and_then(Value::as_bool))
+            .unwrap_or(false);
+        if active {
+            crate::android::stop_screen_recording();
+        } else {
+            crate::android::start_screen_recording(with_audio);
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = with_audio;
+}
+
+/// The screen recorder's status lines on the Diagnostics page (empty off Android).
+fn screen_record_lines() -> Vec<String> {
+    #[cfg(target_os = "android")]
+    {
+        let raw = crate::android::screen_recording_status().unwrap_or_default();
+        let status: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
+        let state = status.get("state").and_then(Value::as_str).unwrap_or("idle");
+        let error = status.get("error").and_then(Value::as_str).unwrap_or("");
+        let path = status.get("path").and_then(Value::as_str).unwrap_or("");
+        let saved = status.get("savedPath").and_then(Value::as_str).unwrap_or("");
+        let audio = status.get("withAudio").and_then(Value::as_bool).unwrap_or(false);
+        let elapsed = status.get("elapsedMs").and_then(Value::as_u64).unwrap_or(0);
+        let mut lines = Vec::new();
+        match state {
+            "requesting" => lines.push(lang::get("starling.screen.requesting")),
+            "starting" => lines.push(lang::get("starling.screen.starting")),
+            "recording" => {
+                let base = lang::get(if audio {
+                    "starling.screen.recording_mic"
+                } else {
+                    "starling.screen.recording"
+                });
+                lines.push(format!("{base} ({})", screen_clock(elapsed)));
+                if !path.is_empty() {
+                    lines.push(lang::tr("starling.screen.path", &[path]));
+                }
+            }
+            "stopping" => lines.push(lang::get("starling.screen.stopping")),
+            "error" => {
+                let message = if error.is_empty() { "unknown" } else { error };
+                lines.push(lang::tr("starling.screen.error", &[message]));
+            }
+            _ => {
+                if !saved.is_empty() {
+                    lines.push(lang::tr("starling.screen.saved", &[saved]));
+                } else {
+                    lines.push(lang::get("starling.screen.idle"));
+                }
+            }
+        }
+        lines
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Vec::new()
+    }
+}
+
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn screen_clock(ms: u64) -> String {
+    let seconds = ms / 1000;
+    if seconds >= 3600 {
+        format!("{}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    } else {
+        format!("{:02}:{:02}", seconds / 60, seconds % 60)
+    }
+}
+
 pub(super) fn status() -> Vec<String> {
     static UNCLEAN: OnceLock<bool> = OnceLock::new();
     let unclean =
@@ -164,6 +245,7 @@ pub(super) fn status() -> Vec<String> {
             "starling.diagnostics.stopped"
         }),
     ];
+    lines.extend(screen_record_lines());
     lines.push(lang::get(if crate::performance::gpu_profile() {
         "starling.diagnostics.gpu_on"
     } else {

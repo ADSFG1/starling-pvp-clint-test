@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.Sensor;
@@ -17,6 +18,7 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.net.ConnectivityManager;
+import android.media.projection.MediaProjectionManager;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.Uri;
@@ -34,6 +36,8 @@ import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
+import android.util.DisplayMetrics;
+import android.view.Display;
 import android.view.InputDevice;
 import android.view.View;
 import android.view.WindowInsets;
@@ -42,6 +46,7 @@ import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.view.WindowManager;
+import android.view.WindowMetrics;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.Toast;
@@ -79,8 +84,17 @@ public class StarlingActivity extends NativeActivity {
     private static final int PICK_SUNRISE = 2;
     /** Android's answer to the permissions the running build's mods need. */
     private static final int MOD_PERMISSIONS = 3;
+    /** Android's answer to the microphone/notification permissions for screen recording. */
+    private static final int SCREEN_RECORD_PERMISSIONS = 4;
+    /** Android's answer to the screen capture permission dialog (MediaProjection). */
+    private static final int SCREEN_CAPTURE_REQUEST = 5;
     /** The launcher's file picker (Horizon Android's): its answer goes to nativeDocumentResult. */
     private static final int PICK_DOCUMENT = 4101;
+
+    /** Whether the screen recording being requested should capture the microphone. */
+    private boolean screenRecordAudio;
+    /** The notification permission was already asked once; a refusal must not block recording. */
+    private boolean screenRecordNotificationAsked;
 
     /** The build with native mods this game runs (loadGame), or null for the APK's own. */
     private File modBuild;
@@ -484,6 +498,14 @@ public class StarlingActivity extends NativeActivity {
         } else if (requestCode == PICK_SUNRISE && resultCode == RESULT_OK && data != null
                 && data.getData() != null) {
             SunriseImport.start(this, data.getData());
+        } else if (requestCode == SCREEN_CAPTURE_REQUEST) {
+            if (resultCode == RESULT_OK && data != null) {
+                int[] profile = screenRecordProfile();
+                ScreenRecordService.start(this, resultCode, data, screenRecordAudio,
+                        profile[0], profile[1], profile[2]);
+            } else {
+                ScreenRecordService.reportDenied();
+            }
         } else if (requestCode == PICK_DOCUMENT) {
             nativeDocumentResult(requestCode, resultCode,
                     data == null || data.getData() == null ? null : data.getData().toString());
@@ -491,7 +513,133 @@ public class StarlingActivity extends NativeActivity {
     }
 
     @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+            int[] grantResults) {
+        if (requestCode == SCREEN_RECORD_PERMISSIONS) {
+            boolean withAudio = screenRecordAudio
+                    && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                            == PackageManager.PERMISSION_GRANTED;
+            if (screenRecordAudio && !withAudio) {
+                Toast.makeText(this, "Microphone permission denied: recording without sound.",
+                        Toast.LENGTH_LONG).show();
+            }
+            launchScreenCapture(withAudio);
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    /**
+     * Start (or stop, when one is running) the screen recording: Android's MediaProjection
+     * consent dialog first, then ScreenRecordService records the screen to Movies/Zenex. The
+     * microphone is recorded only when `withAudio` is true and the player grants it.
+     */
+    public void startScreenRecording(final boolean withAudio) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (ScreenRecordService.isActive()) {
+                    ScreenRecordService.requestStop(StarlingActivity.this);
+                    return;
+                }
+                if (ScreenRecordService.isBusy()) {
+                    // The consent dialog is already up.
+                    return;
+                }
+                screenRecordAudio = withAudio;
+                List<String> missing = new ArrayList<>();
+                if (withAudio && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    missing.add(Manifest.permission.RECORD_AUDIO);
+                }
+                if (Build.VERSION.SDK_INT >= 33 && !screenRecordNotificationAsked
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                                != PackageManager.PERMISSION_GRANTED) {
+                    missing.add(Manifest.permission.POST_NOTIFICATIONS);
+                    screenRecordNotificationAsked = true;
+                }
+                ScreenRecordService.beginRequest(withAudio);
+                if (!missing.isEmpty()) {
+                    requestPermissions(missing.toArray(new String[0]),
+                            SCREEN_RECORD_PERMISSIONS);
+                } else {
+                    launchScreenCapture(withAudio);
+                }
+            }
+        });
+    }
+
+    /** Stop the running screen recording and save its MP4. */
+    public void stopScreenRecording() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                ScreenRecordService.requestStop(StarlingActivity.this);
+            }
+        });
+    }
+
+    /** The screen recorder's state as JSON (ScreenRecordService.statusJson). */
+    public String screenRecordingStatus() {
+        return ScreenRecordService.statusJson();
+    }
+
+    private void launchScreenCapture(final boolean withAudio) {
+        screenRecordAudio = withAudio;
+        MediaProjectionManager manager =
+                (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        if (manager == null) {
+            ScreenRecordService.reportError("Screen capture is not available on this device");
+            return;
+        }
+        try {
+            startActivityForResult(manager.createScreenCaptureIntent(), SCREEN_CAPTURE_REQUEST);
+        } catch (RuntimeException e) {
+            ScreenRecordService.reportError(
+                    "Could not open the screen capture dialog: " + e.getMessage());
+        }
+    }
+
+    /** Video width, height and screen density: up to 1920 on the long side, both even. */
+    @SuppressWarnings("deprecation")
+    private int[] screenRecordProfile() {
+        int width;
+        int height;
+        int density = getResources().getDisplayMetrics().densityDpi;
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowManager manager = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+            WindowMetrics metrics = manager.getMaximumWindowMetrics();
+            Rect bounds = metrics.getBounds();
+            width = bounds.width();
+            height = bounds.height();
+        } else {
+            WindowManager manager = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+            Display display = manager.getDefaultDisplay();
+            DisplayMetrics metrics = new DisplayMetrics();
+            display.getRealMetrics(metrics);
+            width = metrics.widthPixels;
+            height = metrics.heightPixels;
+            density = metrics.densityDpi;
+        }
+        if (width <= 0 || height <= 0) {
+            width = 1280;
+            height = 720;
+        }
+        double scale = Math.min(1.0, 1920.0 / Math.max(width, height));
+        width = Math.max(2, ((int) Math.round(width * scale)) & ~1);
+        height = Math.max(2, ((int) Math.round(height * scale)) & ~1);
+        return new int[] {width, height, density};
+    }
+
+    @Override
     protected void onDestroy() {
+        // Finish any screen recording first: ending the process would leave the MP4 without its
+        // index, while stopping lets MediaRecorder finalize it.
+        try {
+            ScreenRecordService.stopBeforeExit();
+        } catch (RuntimeException e) {
+            android.util.Log.w("starling", "Could not finalize screen recording", e);
+        }
         // The world was saved when the game left the screen (game/saving.rs, save_for_background).
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();

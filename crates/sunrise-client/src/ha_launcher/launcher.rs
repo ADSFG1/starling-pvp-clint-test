@@ -66,6 +66,7 @@ pub(super) struct Launcher {
     pub(super) diagnostics_modal_open: bool,
     focus: Option<usize>,
     diagnostic_export: Option<mpsc::Receiver<std::result::Result<String, String>>>,
+    screen_record_state: String,
 }
 
 impl Launcher {
@@ -217,6 +218,7 @@ impl Launcher {
             diagnostics_modal_open: false,
             focus: None,
             diagnostic_export: None,
+            screen_record_state: String::new(),
         }
     }
 
@@ -637,6 +639,7 @@ impl ApplicationHandler for Launcher {
     }
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
         crate::ha_launcher::diagnostics::heartbeat("launcher", || serde_json::json!({}));
+        self.poll_screen_recording();
         self.poll_gui_assets();
         if let Some(result) = self
             .diagnostic_export
@@ -751,6 +754,52 @@ impl ApplicationHandler for Launcher {
 }
 
 impl Launcher {
+    /// Show the screen recorder's state changes in the status strip (permission waiting,
+    /// recording, saved MP4, or the error when Android declined).
+    fn poll_screen_recording(&mut self) {
+        let Some(raw) = crate::android::screen_recording_status() else {
+            return;
+        };
+        let Ok(status) = serde_json::from_str::<serde_json::Value>(&raw) else {
+            return;
+        };
+        let state = status.get("state").and_then(|v| v.as_str()).unwrap_or("idle");
+        if state == self.screen_record_state {
+            return;
+        }
+        let previous = std::mem::replace(&mut self.screen_record_state, state.to_owned());
+        let path = status.get("path").and_then(|v| v.as_str()).unwrap_or("");
+        let saved = status.get("savedPath").and_then(|v| v.as_str()).unwrap_or("");
+        let error = status.get("error").and_then(|v| v.as_str()).unwrap_or("");
+        match state {
+            "requesting" => {
+                self.catalog.status = "Waiting for Android's screen capture permission...".into();
+            }
+            "starting" => {
+                self.catalog.status = "Starting screen recording...".into();
+            }
+            "recording" => {
+                self.catalog.status = if path.is_empty() {
+                    "Screen recording active. Tap Start / Stop or the notification's Stop to save the MP4.".into()
+                } else {
+                    format!("Screen recording active: {path}")
+                };
+            }
+            "stopping" => {
+                self.catalog.status = "Stopping screen recording and saving the MP4...".into();
+            }
+            "error" => {
+                self.catalog.status = format!("Screen recording error: {error}");
+            }
+            "idle" if !saved.is_empty()
+                && matches!(previous.as_str(), "recording" | "stopping" | "starting") =>
+            {
+                self.catalog.status = format!("Screen recording saved: {saved}");
+            }
+            _ => {}
+        }
+    }
+
     fn controller_frame(&mut self, events: &ActiveEventLoop) -> Result<()> {
         use crate::ha_launcher::client::gamepad::Button;
         use winit::keyboard::{Key, NamedKey};

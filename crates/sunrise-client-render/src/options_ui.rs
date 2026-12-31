@@ -1805,6 +1805,8 @@ pub(crate) enum Act {
     DiagnosticsExport,
     DiagnosticsOpen,
     DiagnosticsRecord,
+    DiagnosticsScreenRecord,
+    DiagnosticsScreenRecordMic,
     DiagnosticsGpu,
     PerfLab(u8),
     Calibrate(u8),
@@ -1987,6 +1989,8 @@ pub enum Event {
     DiagnosticsExport,
     DiagnosticsOpen,
     DiagnosticsRecord,
+    /// Start/stop the in-app screen recording (MP4 in Movies/Zenex); true records the microphone.
+    DiagnosticsScreenRecord(bool),
     DiagnosticsGpu,
     /// Dropped resource packs accepted on the confirmation screen.
     ImportPacks(Vec<std::path::PathBuf>),
@@ -3275,6 +3279,26 @@ impl OptionsUi {
                             310.0,
                             tr("starling.diagnostics.record"),
                             Act::DiagnosticsRecord,
+                        ),
+                        None,
+                    ),
+                    Row::Buttons(
+                        button(
+                            0.0,
+                            0.0,
+                            310.0,
+                            tr("starling.diagnostics.screen_record"),
+                            Act::DiagnosticsScreenRecord,
+                        ),
+                        None,
+                    ),
+                    Row::Buttons(
+                        button(
+                            0.0,
+                            0.0,
+                            310.0,
+                            tr("starling.diagnostics.screen_record_mic"),
+                            Act::DiagnosticsScreenRecordMic,
                         ),
                         None,
                     ),
@@ -4824,6 +4848,12 @@ impl OptionsUi {
                         Act::DiagnosticsExport => events.push(Event::DiagnosticsExport),
                         Act::DiagnosticsOpen => events.push(Event::DiagnosticsOpen),
                         Act::DiagnosticsRecord => events.push(Event::DiagnosticsRecord),
+                        Act::DiagnosticsScreenRecord => {
+                            events.push(Event::DiagnosticsScreenRecord(false))
+                        }
+                        Act::DiagnosticsScreenRecordMic => {
+                            events.push(Event::DiagnosticsScreenRecord(true))
+                        }
                         Act::DiagnosticsGpu => events.push(Event::DiagnosticsGpu),
                         Act::PerfLab(i) => events.push(Event::PerfLab(*i)),
                         Act::Calibrate(i) => events.push(Event::Calibrate(*i)),
@@ -6202,6 +6232,12 @@ impl OptionsUi {
                         Act::DiagnosticsExport => events.push(Event::DiagnosticsExport),
                         Act::DiagnosticsOpen => events.push(Event::DiagnosticsOpen),
                         Act::DiagnosticsRecord => events.push(Event::DiagnosticsRecord),
+                        Act::DiagnosticsScreenRecord => {
+                            events.push(Event::DiagnosticsScreenRecord(false))
+                        }
+                        Act::DiagnosticsScreenRecordMic => {
+                            events.push(Event::DiagnosticsScreenRecord(true))
+                        }
                         Act::DiagnosticsGpu => events.push(Event::DiagnosticsGpu),
                         Act::PerfLab(i) => events.push(Event::PerfLab(i)),
                         Act::Calibrate(i) => events.push(Event::Calibrate(i)),

@@ -1872,6 +1872,52 @@ pub fn share_diagnostic(name: &str) -> bool {
     .is_some()
 }
 
+/// Start (or stop, when one is running) the in-app screen recording through Android's
+/// MediaProjection consent dialog and ScreenRecordService (StarlingActivity.startScreenRecording).
+/// `with_audio` records the microphone only when the player grants Android's microphone permission.
+pub fn start_screen_recording(with_audio: bool) -> bool {
+    with_activity(|env, activity| {
+        env.call_method(
+            activity,
+            "startScreenRecording",
+            "(Z)V",
+            &[jni::objects::JValue::Bool(u8::from(with_audio))],
+        )
+        .map(drop)
+    })
+    .is_some()
+}
+
+/// Stop the in-app screen recording and save its MP4 (StarlingActivity.stopScreenRecording).
+pub fn stop_screen_recording() -> bool {
+    with_activity(|env, activity| {
+        env.call_method(activity, "stopScreenRecording", "()V", &[])
+            .map(drop)
+    })
+    .is_some()
+}
+
+/// The in-app screen recorder's state as JSON (ScreenRecordService.statusJson, through
+/// StarlingActivity.screenRecordingStatus): state, active, withAudio, path, uri, savedPath,
+/// error, elapsedMs, width and height. None outside the game's activity on Android.
+pub fn screen_recording_status() -> Option<String> {
+    with_activity(|env, activity| {
+        let text = env
+            .call_method(
+                activity,
+                "screenRecordingStatus",
+                "()Ljava/lang/String;",
+                &[],
+            )?
+            .l()?;
+        if text.is_null() {
+            return Ok(None);
+        }
+        Ok(Some(String::from(env.get_string(&text.into())?)))
+    })
+    .flatten()
+}
+
 /// Independent recovery process: only filesystem/JNI diagnostics, never a renderer.
 pub fn recovery_report(
     env: &mut jni::JNIEnv<'_>,

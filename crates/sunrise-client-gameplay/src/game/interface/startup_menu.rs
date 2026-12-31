@@ -700,6 +700,9 @@ impl Loading {
                         log::warn!("Cannot start performance recording: {error}");
                     }
                 }
+                Event::DiagnosticsScreenRecord(with_audio) => {
+                    super::diagnostics::toggle_screen_recording(with_audio)
+                }
                 Event::DiagnosticsGpu => crate::performance::configure_gpu_profile(
                     !crate::performance::gpu_profile(),
                     &sunrise_client::logging::private_home(),
@@ -1546,15 +1549,16 @@ impl Loading {
     }
 
     pub fn draw_menu(&mut self, batch: &mut HudBatch) {
-        self.menu.options.diagnostics_status = super::diagnostics::status();
+        let mut diagnostics = super::diagnostics::status();
         if let Some(r) = &self.renderer {
-            self.menu
-                .options
-                .diagnostics_status
-                .push(sunrise_client::lang::tr(
-                    "starling.diagnostics.hardware",
-                    &[&r.info.name, &format!("{:?}", r.info.backend)],
-                ));
+            diagnostics.push(sunrise_client::lang::tr(
+                "starling.diagnostics.hardware",
+                &[&r.info.name, &format!("{:?}", r.info.backend)],
+            ));
+        }
+        if self.menu.options.diagnostics_status != diagnostics {
+            self.menu.options.diagnostics_status = diagnostics;
+            self.menu.options.layout_changed();
         }
         self.menu_button_image();
         // The buttons crates add to the title screen show by what is installed now

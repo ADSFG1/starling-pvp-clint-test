@@ -603,6 +603,9 @@ impl crate::game::ClientGame<'_> {
                 Event::DiagnosticsExport => self.export_diagnostics(),
                 Event::DiagnosticsOpen => self.open_diagnostics(),
                 Event::DiagnosticsRecord => self.toggle_diagnostic_recording(),
+                Event::DiagnosticsScreenRecord(with_audio) => {
+                    self.toggle_diagnostic_screen_recording(with_audio)
+                }
                 Event::DiagnosticsGpu => self.toggle_diagnostic_gpu(),
                 Event::PerfLab(i) => self.perf_lab_next(i),
                 Event::Calibrate(i) => self.perf_calibrate_button(i),
