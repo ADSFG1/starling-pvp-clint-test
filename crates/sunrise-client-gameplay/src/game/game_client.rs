@@ -2907,6 +2907,8 @@ impl crate::game::ClientGame<'_> {
                 }
             });
             self.draw_mod_gui_layers(None, &mut batch);
+            #[cfg(target_os = "android")]
+            self.mobile_draw(&mut batch);
             self.client.hud_layer_next = None;
             self.client.hud_status_heights_set.set(None);
             self.native_render_gui_post(&mut batch);
