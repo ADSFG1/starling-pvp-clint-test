@@ -1003,7 +1003,9 @@ impl TouchUi {
             if (39.0..72.0).contains(&p[0]) {
                 return Some(Action::More);
             }
-            if self.expanded && (75.0..108.0).contains(&p[0]) {
+            if (self.expanded || !self.goy_mode)
+                && (75.0..108.0).contains(&p[0])
+            {
                 return Some(Action::Key(KeyCode::F3));
             }
             if self.expanded && (111.0..144.0).contains(&p[0]) {
@@ -1073,6 +1075,14 @@ impl TouchUi {
                     a,
                     "...",
                     if self.hub_visible { 39. } else { 3. },
+                    3.0 + self.utility_offset_y,
+                    33.0,
+                );
+                button(
+                    b,
+                    a,
+                    if self.key_held(KeyCode::F3) { "F3*" } else { "F3" },
+                    if self.hub_visible { 75. } else { 39. },
                     3.0 + self.utility_offset_y,
                     33.0,
                 );
