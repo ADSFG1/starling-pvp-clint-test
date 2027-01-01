@@ -553,6 +553,17 @@ impl crate::game::ClientGame<'_> {
             [orb_ui.w, orb_ui.h]
         };
         if self.client.mobile.orb.touch(t.id, t.phase, n, [w, h], logical_size, orb_can_start) {
+            if self.client.mobile.orb.take_clicked() {
+                let open = !self.client.mobile.ui.floating_menu;
+                self.client.mobile.ui.floating_menu = open;
+                if open {
+                    // The orb is an explicit entry point: make sure the existing control hub
+                    // is enabled even if the player previously hid its floating shortcut.
+                    self.client.mobile.controls.settings.show_control_hub = true;
+                    self.client.settings.touch.show_control_hub = true;
+                }
+                self.mobile_click_feedback();
+            }
             return;
         }
         if self.client.mobile.controls.editor.is_some() {
