@@ -43,11 +43,17 @@ def find_aapt2() -> str | None:
 
 def attr_int(block: str, name: str) -> int | None:
     match = re.search(
-        rf"{name}[^=\n]*=\s*(?:\(type 0x[0-9a-fA-F]+\))?(0x[0-9a-fA-F]+|\d+)", block)
+        rf"{name}[^=\n]*=\s*(?:\(type 0x[0-9a-fA-F]+\))?"
+        r"(0x[0-9a-fA-F]+|\d+|true|false)", block)
     if not match:
         return None
+    value = match.group(1)
+    if value == "true":
+        return 1
+    if value == "false":
+        return 0
     try:
-        return int(match.group(1), 0)
+        return int(value, 0)
     except ValueError:
         return None
 
@@ -58,15 +64,32 @@ def service_block(manifest_text: str, class_name: str = "ScreenRecordService") -
         if class_name not in line:
             continue
         start = index
-        while start >= 0 and not re.match(r"\s*E:\s*service\b", lines[start]):
+        while start >= 0 and not re.match(r"^\s*E:\s*service\b", lines[start]):
             start -= 1
         if start < 0:
             continue
+        base_indent = len(lines[start]) - len(lines[start].lstrip())
         end = start + 1
-        while end < len(lines) and not re.match(r"\s*E:\s*", lines[end]):
+        while end < len(lines):
+            text = lines[end]
+            if text.strip():
+                indent = len(text) - len(text.lstrip())
+                if indent <= base_indent:
+                    break
             end += 1
         return "\n".join(lines[start:end])
     return ""
+
+
+def service_exported_false(block: str) -> bool:
+    """Whether the service is not exported: explicit false, or the compiled default with no
+    intent filters (aapt2 omits android:exported=false when it equals the default)."""
+    if not block:
+        return False
+    exported = attr_int(block, "android:exported")
+    if exported is not None:
+        return exported == 0
+    return not re.search(r"^\s*E:\s*intent-filter\b", block, re.M)
 
 
 def self_test() -> int:
@@ -86,12 +109,28 @@ def self_test() -> int:
     flags = attr_int(block, "foregroundServiceType")
     assert flags is not None and flags & FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
     assert flags & FOREGROUND_SERVICE_TYPE_MICROPHONE
+    assert service_exported_false(block)
     bad = sample.replace("0xa0", "0x20").replace(
         "A: android:exported(0x01010010)=(type 0x12)0x0",
         "A: android:exported(0x01010010)=(type 0x12)0x1", 1)
     bad_block = service_block(bad)
     assert attr_int(bad_block, "android:exported") == 1
+    assert not service_exported_false(bad_block)
     assert not (attr_int(bad_block, "foregroundServiceType") & FOREGROUND_SERVICE_TYPE_MICROPHONE)
+    # aapt2 omits android:exported=false (the default) when the service has no intent filters.
+    omitted = sample.replace(
+        '        A: android:exported(0x01010010)=(type 0x12)0x0\n', "", 1)
+    omitted_block = service_block(omitted)
+    assert attr_int(omitted_block, "android:exported") is None
+    assert service_exported_false(omitted_block)
+    with_filter = omitted.replace(
+        "      E: service (line=140)\n",
+        "        E: intent-filter (line=139)\n"
+        '          A: android:name(0x01010003)="android.intent.action.MAIN"\n'
+        "      E: service (line=140)\n", 1)
+    with_filter_block = service_block(with_filter)
+    assert "intent-filter" in with_filter_block and "OtherService" not in with_filter_block
+    assert not service_exported_false(with_filter_block)
     print(json.dumps({"self_test": "PASS"}, indent=2))
     return 0
 
@@ -155,8 +194,11 @@ def main() -> int:
               "manifest declares ScreenRecordService" if block
               else "ScreenRecordService service block not found")
         exported = attr_int(block, "android:exported") if block else None
-        check("service_exported_false", exported == 0,
-              f"android:exported={exported!r} (must be 0)")
+        has_intent_filter = bool(
+            re.search(r"^\s*E:\s*intent-filter\b", block, re.M)) if block else False
+        check("service_exported_false", service_exported_false(block),
+              f"android:exported={exported!r}, intent-filter={has_intent_filter} "
+              "(must be explicit false, or omitted default false without intent filters)")
         flags = attr_int(block, "foregroundServiceType") if block else None
         check("service_type_media_projection",
               flags is not None and bool(flags & FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION),
