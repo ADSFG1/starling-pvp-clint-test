@@ -12,6 +12,7 @@ on:
       - 'packaging/android/**'
       - 'tools/zenex-test-lab/**'
       - 'crates/sunrise-client/src/android.rs'
+      - 'crates/sunrise-client/src/android_control_ui.rs'
       - 'crates/sunrise-client/src/ha_launcher/**'
       - 'crates/sunrise-client-render/src/options_ui.rs'
       - 'crates/sunrise-client-render/src/options_ui/**'
