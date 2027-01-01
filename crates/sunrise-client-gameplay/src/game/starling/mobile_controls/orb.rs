@@ -16,6 +16,7 @@ pub(super) struct Orb {
     start: [f32; 2],
     origin: [f32; 2],
     dragged: bool,
+    clicked: bool,
 }
 
 impl Default for Orb {
@@ -26,6 +27,7 @@ impl Default for Orb {
             start: [0.0; 2],
             origin: DEFAULT_POSITION,
             dragged: false,
+            clicked: false,
         }
     }
 }
@@ -73,6 +75,9 @@ impl Orb {
                     }
                 }
                 TouchPhase::Ended | TouchPhase::Cancelled => {
+                    if phase == TouchPhase::Ended && !self.dragged {
+                        self.clicked = true;
+                    }
                     self.finger = None;
                     self.dragged = false;
                 }
@@ -93,7 +98,13 @@ impl Orb {
         self.start = point;
         self.origin = self.position;
         self.dragged = false;
+        self.clicked = false;
         true
+    }
+
+    /// Consume a completed tap; a drag or cancelled touch never activates the button.
+    pub(super) fn take_clicked(&mut self) -> bool {
+        std::mem::take(&mut self.clicked)
     }
 }
 
