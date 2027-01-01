@@ -447,8 +447,7 @@ impl crate::game::ClientGame<'_> {
         let orb_visible = self.client.screen == Screen::Playing
             && !self.pad_in_menu()
             && self.client.mobile.controls.editor.is_none()
-            && !self.client.mobile.ui.floating_menu
-            && !mobile_platform::active();
+            && !self.client.mobile.ui.floating_menu;
         if !orb_visible && !self.has_touch()
             && !self.client.settings.keypad.enabled
             && self.client.mobile.controls.editor.is_none()
@@ -543,8 +542,7 @@ impl crate::game::ClientGame<'_> {
         let orb_can_start = self.client.screen == Screen::Playing
             && !self.pad_in_menu()
             && self.client.mobile.controls.editor.is_none()
-            && !self.client.mobile.ui.floating_menu
-            && !mobile_platform::active();
+            && !self.client.mobile.ui.floating_menu;
         let logical_size = {
             let mut orb_batch = HudBatch::new([w, h], self.client.settings.gui_scale_inputs());
             let orb_ui = sunrise_client::android_control_theme::Ui::mobile(
